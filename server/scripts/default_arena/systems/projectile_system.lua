@@ -312,6 +312,8 @@ function ProjectileSystem.spawn(params)
         spawn_tick = current_tick,
         steps_taken = 0,
         detonate_on_max_range = params.detonate_on_max_range == true,
+        piercing = params.piercing == true,
+        hit_targets = {},
         on_impact = params.on_impact,
         target_id = params.target_id, -- target-lock: projétil teleguiado persegue o alvo travado
         resolved = false,
@@ -400,6 +402,16 @@ function ProjectileSystem.on_collision(entity_a, entity_b)
             impact_x = proj.start_x + proj.dir_x * proj_dist
             impact_y = proj.start_y + proj.dir_y * proj_dist
         end
+    end
+
+    if proj.piercing then
+        if proj.hit_targets[target_id] then
+            return true
+        end
+        proj.hit_targets[target_id] = true
+        local handler = proj.on_impact or impact_handlers[proj.skill_id] or execute_default_aoe_impact
+        handler(proj, impact_x, impact_y, target_id)
+        return true
     end
 
     trigger_impact(proj, impact_x, impact_y, target_id)
