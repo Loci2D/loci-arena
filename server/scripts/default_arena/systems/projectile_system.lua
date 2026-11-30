@@ -115,6 +115,10 @@ local function execute_default_aoe_impact(proj, impact_x, impact_y, direct_targe
                         Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
                     end
 
+                    if proj.slow_duration_ticks and proj.slow_duration_ticks > 0 and not is_entity_dead(target_id) then
+                        CombatSystem.apply_slow(target_id, proj.slow_multiplier or 0.5, proj.slow_duration_ticks, current_tick)
+                    end
+
                     hit_count = hit_count + 1
                 end
             end
@@ -245,6 +249,7 @@ function ProjectileSystem.spawn(params)
         dir_y = tostring(dir_y),
         aoe_radius = tostring(aoe_radius),
         range = tostring(range),
+        target_id = tostring(params.target_id or ""),
     }
     if type(params.properties) == "table" then
         for k, v in pairs(params.properties) do
@@ -301,11 +306,14 @@ function ProjectileSystem.spawn(params)
         damage = tonumber(params.damage) or 0,
         damage_type = params.damage_type or CombatSystem.DamageType.PHYSICAL,
         stun_duration_ticks = tonumber(params.stun_duration_ticks) or 0,
+        slow_duration_ticks = tonumber(params.slow_duration_ticks) or 0,
+        slow_multiplier = tonumber(params.slow_multiplier) or 0.5,
         lifetime_ticks = lifetime_ticks,
         spawn_tick = current_tick,
         steps_taken = 0,
         detonate_on_max_range = params.detonate_on_max_range == true,
         on_impact = params.on_impact,
+        target_id = params.target_id, -- target-lock: projétil teleguiado persegue o alvo travado
         resolved = false,
     }
 
@@ -461,6 +469,32 @@ function ProjectileSystem.update_tick(current_tick)
                 active_projectiles[proj_id] = nil
                 table.remove(projectile_order, i)
             else
+                -- Target-lock (ataque básico): se o alvo travado morreu ou sumiu,
+                -- o projétil perde o rastreio e segue em linha reta.
+                if proj.target_id then
+                    if is_entity_dead(proj.target_id) then
+                        proj.target_id = nil
+                    else
+                        local tx, ty = get_entity_xy(proj.target_id)
+                        if tx == nil then
+                            proj.target_id = nil
+                        else
+                            local hdx = tx - px
+                            local hdy = ty - py
+                            local hlen = math.sqrt(hdx * hdx + hdy * hdy)
+                            if hlen > 1e-6 then
+                                local ndx = hdx / hlen
+                                local ndy = hdy / hlen
+                                proj.dir_x, proj.dir_y = ndx, ndy
+                                proj.vx, proj.vy = ndx * proj.speed, ndy * proj.speed
+                                if Loci and Loci.Commands and Loci.Commands.set_velocity then
+                                    Loci.Commands.set_velocity(proj_id, { x = proj.vx, y = proj.vy })
+                                end
+                            end
+                        end
+                    end
+                end
+
                 local dx = px - proj.start_x
                 local dy = py - proj.start_y
                 local dist_sq = dx * dx + dy * dy

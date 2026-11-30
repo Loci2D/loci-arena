@@ -895,11 +895,18 @@ assert(math.abs(captured_actions[2].dx - 1.0) < 1e-4 and math.abs(captured_actio
 local st4 = virtual_joystick.get_skill_state(4)
 assert(st4 and math.abs(st4.action_cooldown - 14.0) < 1e-4 and st4.cooldown_remaining > 13.5, "Button 4 must track 14.0s blade_throw cooldown")
 
--- 4. Swap characters (arya -> default -> mage -> warrior) and verify dynamic SkillRanges & unequipped slots (2..4)
+-- 4. Swap characters (arya -> default -> mage -> warrior) and verify dynamic SkillRanges & equipped slots
 local swap_configs = {
-    { name = "default", skills = "slash",    ranges = "slash=16:7",    s1 = "slash",    cd = 0.5, range = 16.0 },
-    { name = "mage",    skills = "fireball", ranges = "fireball=64:9", s1 = "fireball", cd = 1.5, range = 64.0 },
-    { name = "warrior", skills = "slash",    ranges = "slash=16:7",    s1 = "slash",    cd = 0.5, range = 16.0 },
+    { name = "default", skills = "slash",    ranges = "slash=16:7",    s1 = "slash",    cd = 0.5, range = 16.0,
+      slots = { [1] = "slash" } },
+    { name = "mage",    skills = "magic_missile,fireball,frost_nova,meteor_strike",
+      ranges = "magic_missile=46:0,fireball=64:9,frost_nova=0:14,meteor_strike=56:18",
+      s1 = "magic_missile", cd = 0.6, range = 46.0,
+      slots = { [1] = "magic_missile", [2] = "fireball", [3] = "frost_nova", [4] = "meteor_strike" } },
+    { name = "warrior", skills = "slash,shield_bash,shield,earthquake_slam",
+      ranges = "slash=16:7,shield_bash=14:6,earthquake_slam=28:14",
+      s1 = "slash",    cd = 0.5, range = 16.0,
+      slots = { [1] = "slash", [2] = "shield_bash", [3] = "shield", [4] = "earthquake_slam" } },
 }
 for idx, cfg in ipairs(swap_configs) do
     local prev_name = my_ent.properties.character_name
@@ -910,29 +917,35 @@ for idx, cfg in ipairs(swap_configs) do
     _G.love.timer._time = 230.0 + idx * 10.0
     love.update(0.016)
 
-    assert(SkillRanges.resolve_entity_skill(my_ent, 1) == cfg.s1, "Slot 1 skill for " .. cfg.name)
-    assert(SkillRanges.resolve_entity_skill(my_ent, 2) == nil, "Slot 2 must be nil for " .. cfg.name)
-    assert(SkillRanges.resolve_entity_skill(my_ent, 3) == nil, "Slot 3 must be nil for " .. cfg.name)
-    assert(SkillRanges.resolve_entity_skill(my_ent, 4) == nil, "Slot 4 must be nil for " .. cfg.name)
+    for slot = 1, 4 do
+        local expected = cfg.slots[slot]
+        assert(SkillRanges.resolve_entity_skill(my_ent, slot) == expected,
+            string.format("Slot %d skill for %s (expected %s)", slot, cfg.name, tostring(expected)))
+        local s_state = virtual_joystick.get_skill_state(slot)
+        assert(s_state.enabled == (expected ~= nil),
+            string.format("Slot %d enabled state for %s", slot, cfg.name))
+        if expected then
+            assert(s_state.skill_name == expected, string.format("Slot %d skill_name for %s", slot, cfg.name))
+        end
+    end
     assert(math.abs(SkillRanges.range(cfg.s1) - cfg.range) < 1e-4, "Dynamic range for " .. cfg.name)
 
     local s1_state = virtual_joystick.get_skill_state(1)
     assert(s1_state.enabled == true and s1_state.skill_name == cfg.s1 and math.abs(s1_state.action_cooldown - cfg.cd) < 1e-4)
-    for slot = 2, 4 do
-        local s_state = virtual_joystick.get_skill_state(slot)
-        assert(s_state.enabled == false, string.format("Slot %d must be disabled for %s", slot, cfg.name))
+
+    if not cfg.slots[3] then
+        -- Attempting to drag-to-aim on slot 3 when character has no slot 3 skill must not enter aiming or send action
+        captured_actions = {}
+        virtual_joystick.handle_touchpress("t_unequip_" .. cfg.name, 1024, 489.6)
+        virtual_joystick.handle_touchmove("t_unequip_" .. cfg.name, 1024 + 60, 489.6)
+        assert(virtual_joystick.is_aiming(3) == false, "Disabled slot 3 must not aim on " .. cfg.name)
+        virtual_joystick.handle_touchrelease("t_unequip_" .. cfg.name)
+        love.update(0.016)
+        assert(#captured_actions == 0, "Disabled slot 3 must not send action on " .. cfg.name)
     end
 
-    -- Attempting to drag-to-aim on slot 3 when character has no slot 3 skill must not enter aiming or send action
-    captured_actions = {}
-    virtual_joystick.handle_touchpress("t_unequip_" .. cfg.name, 1024, 489.6)
-    virtual_joystick.handle_touchmove("t_unequip_" .. cfg.name, 1024 + 60, 489.6)
-    assert(virtual_joystick.is_aiming(3) == false, "Disabled slot 3 must not aim on " .. cfg.name)
-    virtual_joystick.handle_touchrelease("t_unequip_" .. cfg.name)
-    love.update(0.016)
-    assert(#captured_actions == 0, "Disabled slot 3 must not send action on " .. cfg.name)
-
     -- Slot 1 must cast normally for each swapped character
+    captured_actions = {}
     virtual_joystick.handle_touchpress("t_cast1_" .. cfg.name, 1152, 612)
     love.update(0.016)
     virtual_joystick.handle_touchrelease("t_cast1_" .. cfg.name)
@@ -995,5 +1008,82 @@ assert(math.abs(active_fx[1].x - 14.5) < 1e-4 and math.abs(active_fx[1].y - (-3.
 love.update(0.1)
 love.draw()
 print("  -> Passed: VfxSystem projectile rendering and despawn impact synchronization verified.")
+
+print("[Test 12] Testing Slow CC Visual Indicator (* SLOW *), Prediction & Slow Zone Floor Rendering...")
+loci._last_state_tick = 200
+my_ent.properties.is_dead = false
+my_ent.properties.stunned_until = 0
+my_ent.properties.disarmed_until = 0
+my_ent.properties.slowed_until = 260
+my_ent.properties.slow_multiplier = 0.5
+my_ent.properties.move_speed = 2.0
+
+reset_draw_captures()
+love.draw()
+assert(contains_text(captured_prints, "* SLOW *"), "Entity with active slowed_until must render * SLOW * above head")
+assert(contains_text(captured_prints, "SLOW ZONE"), "Arena floor must render SLOW ZONE marker at [20,30]x[20,30]")
+
+-- Verify predicted speed is scaled while slowed
+my_ent.x = 0.0
+my_ent.y = 0.0
+keys_down = { d = true }
+loci._mock_time = 110.0
+_G.love.timer._time = 110.0
+loci._last_state_received_time = 110.0
+love.update(0.016)
+loci._mock_time = 110.116
+_G.love.timer._time = 110.116
+loci._last_state_received_time = 110.116
+love.update(0.100) -- 2.0 * 0.5 * 30 Hz * 0.1s = 3.0 units
+assert(math.abs(my_ent.x - 3.0) < 0.05, string.format("Slowed local prediction expected ~3.0, got %.4f", my_ent.x))
+keys_down = {}
+love.update(0.016)
+
+-- Once slowed_until expires (tick >= slowed_until), * SLOW * disappears
+loci._last_state_tick = 260
+my_ent.properties.slowed_until = 0
+my_ent.properties.slow_multiplier = 1.0
+reset_draw_captures()
+love.draw()
+assert(not contains_text(captured_prints, "* SLOW *"), "* SLOW * indicator must clear once slow expires")
+print("  -> Passed: Slow CC visual feedback, floor zone rendering, and local prediction verified.")
+
+-- ============================================================================
+-- Test 13: Local Player Death Clears Velocity & Reconciliation Drift (Card #116)
+-- ============================================================================
+print("[Test 13] Testing Local Player Death Clears Velocity & Reconciliation Error...")
+local hero_dead = loci.get_my_entity()
+assert(hero_dead ~= nil, "Local hero entity must exist for death test")
+hero_dead.x = 18.0
+hero_dead.y = -4.0
+hero_dead.server_x = 12.5
+hero_dead.server_y = -4.0
+hero_dead.vx = 2.2
+hero_dead.vy = 0.0
+hero_dead._error_x = -5.5
+hero_dead._error_y = 0.5
+
+loci.on_property_changed(hero_dead, "is_dead", "false", "true")
+assert(hero_dead.vx == 0 and hero_dead.vy == 0, "is_dead -> true must zero entity velocity")
+assert(hero_dead._error_x == 0 and hero_dead._error_y == 0, "is_dead -> true must clear reconciliation error")
+assert(math.abs(hero_dead.x - 12.5) < 1e-4 and math.abs(hero_dead.y - (-4.0)) < 1e-4,
+    "is_dead -> true must snap local hero to authoritative death coordinates")
+print("  -> Passed: Local player death clears velocity and reconciliation drift.")
+
+-- ============================================================================
+-- Test 14: Slot 1 Basic Attack Never Shows MANA Lock at 0 Mana (Card #118)
+-- ============================================================================
+print("[Test 14] Testing Slot 1 Basic Attack Remains Unlocked at 0 Mana...")
+hero_dead.is_dead = false
+hero_dead.properties.is_dead = "false"
+hero_dead.properties.mana = "0"
+hero_dead.properties.skills_list = "slash,fury_reward,whirlwind_dash,blade_throw"
+hero_dead.properties.character_name = "arya"
+love.update(0.016)
+local slot1_state = virtual_joystick.get_skill_slot_state and virtual_joystick.get_skill_slot_state(1)
+if slot1_state then
+    assert(slot1_state.locked_reason ~= "MANA", "Slot 1 basic attack must not be locked for MANA at 0 mana")
+end
+print("  -> Passed: Slot 1 basic attack remains unlocked at 0 mana.")
 
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")

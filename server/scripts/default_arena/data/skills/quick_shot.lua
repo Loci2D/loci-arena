@@ -17,7 +17,7 @@ return {
     id = "quick_shot",
     name = "Tiro Rápido",
     description = "Dispara uma flecha veloz com dano físico",
-    mana_cost = 5,
+    mana_cost = 0,
     cooldown = 18,        -- 0.6s a 30Hz
     cast_lock_ticks = 6,  -- 0.2s a 30Hz
     range = 52.0,         -- unidades do mundo
@@ -27,7 +27,7 @@ return {
     damage_type = CombatSystem.DamageType.PHYSICAL,
     aoe_radius = 4.0,
 
-    on_execute = function(entity_id, aim_x, aim_y, skill_data)
+    on_execute = function(entity_id, aim_x, aim_y, skill_data, opts)
         local len = math.sqrt(aim_x * aim_x + aim_y * aim_y)
         if len > 0 then
             aim_x = aim_x / len
@@ -56,6 +56,7 @@ return {
             damage_type = skill_data.damage_type,
             team = caster_team,
             detonate_on_max_range = true,
+            target_id = opts and opts.target_id, -- target-lock: flecha teleguiada ao alvo travado
         })
         return true
     end
