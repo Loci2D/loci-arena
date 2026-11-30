@@ -597,6 +597,51 @@ run_test("LocalPrediction normal kinematics: diagonal normalization, idle stop a
     }
     LocalPrediction.predict_local_movement(sdk_like, 1, 0, 0.016, { cur_tick = 3, tick_rate = 30, default_speed = 2 })
     assert(sdk_like.vx == 0 and sdk_like.x == 0, "ent:get('casting_until') must gate prediction")
+
+    -- Slow CC prediction: slowed_until > cur_tick scales predicted velocity and displacement by slow_multiplier
+    local slowed_ent = {
+        id = 10, x = 0, y = 0,
+        properties = { move_speed = "2.0", slowed_until = "50", slow_multiplier = "0.5" },
+    }
+    LocalPrediction.predict_local_movement(slowed_ent, 1, 0, 0.1, { cur_tick = 20, tick_rate = 30, default_speed = 2 })
+    assert_near(slowed_ent.vx, 1.0, 1e-5, "slowed vx scaled by 0.5")
+    assert_near(slowed_ent.x, 1.0 * 30 * 0.1, 1e-4, "slowed displacement scaled by 0.5")
+
+    -- Expired slow (cur_tick >= slowed_until) predicts full speed
+    slowed_ent.x = 0
+    LocalPrediction.predict_local_movement(slowed_ent, 1, 0, 0.1, { cur_tick = 50, tick_rate = 30, default_speed = 2 })
+    assert_near(slowed_ent.vx, 2.0, 1e-5, "expired slow restores full predicted vx")
+    assert_near(slowed_ent.x, 2.0 * 30 * 0.1, 1e-4, "expired slow restores full predicted displacement")
+end)
+
+run_test("LocalPrediction stops displacement and zeroes velocity when is_dead is active", function()
+    package.loaded["local_prediction"] = nil
+    local LocalPrediction = require("local_prediction")
+
+    local env = {
+        cur_tick = 100,
+        tick_rate = 30.0,
+        default_speed = 2.0,
+        clamp = function() end,
+    }
+
+    local dead_str = {
+        id = 1, x = 15, y = -8, vx = 2.2, vy = 1.1,
+        properties = { is_dead = "true", move_speed = "2.2" },
+    }
+    LocalPrediction.predict_local_movement(dead_str, 1, 0, 0.016, env)
+    assert_near(dead_str.x, 15, 1e-6, "dead entity (string) must not move x")
+    assert_near(dead_str.y, -8, 1e-6, "dead entity (string) must not move y")
+    assert(dead_str.vx == 0 and dead_str.vy == 0, "dead entity (string) velocity must be zeroed")
+
+    local dead_bool = {
+        id = 2, x = 30, y = 40, vx = -2.0, vy = 0.5,
+        get = function(_, key) return ({ is_dead = true, move_speed = 2.0 })[key] end,
+    }
+    LocalPrediction.predict_local_movement(dead_bool, 0, 1, 0.016, env)
+    assert_near(dead_bool.x, 30, 1e-6, "dead entity (boolean) must not move x")
+    assert_near(dead_bool.y, 40, 1e-6, "dead entity (boolean) must not move y")
+    assert(dead_bool.vx == 0 and dead_bool.vy == 0, "dead entity (boolean) velocity must be zeroed")
 end)
 
 -- ---------------------------------------------------------------------------

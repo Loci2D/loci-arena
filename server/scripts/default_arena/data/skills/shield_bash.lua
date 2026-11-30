@@ -95,11 +95,13 @@ return {
         for _, target_id in ipairs(hit_ids) do
             local target_team = Loci.get_entity_property(target_id, "team") or "2"
             if target_team ~= caster_team then
-                CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
-                -- Stun frontal: imobiliza e cancela conjurações ativas do alvo
-                Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
-                Loci.Commands.set_property(target_id, "casting_until", "0")
-                Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
+                -- Stun frontal: imobiliza e cancela conjurações ativas do alvo (apenas se sobreviveu ao golpe)
+                if hit_result and not hit_result.lethal and Loci.get_entity_property(target_id, "is_dead") ~= "true" then
+                    Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
+                    Loci.Commands.set_property(target_id, "casting_until", "0")
+                    Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                end
                 hit_count = hit_count + 1
             end
         end
