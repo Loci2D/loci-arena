@@ -18,7 +18,7 @@ return {
     id = "magic_missile",
     name = "Míssil Arcano",
     description = "Disparo arcano veloz de médio alcance com dano mágico direto.",
-    mana_cost = 10,
+    mana_cost = 0,
     cooldown = 18, -- 0.6s a 30Hz
     cast_lock_ticks = 6, -- 0.2s a 30Hz: cadência do disparo básico
     range = 46.0,                   -- unidades do mundo (médio alcance)

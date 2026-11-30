@@ -171,6 +171,7 @@ local function make_server_env(load_main)
     local CharacterFactory = require("systems.character_factory")
     local ProjectileSystem = require("systems.projectile_system")
     local DelayedCasts = require("systems.delayed_casts")
+    local ZoneSystem = require("systems.zone_system")
     local RespawnSystem = require("respawn_system")
 
     if load_main then
@@ -219,6 +220,7 @@ local function make_server_env(load_main)
                 CharacterFactory.update_tick(t)
                 ProjectileSystem.update_tick(t)
                 DelayedCasts.update_tick(t)
+                ZoneSystem.update_tick(t)
                 RespawnSystem.process_tick(t)
             end
 
@@ -858,6 +860,75 @@ run_test("casting a locked skill during whirlwind_dash ends dashing_until entire
     assert_near(p1.vx, 2.2, 1e-4, "walk speed resumes after cast lock, no dash remnant")
 end)
 
+run_test("Slow CC & test zone [20,30]x[20,30]: rectilinear continuous input decelerates same tick, restores after expiry, and cancels on death", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 12.0, 25.0) -- Arya (move_speed = 2.2), aligned with y=25 towards [20, 30] x [20, 30]
+    local p2 = env.join_player(2, -50.0, -50.0) -- Enemy far away
+
+    -- Player sends a SINGLE move intent East (1, 0) and holds straight line without any further on_move_intent
+    assert(on_move_intent(1, 1, 0) == true)
+    assert_near(p1.vx, 2.2, 1e-5, "initial full walk speed 2.2")
+
+    -- Tick 1..3: 12.0 -> 14.2 -> 16.4 -> 18.6 (still outside x >= 20, post_x at tick 3 was 18.6 < 20)
+    env.step_ticks(1, 3)
+    assert_near(p1.x, 18.6, 1e-4)
+    assert(p1.props.slowed_until == "0")
+    assert_near(p1.vx, 2.2, 1e-5)
+
+    -- Tick 4: from 18.6, post_x = 20.8 enters [20, 30] x [20, 30]!
+    -- Slow is applied immediately without any new on_move_intent!
+    env.step_ticks(4, 4)
+    assert(tonumber(p1.props.slowed_until) == 64, "slowed_until = 4 + 60 = 64")
+    assert(p1.props.slow_multiplier == "0.5", "slow_multiplier = 0.5")
+    assert_near(p1.vx, 1.1, 1e-5, "rectilinear velocity immediately halved to 1.1")
+
+    -- Advance across the entire [20, 30] zone until p1 exits past x > 30 (still zero new on_move_intent!)
+    local last_refresh_tick = 4
+    local tick = 4
+    while p1.x <= 30.0 do
+        tick = tick + 1
+        env.step_ticks(tick, tick)
+        assert_near(p1.vx, 1.1, 1e-5, "maintains 50% speed throughout slow zone without compounding")
+        if tonumber(p1.props.slowed_until) == tick + 60 then
+            last_refresh_tick = tick
+        end
+    end
+
+    local expected_expiry_tick = tonumber(p1.props.slowed_until)
+    assert(expected_expiry_tick == last_refresh_tick + 60, "slow lingers for 60 ticks after leaving zone")
+
+    -- 1 tick before expiration: still slowed at 1.1
+    env.step_ticks(tick + 1, expected_expiry_tick - 1)
+    assert(tonumber(p1.props.slowed_until) == expected_expiry_tick)
+    assert_near(p1.vx, 1.1, 1e-5, "still slowed 1 tick before expiry")
+
+    -- Exact expiration tick: slowed_until resets to 0 and velocity restores to 2.2 automatically!
+    env.step_ticks(expected_expiry_tick, expected_expiry_tick)
+    assert(p1.props.slowed_until == "0" and p1.props.slow_multiplier == "1")
+    assert_near(p1.vx, 2.2, 1e-5, "normal velocity 2.2 automatically restored after slow expires")
+
+    -- Also verify on_move_intent while slowed multiplies speed by slow_multiplier, and death cancels slow
+    local t_now = expected_expiry_tick + 1
+    env.CombatSystem.apply_slow(1, 0.5, 90, t_now)
+    assert(on_move_intent(1, 0, 1) == true) -- change direction while slowed
+    assert_near(p1.vx, 0.0, 1e-5)
+    assert_near(p1.vy, 1.1, 1e-5, "on_move_intent respects active slow_multiplier")
+
+    -- Direct set_property (slowed_until / slow_multiplier) right after create_character / tick 0 is also respected in on_move_intent
+    local p3 = env.join_player(3, -20.0, -20.0)
+    Loci.Commands.set_property(3, "slowed_until", tostring(t_now + 50))
+    Loci.Commands.set_property(3, "slow_multiplier", "0.25")
+    assert(on_move_intent(3, 1, 0) == true)
+    assert_near(p3.vx, 2.2 * 0.25, 1e-5, "direct set_property slowed_until/slow_multiplier respected by on_move_intent")
+
+    with_fixed_random(0.99, function()
+        local res = env.CombatSystem.process_hit(2, 1, 99999, env.CombatSystem.DamageType.TRUE, false)
+        assert(res.lethal == true)
+    end)
+    assert(p1.props.is_dead == "true")
+    assert(p1.props.slowed_until == "0" and p1.props.slow_multiplier == "1", "slow cancelled on death")
+end)
+
 run_test("ArenaObstacles.initialize() and cleanup() work without global pairs()", function()
     local saved_pairs = _G.pairs
     local spawned = {}
@@ -1051,6 +1122,143 @@ run_test("slot 1 target-lock: ranged basic attack homes onto the locked enemy an
         end)
         assert(tonumber(p2.props.hp) < hp_before, "target-locked slash must hit the nearest enemy in range")
     end
+end)
+
+run_test("lethal hit stops a moving player immediately and prevents post-death drift", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)     -- Time 1
+    local p2 = env.join_player(2, 50, 0)    -- Time 2
+
+    env.step_ticks(1, 5)
+    assert(on_move_intent(2, 1, 0) == true)
+    assert(p2.vx > 0, "moving player must have positive vx before death")
+
+    -- Avança 1 tick para consolidar deslocamento e aplica dano letal enquanto anda
+    env.step_ticks(1, 6)
+    local x_before_kill = p2.x
+    p2.props.hp = "100"
+    with_fixed_random(0.99, function()
+        local res = env.CombatSystem.process_hit(1, 2, 1000, env.CombatSystem.DamageType.TRUE)
+        assert(res.success and res.lethal == true, "hit must be lethal")
+    end)
+
+    assert(p2.props.is_dead == "true", "player 2 must be marked dead")
+    assert(p2.vx == 0 and p2.vy == 0, "velocity must be zeroed immediately on lethal hit")
+
+    -- Ticks seguintes: corpo permanece imóvel no local da morte
+    env.step_ticks(5, 11)
+    assert(p2.vx == 0 and p2.vy == 0, "dead player velocity must remain zero")
+    assert_near(p2.x, x_before_kill, 1e-6, "dead player must not drift after death")
+end)
+
+run_test("slot 1 basic attacks cost zero mana and cast at 0 mana for all characters", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)
+    env.step_ticks(1, 5)
+
+    local characters = { "arya", "warrior", "archer", "mage", "cleric", "enchanter", "default" }
+    for _, char_name in ipairs(characters) do
+        env.CharacterFactory.create_character(1, char_name)
+        local slot1_skill = env.CharacterFactory.get_skill_by_slot(1, 1)
+        assert(slot1_skill ~= nil, "missing slot 1 skill for " .. char_name)
+        local skill_data = env.CharacterFactory.load_skill(slot1_skill)
+        assert(skill_data and (skill_data.mana_cost or 0) == 0,
+            string.format("slot 1 skill '%s' (%s) must have mana_cost == 0", tostring(slot1_skill), char_name))
+
+        local tick = 100 + (_ * 100)
+        env.step_ticks(1, tick)
+        p1.props.mana = "0"
+        local ok, err = on_action(1, 1, 1, 0)
+        assert(ok == true, string.format("slot 1 '%s' (%s) failed at 0 mana: %s", tostring(slot1_skill), char_name, tostring(err)))
+        assert(p1.props.mana == "0", "slot 1 cast must not consume mana")
+    end
+end)
+
+run_test("cleric kit: healing_light, sacred_ground zone regen + mag_def bonus, divine_resurgence", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+
+    CF.update_tick(100)
+    local cleric = env.spawn_entity(1, "cleric", "1", 0, 0)
+    local ally = env.spawn_entity(2, "default", "1", 20, 0)
+    local enemy = env.spawn_entity(3, "mage", "2", 24, 0)
+    cleric.props.hp_regen = "0"
+    ally.props.hp_regen = "0"
+
+    -- Slot 2: healing_light cura o aliado mais ferido no cone de mira (+500 HP)
+    ally.props.hp = "3000"
+    assert(CF.execute_skill(1, "healing_light", 1, 0) == true)
+    assert(ally.props.hp == "3500", "healing_light must heal injured ally in aim cone by 500")
+
+    -- Sem aliado no cone (mirando para trás): fallback cura o próprio Cleric
+    cleric.props.hp = "3000"
+    CF.update_tick(300)
+    assert(CF.execute_skill(1, "healing_light", -1, 0) == true)
+    assert(cleric.props.hp == "3500", "healing_light must self-heal when no ally is in cone")
+
+    -- Slot 3: sacred_ground cria zona em (24, 0) r=12 -> ally em (20,0) dentro, enemy ignorado
+    CF.update_tick(400)
+    assert(CF.execute_skill(1, "sacred_ground", 1, 0) == true)
+    env.step_ticks(401, 430) -- 1º pulso no tick 430: +80 HP e +20 mag_def_bonus
+    assert(ally.props.hp == "3580", "sacred_ground must pulse +80 HP on allies inside zone")
+    assert(ally.props.mag_def_bonus == "20", "sacred_ground must grant +20 mag_def_bonus")
+
+    -- Dano mágico contra ally deve usar mag_def=60 + 20 = 80 -> 180 * (100/180) = 100
+    with_fixed_random(0.99, function()
+        local res = CS.process_hit(3, 2, 180, CS.DamageType.MAGICAL)
+        assert(res.success, "magical hit must succeed")
+        assert_near(res.damage_dealt, 100, 1e-4, "mag_def_bonus +20 must reduce magical damage")
+    end)
+
+    -- Slot 4: divine_resurgence cura +700 e aplica escudo de 400 sem reduzir escudo maior
+    CF.update_tick(600)
+    ally.props.hp = "3000"
+    CS.apply_shield(1, 900, 100, 600) -- cleric já tem escudo 900 > 400
+    assert(CF.execute_skill(1, "divine_resurgence", 1, 0) == true)
+    assert(ally.props.hp == "3700", "divine_resurgence must heal allies in 24u radius by 700")
+    assert(ally.props.shield == "400", "divine_resurgence must grant 400 emergency shield")
+    assert(cleric.props.shield == "900", "divine_resurgence must not shrink an existing larger shield")
+end)
+
+run_test("enchanter kit: aegis_barrier, gravity_surge pull+stun (no corpse pull), bastion_overload speed boost", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)    -- Time 1 (Enchanter)
+    local p2 = env.join_player(2, 38, 0)   -- Time 2 (inimigo vivo)
+    local p3 = env.join_player(3, 20, 0)   -- Time 1 (aliado)
+    local p4 = env.join_player(4, 38, 2)   -- Time 2 (inimigo quase morto para testar hit letal)
+    env.CharacterFactory.create_character(1, "enchanter")
+
+    env.step_ticks(1, 50)
+    -- Slot 2: aegis_barrier aplica 850 de escudo ao aliado no cone
+    assert(on_action(1, 2, 1, 0) == true)
+    assert(p3.props.shield == "850", "aegis_barrier must grant 850 shield to ally in cone")
+
+    -- Slot 3: gravity_surge em (32, 0) r=10 pega p2 (vivo) e p4 (hit letal)
+    env.step_ticks(51, 80)
+    p4.props.hp = "50"
+    with_fixed_random(0.99, function()
+        assert(on_action(1, 3, 1, 0) == true)
+    end)
+    assert(tonumber(p2.props.stunned_until) == 98, "gravity_surge must stun surviving enemy for 18 ticks")
+    assert(p2.vx < 0, "gravity_surge must pull surviving enemy toward vortex center (32,0)")
+    assert(p4.props.is_dead == "true", "lethal gravity_surge hit must kill low-HP enemy")
+    assert(p4.props.stunned_until == "0" and p4.props.dashing_until == "0",
+        "lethal gravity_surge hit must not apply stun or pull dash to dead player")
+    assert(p4.vx == 0 and p4.vy == 0, "dead enemy must keep zero velocity after lethal gravity_surge")
+
+    -- Slot 4: bastion_overload concede 1000 shield e +25% velocidade em on_move_intent
+    env.step_ticks(81, 120)
+    assert(on_action(1, 4, 1, 0) == true)
+    assert(p1.props.shield == "1000" and p3.props.shield == "1000",
+        "bastion_overload must grant 1000 shield to caster and allies in 22u")
+    assert(p1.props.speed_boost_mult == "1.25", "bastion_overload must set 1.25x speed boost")
+
+    -- Após cast_lock (24 ticks), on_move_intent aplica velocidade com boost 1.25x
+    env.step_ticks(121, 145)
+    assert(on_move_intent(1, 1, 0) == true)
+    local base_spd = tonumber(p1.props.move_speed)
+    assert_near(p1.vx, base_spd * 1.25, 1e-4, "on_move_intent must apply 1.25x speed boost")
 end)
 
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

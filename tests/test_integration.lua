@@ -1009,4 +1009,81 @@ love.update(0.1)
 love.draw()
 print("  -> Passed: VfxSystem projectile rendering and despawn impact synchronization verified.")
 
+print("[Test 12] Testing Slow CC Visual Indicator (* SLOW *), Prediction & Slow Zone Floor Rendering...")
+loci._last_state_tick = 200
+my_ent.properties.is_dead = false
+my_ent.properties.stunned_until = 0
+my_ent.properties.disarmed_until = 0
+my_ent.properties.slowed_until = 260
+my_ent.properties.slow_multiplier = 0.5
+my_ent.properties.move_speed = 2.0
+
+reset_draw_captures()
+love.draw()
+assert(contains_text(captured_prints, "* SLOW *"), "Entity with active slowed_until must render * SLOW * above head")
+assert(contains_text(captured_prints, "SLOW ZONE"), "Arena floor must render SLOW ZONE marker at [20,30]x[20,30]")
+
+-- Verify predicted speed is scaled while slowed
+my_ent.x = 0.0
+my_ent.y = 0.0
+keys_down = { d = true }
+loci._mock_time = 110.0
+_G.love.timer._time = 110.0
+loci._last_state_received_time = 110.0
+love.update(0.016)
+loci._mock_time = 110.116
+_G.love.timer._time = 110.116
+loci._last_state_received_time = 110.116
+love.update(0.100) -- 2.0 * 0.5 * 30 Hz * 0.1s = 3.0 units
+assert(math.abs(my_ent.x - 3.0) < 0.05, string.format("Slowed local prediction expected ~3.0, got %.4f", my_ent.x))
+keys_down = {}
+love.update(0.016)
+
+-- Once slowed_until expires (tick >= slowed_until), * SLOW * disappears
+loci._last_state_tick = 260
+my_ent.properties.slowed_until = 0
+my_ent.properties.slow_multiplier = 1.0
+reset_draw_captures()
+love.draw()
+assert(not contains_text(captured_prints, "* SLOW *"), "* SLOW * indicator must clear once slow expires")
+print("  -> Passed: Slow CC visual feedback, floor zone rendering, and local prediction verified.")
+
+-- ============================================================================
+-- Test 13: Local Player Death Clears Velocity & Reconciliation Drift (Card #116)
+-- ============================================================================
+print("[Test 13] Testing Local Player Death Clears Velocity & Reconciliation Error...")
+local hero_dead = loci.get_my_entity()
+assert(hero_dead ~= nil, "Local hero entity must exist for death test")
+hero_dead.x = 18.0
+hero_dead.y = -4.0
+hero_dead.server_x = 12.5
+hero_dead.server_y = -4.0
+hero_dead.vx = 2.2
+hero_dead.vy = 0.0
+hero_dead._error_x = -5.5
+hero_dead._error_y = 0.5
+
+loci.on_property_changed(hero_dead, "is_dead", "false", "true")
+assert(hero_dead.vx == 0 and hero_dead.vy == 0, "is_dead -> true must zero entity velocity")
+assert(hero_dead._error_x == 0 and hero_dead._error_y == 0, "is_dead -> true must clear reconciliation error")
+assert(math.abs(hero_dead.x - 12.5) < 1e-4 and math.abs(hero_dead.y - (-4.0)) < 1e-4,
+    "is_dead -> true must snap local hero to authoritative death coordinates")
+print("  -> Passed: Local player death clears velocity and reconciliation drift.")
+
+-- ============================================================================
+-- Test 14: Slot 1 Basic Attack Never Shows MANA Lock at 0 Mana (Card #118)
+-- ============================================================================
+print("[Test 14] Testing Slot 1 Basic Attack Remains Unlocked at 0 Mana...")
+hero_dead.is_dead = false
+hero_dead.properties.is_dead = "false"
+hero_dead.properties.mana = "0"
+hero_dead.properties.skills_list = "slash,fury_reward,whirlwind_dash,blade_throw"
+hero_dead.properties.character_name = "arya"
+love.update(0.016)
+local slot1_state = virtual_joystick.get_skill_slot_state and virtual_joystick.get_skill_slot_state(1)
+if slot1_state then
+    assert(slot1_state.locked_reason ~= "MANA", "Slot 1 basic attack must not be locked for MANA at 0 mana")
+end
+print("  -> Passed: Slot 1 basic attack remains unlocked at 0 mana.")
+
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")
