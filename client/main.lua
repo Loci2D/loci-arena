@@ -1029,10 +1029,11 @@ local function update_movement(my_entity)
             my_entity.vx = 0
             my_entity.vy = 0
         elseif not MovementSync.is_entity_dashing(my_entity, cur_tick) then
-            local slow_mult = LocalPrediction.get_slow_multiplier(my_entity, cur_tick)
-            if slow_mult < 1.0 then
-                my_entity.vx = (my_entity.vx or 0) * slow_mult
-                my_entity.vy = (my_entity.vy or 0) * slow_mult
+            local speed_mult = LocalPrediction.get_slow_multiplier(my_entity, cur_tick)
+                * LocalPrediction.get_speed_boost_multiplier(my_entity, cur_tick)
+            if math.abs(speed_mult - 1.0) > 1e-6 then
+                my_entity.vx = (my_entity.vx or 0) * speed_mult
+                my_entity.vy = (my_entity.vy or 0) * speed_mult
             end
         end
     end

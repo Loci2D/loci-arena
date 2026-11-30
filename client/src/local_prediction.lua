@@ -34,6 +34,17 @@ function LocalPrediction.get_slow_multiplier(ent, cur_tick)
     return 1.0
 end
 
+function LocalPrediction.get_speed_boost_multiplier(ent, cur_tick)
+    local boost_until = tonumber(get_entity_prop(ent, "speed_boost_until")) or 0
+    if boost_until > (tonumber(cur_tick) or 0) then
+        local mult = tonumber(get_entity_prop(ent, "speed_boost_mult"))
+        if mult ~= nil and mult > 0.0 then
+            return mult
+        end
+    end
+    return 1.0
+end
+
 local function is_dead(ent)
     local d = get_entity_prop(ent, "is_dead")
     return d == true or d == "true" or d == 1 or d == "1"
@@ -67,7 +78,9 @@ function LocalPrediction.predict_local_movement(ent, dx, dy, dt, env)
         local raw_speed = get_entity_prop(ent, "move_speed")
             or get_entity_prop(ent, "speed")
             or default_speed
-        local move_speed = (tonumber(raw_speed) or 2.0) * LocalPrediction.get_slow_multiplier(ent, env.cur_tick)
+        local move_speed = (tonumber(raw_speed) or 2.0)
+            * LocalPrediction.get_slow_multiplier(ent, env.cur_tick)
+            * LocalPrediction.get_speed_boost_multiplier(ent, env.cur_tick)
         local tick_rate = tonumber(env.tick_rate) or 30.0
         local speed_sec = move_speed * tick_rate
 

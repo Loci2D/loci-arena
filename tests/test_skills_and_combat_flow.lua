@@ -171,6 +171,7 @@ local function make_server_env(load_main)
     local CharacterFactory = require("systems.character_factory")
     local ProjectileSystem = require("systems.projectile_system")
     local DelayedCasts = require("systems.delayed_casts")
+    local ZoneSystem = require("systems.zone_system")
     local RespawnSystem = require("respawn_system")
 
     if load_main then
@@ -219,6 +220,7 @@ local function make_server_env(load_main)
                 CharacterFactory.update_tick(t)
                 ProjectileSystem.update_tick(t)
                 DelayedCasts.update_tick(t)
+                ZoneSystem.update_tick(t)
                 RespawnSystem.process_tick(t)
             end
 
@@ -1104,6 +1106,93 @@ run_test("slot 1 basic attacks cost zero mana and cast at 0 mana for all charact
         assert(ok == true, string.format("slot 1 '%s' (%s) failed at 0 mana: %s", tostring(slot1_skill), char_name, tostring(err)))
         assert(p1.props.mana == "0", "slot 1 cast must not consume mana")
     end
+end)
+
+run_test("cleric kit: healing_light, sacred_ground zone regen + mag_def bonus, divine_resurgence", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+
+    CF.update_tick(100)
+    local cleric = env.spawn_entity(1, "cleric", "1", 0, 0)
+    local ally = env.spawn_entity(2, "default", "1", 20, 0)
+    local enemy = env.spawn_entity(3, "mage", "2", 24, 0)
+    cleric.props.hp_regen = "0"
+    ally.props.hp_regen = "0"
+
+    -- Slot 2: healing_light cura o aliado mais ferido no cone de mira (+500 HP)
+    ally.props.hp = "3000"
+    assert(CF.execute_skill(1, "healing_light", 1, 0) == true)
+    assert(ally.props.hp == "3500", "healing_light must heal injured ally in aim cone by 500")
+
+    -- Sem aliado no cone (mirando para trás): fallback cura o próprio Cleric
+    cleric.props.hp = "3000"
+    CF.update_tick(300)
+    assert(CF.execute_skill(1, "healing_light", -1, 0) == true)
+    assert(cleric.props.hp == "3500", "healing_light must self-heal when no ally is in cone")
+
+    -- Slot 3: sacred_ground cria zona em (24, 0) r=12 -> ally em (20,0) dentro, enemy ignorado
+    CF.update_tick(400)
+    assert(CF.execute_skill(1, "sacred_ground", 1, 0) == true)
+    env.step_ticks(401, 430) -- 1º pulso no tick 430: +80 HP e +20 mag_def_bonus
+    assert(ally.props.hp == "3580", "sacred_ground must pulse +80 HP on allies inside zone")
+    assert(ally.props.mag_def_bonus == "20", "sacred_ground must grant +20 mag_def_bonus")
+
+    -- Dano mágico contra ally deve usar mag_def=60 + 20 = 80 -> 180 * (100/180) = 100
+    with_fixed_random(0.99, function()
+        local res = CS.process_hit(3, 2, 180, CS.DamageType.MAGICAL)
+        assert(res.success, "magical hit must succeed")
+        assert_near(res.damage_dealt, 100, 1e-4, "mag_def_bonus +20 must reduce magical damage")
+    end)
+
+    -- Slot 4: divine_resurgence cura +700 e aplica escudo de 400 sem reduzir escudo maior
+    CF.update_tick(600)
+    ally.props.hp = "3000"
+    CS.apply_shield(1, 900, 100, 600) -- cleric já tem escudo 900 > 400
+    assert(CF.execute_skill(1, "divine_resurgence", 1, 0) == true)
+    assert(ally.props.hp == "3700", "divine_resurgence must heal allies in 24u radius by 700")
+    assert(ally.props.shield == "400", "divine_resurgence must grant 400 emergency shield")
+    assert(cleric.props.shield == "900", "divine_resurgence must not shrink an existing larger shield")
+end)
+
+run_test("enchanter kit: aegis_barrier, gravity_surge pull+stun (no corpse pull), bastion_overload speed boost", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)    -- Time 1 (Enchanter)
+    local p2 = env.join_player(2, 38, 0)   -- Time 2 (inimigo vivo)
+    local p3 = env.join_player(3, 20, 0)   -- Time 1 (aliado)
+    local p4 = env.join_player(4, 38, 2)   -- Time 2 (inimigo quase morto para testar hit letal)
+    env.CharacterFactory.create_character(1, "enchanter")
+
+    env.step_ticks(1, 50)
+    -- Slot 2: aegis_barrier aplica 850 de escudo ao aliado no cone
+    assert(on_action(1, 2, 1, 0) == true)
+    assert(p3.props.shield == "850", "aegis_barrier must grant 850 shield to ally in cone")
+
+    -- Slot 3: gravity_surge em (32, 0) r=10 pega p2 (vivo) e p4 (hit letal)
+    env.step_ticks(51, 80)
+    p4.props.hp = "50"
+    with_fixed_random(0.99, function()
+        assert(on_action(1, 3, 1, 0) == true)
+    end)
+    assert(tonumber(p2.props.stunned_until) == 98, "gravity_surge must stun surviving enemy for 18 ticks")
+    assert(p2.vx < 0, "gravity_surge must pull surviving enemy toward vortex center (32,0)")
+    assert(p4.props.is_dead == "true", "lethal gravity_surge hit must kill low-HP enemy")
+    assert(p4.props.stunned_until == "0" and p4.props.dashing_until == "0",
+        "lethal gravity_surge hit must not apply stun or pull dash to dead player")
+    assert(p4.vx == 0 and p4.vy == 0, "dead enemy must keep zero velocity after lethal gravity_surge")
+
+    -- Slot 4: bastion_overload concede 1000 shield e +25% velocidade em on_move_intent
+    env.step_ticks(81, 120)
+    assert(on_action(1, 4, 1, 0) == true)
+    assert(p1.props.shield == "1000" and p3.props.shield == "1000",
+        "bastion_overload must grant 1000 shield to caster and allies in 22u")
+    assert(p1.props.speed_boost_mult == "1.25", "bastion_overload must set 1.25x speed boost")
+
+    -- Após cast_lock (24 ticks), on_move_intent aplica velocidade com boost 1.25x
+    env.step_ticks(121, 145)
+    assert(on_move_intent(1, 1, 0) == true)
+    local base_spd = tonumber(p1.props.move_speed)
+    assert_near(p1.vx, base_spd * 1.25, 1e-4, "on_move_intent must apply 1.25x speed boost")
 end)
 
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))
