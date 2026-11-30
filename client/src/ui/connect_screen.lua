@@ -39,22 +39,38 @@ local function ensure_fonts()
     end
 end
 
--- Layout fixo no espaco virtual 1280x720
+-- Layout centralizado dinamicamente no espaco virtual (padrao 1280x720)
 local CARD_W, CARD_H = 740, 440
-local CARD_X, CARD_Y = (1280 - CARD_W) / 2, (720 - CARD_H) / 2
+local viewport_w, viewport_h = 1280, 720
+local CARD_X, CARD_Y = 0, 0
+local RECTS = {}
 
-local RECTS = {
-    presets = {
-        { x = CARD_X + 36,  y = CARD_Y + 86, w = 212, h = 38 },
-        { x = CARD_X + 264, y = CARD_Y + 86, w = 212, h = 38 },
-        { x = CARD_X + 492, y = CARD_Y + 86, w = 212, h = 38 },
-    },
-    ip_input   = { x = CARD_X + 36,  y = CARD_Y + 162, w = 470, h = 44 },
-    port_input = { x = CARD_X + 524, y = CARD_Y + 162, w = 180, h = 44 },
-    name_input = { x = CARD_X + 36,  y = CARD_Y + 242, w = 668, h = 44 },
-    btn_connect = { x = CARD_X + 36,  y = CARD_Y + 362, w = 320, h = 50 },
-    btn_resume  = { x = CARD_X + 384, y = CARD_Y + 362, w = 320, h = 50 },
-}
+local function recompute_layout(sw, sh)
+    viewport_w = tonumber(sw) or viewport_w or 1280
+    viewport_h = tonumber(sh) or viewport_h or 720
+    CARD_X = (viewport_w - CARD_W) / 2
+    CARD_Y = (viewport_h - CARD_H) / 2
+    RECTS = {
+        presets = {
+            { x = CARD_X + 36,  y = CARD_Y + 86, w = 212, h = 38 },
+            { x = CARD_X + 264, y = CARD_Y + 86, w = 212, h = 38 },
+            { x = CARD_X + 492, y = CARD_Y + 86, w = 212, h = 38 },
+        },
+        ip_input   = { x = CARD_X + 36,  y = CARD_Y + 162, w = 470, h = 44 },
+        port_input = { x = CARD_X + 524, y = CARD_Y + 162, w = 180, h = 44 },
+        name_input = { x = CARD_X + 36,  y = CARD_Y + 242, w = 668, h = 44 },
+        btn_connect = { x = CARD_X + 36,  y = CARD_Y + 362, w = 320, h = 50 },
+        btn_resume  = { x = CARD_X + 384, y = CARD_Y + 362, w = 320, h = 50 },
+    }
+end
+
+recompute_layout(1280, 720)
+
+function ConnectScreen.set_viewport(sw, sh)
+    if sw and sh and (sw ~= viewport_w or sh ~= viewport_h) then
+        recompute_layout(sw, sh)
+    end
+end
 
 local function point_in_rect(px, py, r)
     return px >= r.x and px <= r.x + r.w and py >= r.y and py <= r.y + r.h
@@ -265,6 +281,7 @@ local function draw_input(rect, label, value, is_active)
 end
 
 function ConnectScreen.draw(sw, sh)
+    ConnectScreen.set_viewport(sw, sh)
     ensure_fonts()
     local prev_font = love.graphics.getFont()
     local prev_lw = love.graphics.getLineWidth and love.graphics.getLineWidth() or 1
