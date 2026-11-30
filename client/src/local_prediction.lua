@@ -23,16 +23,44 @@ function LocalPrediction.is_casting(ent, cur_tick)
     return casting_until > (tonumber(cur_tick) or 0)
 end
 
+function LocalPrediction.get_slow_multiplier(ent, cur_tick)
+    local slowed_until = tonumber(get_entity_prop(ent, "slowed_until")) or 0
+    if slowed_until > (tonumber(cur_tick) or 0) then
+        local mult = tonumber(get_entity_prop(ent, "slow_multiplier"))
+        if mult ~= nil and mult >= 0.0 and mult <= 1.0 then
+            return mult
+        end
+    end
+    return 1.0
+end
+
+function LocalPrediction.get_speed_boost_multiplier(ent, cur_tick)
+    local boost_until = tonumber(get_entity_prop(ent, "speed_boost_until")) or 0
+    if boost_until > (tonumber(cur_tick) or 0) then
+        local mult = tonumber(get_entity_prop(ent, "speed_boost_mult"))
+        if mult ~= nil and mult > 0.0 then
+            return mult
+        end
+    end
+    return 1.0
+end
+
+local function is_dead(ent)
+    local d = get_entity_prop(ent, "is_dead")
+    return d == true or d == "true" or d == 1 or d == "1"
+end
+
 -- env:
---   cur_tick        tick autoritativo do servidor (loci._last_state_tick)
---   tick_rate       ticks por segundo (loci.get_server_tick_rate())
---   default_speed   fallback de velocidade (loci.netcode.default_move_speed)
---   clamp(ent)      função de clamp aos limites da arena (opcional)
+--   cur_tick              tick autoritativo do servidor (loci._last_state_tick)
+--   tick_rate             ticks por segundo (loci.get_server_tick_rate())
+--   default_speed         fallback de velocidade (loci.netcode.default_move_speed)
+--   project_step(e,x,y)   projeção opcional de deslocamento (ex.: bodyblock tangencial)
+--   clamp(ent)            função de clamp aos limites da arena (opcional)
 function LocalPrediction.predict_local_movement(ent, dx, dy, dt, env)
     if not ent then return end
     env = env or {}
 
-    if LocalPrediction.is_casting(ent, env.cur_tick) then
+    if is_dead(ent) or LocalPrediction.is_casting(ent, env.cur_tick) then
         ent.vx = 0
         ent.vy = 0
         if env.clamp then env.clamp(ent) end
@@ -50,14 +78,27 @@ function LocalPrediction.predict_local_movement(ent, dx, dy, dt, env)
         local raw_speed = get_entity_prop(ent, "move_speed")
             or get_entity_prop(ent, "speed")
             or default_speed
-        local move_speed = tonumber(raw_speed) or 2.0
+        local move_speed = (tonumber(raw_speed) or 2.0)
+            * LocalPrediction.get_slow_multiplier(ent, env.cur_tick)
+            * LocalPrediction.get_speed_boost_multiplier(ent, env.cur_tick)
         local tick_rate = tonumber(env.tick_rate) or 30.0
         local speed_sec = move_speed * tick_rate
 
-        ent.x = (ent.x or 0) + ndx * speed_sec * dt
-        ent.y = (ent.y or 0) + ndy * speed_sec * dt
-        ent.vx = ndx * move_speed
-        ent.vy = ndy * move_speed
+        local step_x = ndx * speed_sec * dt
+        local step_y = ndy * speed_sec * dt
+        if type(env.project_step) == "function" then
+            step_x, step_y = env.project_step(ent, step_x, step_y)
+        end
+
+        ent.x = (ent.x or 0) + step_x
+        ent.y = (ent.y or 0) + step_y
+        if dt > 0 and tick_rate > 0 then
+            ent.vx = step_x / (tick_rate * dt)
+            ent.vy = step_y / (tick_rate * dt)
+        else
+            ent.vx = ndx * move_speed
+            ent.vy = ndy * move_speed
+        end
     else
         ent.vx = 0
         ent.vy = 0

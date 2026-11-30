@@ -1,5 +1,6 @@
 -- Integration & Skill tests for server combat flow (Phase 3 of Issue #59 + Card #104 ProjectileSystem)
--- Covers slash, fireball, blade_throw, fury_reward, shield, whirlwind_dash AoE damage,
+-- Covers slash, fireball, blade_throw, fury_reward, shield, whirlwind_dash,
+-- shield_bash, earthquake_slam, magic_missile, frost_nova, meteor_strike AoE/CC damage,
 -- ProjectileSystem (spawn_entity, sensor CCD, static/boundary collision),
 -- on_action CC/death/slot guards, character swap (999), and end-to-end duel + KDA + passive + respawn.
 
@@ -169,6 +170,8 @@ local function make_server_env(load_main)
     local CombatSystem = require("core.combat_system")
     local CharacterFactory = require("systems.character_factory")
     local ProjectileSystem = require("systems.projectile_system")
+    local DelayedCasts = require("systems.delayed_casts")
+    local ZoneSystem = require("systems.zone_system")
     local RespawnSystem = require("respawn_system")
 
     if load_main then
@@ -216,6 +219,8 @@ local function make_server_env(load_main)
             else
                 CharacterFactory.update_tick(t)
                 ProjectileSystem.update_tick(t)
+                DelayedCasts.update_tick(t)
+                ZoneSystem.update_tick(t)
                 RespawnSystem.process_tick(t)
             end
 
@@ -299,6 +304,7 @@ local function make_server_env(load_main)
         CombatSystem = CombatSystem,
         CharacterFactory = CharacterFactory,
         ProjectileSystem = ProjectileSystem,
+        DelayedCasts = DelayedCasts,
         RespawnSystem = RespawnSystem,
         spawn_entity = spawn_entity,
         join_player = join_player,
@@ -359,20 +365,20 @@ run_test("fireball spawns authoritative Projectile entity, travels across ticks,
     assert(env.ProjectileSystem.get_active_count() == 1, "fireball must spawn an active Projectile entity")
     assert(enemy_in.props.hp == "6000", "projectile must travel over ticks before dealing damage")
 
-    -- Advance 5 ticks (x = 20): still in flight
+    -- Advance 5 ticks (x = 17.5 a 3.5 u/tick): still in flight
     with_fixed_random(0.99, function()
         env.step_ticks(1, 5)
     end)
     assert(env.ProjectileSystem.get_active_count() == 1, "fireball still in flight at tick 5")
     assert(enemy_in.props.hp == "6000", "enemy at x=46 not reached yet at tick 5")
 
-    -- Advance through tick 12: projectile passes ally at x=44 and collides with enemy_in at (46, 2)
+    -- Advance through tick 13: projectile passes ally at x=44 and collides with enemy_in at (46, 2)
     with_fixed_random(0.99, function()
-        env.step_ticks(6, 12)
+        env.step_ticks(6, 13)
     end)
 
-    -- Warrior mag_def=40 -> mitigation = 40/140; fireball dmg=500 -> 500 * (100/140)
-    local expected_dmg = 500 * (100 / 140)
+    -- Warrior mag_def=40 -> mitigation = 40/140; fireball dmg=480 -> 480 * (100/140)
+    local expected_dmg = 480 * (100 / 140)
     assert_near(tonumber(enemy_in.props.hp), 6000 - expected_dmg, 1e-4, "enemy in blast takes magical damage")
     assert_near(enemy_in.x, 46.0, 1e-4, "sensor projectile must not physically push target")
     assert(ally_in.props.hp == "5000", "ally in flight path and blast spared")
@@ -457,7 +463,7 @@ run_test("ProjectileSystem destroys projectiles on static obstacle and boundary 
     assert(on_action(2, 999, 0, 0) == true) -- archer
     assert(on_action(2, 999, 0, 0) == true) -- mage
     p2.x, p2.y = 492.0, 0.0
-    assert(on_action(2, 1, 1, 0) == true) -- fireball towards +X wall
+    assert(on_action(2, 2, 1, 0) == true) -- fireball (slot 2 do kit do Mage) towards +X wall
     assert(env.ProjectileSystem.get_active_count() == 1)
 
     env.step_ticks(11, 14)
@@ -629,19 +635,20 @@ run_test("End-to-end duel: blade_throw stun/disarm -> ally kill triggers Arya pa
     env.step_ticks(13, 70)
 
     -- 3. Low-HP p3 gets eliminated by p2's fireball projectile -> KDA updates + p1 (allied Arya) gets passive paralysis + fury
+    --    (fireball speed=3.5 u/tick: de x=10, atinge p3 em x=55 no tick 82)
     p3.props.hp = "100"
     with_fixed_random(0.99, function()
-        assert(on_action(2, 1, 1, 0) == true) -- fireball launched from x=10 towards p3 at x=55
-        env.step_ticks(71, 81)                -- 11 ticks at speed 4.0 reaches x=54 and hits p3 at x=55
+        assert(on_action(2, 2, 1, 0) == true) -- fireball (slot 2) launched from x=10 towards p3 at x=55
+        env.step_ticks(71, 82)                -- 12 ticks at speed 3.5 reaches x=52 and hits p3 at x=55
     end)
     assert(p3.props.hp == "0" and p3.props.is_dead == "true")
     assert(p3.props.deaths == "1" and p2.props.kills == "1")
     assert(p1.props.fury_active == "true")
-    assert(p1.props.paralyzed_until == "171") -- 81 + 90
+    assert(p1.props.paralyzed_until == "172") -- 82 + 90
     assert(on_action(1, 2, 1, 0) == false, "paralyzed p1 cannot cast fury_reward yet")
 
-    -- 4. Advance to tick 171: paralysis expires, p1 moves next to p2 and finishes p2 with fury_reward (slot 2)
-    env.step_ticks(82, 171)
+    -- 4. Advance to tick 172: paralysis expires, p1 moves next to p2 and finishes p2 with fury_reward (slot 2)
+    env.step_ticks(83, 172)
     p2.x, p2.y = 5, 0
     p2.props.hp = "200"
     with_fixed_random(0.99, function()
@@ -651,8 +658,8 @@ run_test("End-to-end duel: blade_throw stun/disarm -> ally kill triggers Arya pa
     assert(p2.props.deaths == "1" and p1.props.kills == "1")
     assert(p1.props.fury_active == "false")
 
-    -- 5. Advance to tick 471 (300 ticks after tick 171): both p3 (died at 81) and p2 (died at 171) have respawned
-    env.step_ticks(172, 471)
+    -- 5. Advance to tick 472 (300 ticks after tick 172): both p3 (died at 82) and p2 (died at 172) have respawned
+    env.step_ticks(173, 472)
     assert(p3.props.is_dead == "false" and p3.props.hp == p3.props.max_hp)
     assert(p2.props.is_dead == "false" and p2.props.hp == p2.props.max_hp)
 
@@ -668,10 +675,12 @@ run_test("server publishes skill_ranges from data/skills and the client defaults
     local SkillRanges = require("skill_ranges")
     SkillRanges.reset()
 
-    -- Cada personagem publica alcance:raio das próprias skills (somente as que têm alcance)
+    -- Cada personagem publica alcance:raio das próprias skills (somente as que têm alcance;
+    -- "shield" não tem range e "frost_nova" publica range=0 por ser centrada no conjurador)
     local expected_by_char = {
         arya = { "slash", "fury_reward", "whirlwind_dash", "blade_throw" },
-        mage = { "fireball" },
+        mage = { "magic_missile", "fireball", "frost_nova", "meteor_strike" },
+        warrior = { "slash", "shield_bash", "shield", "earthquake_slam" },
         archer = { "quick_shot" },
         cleric = { "smite" },
         enchanter = { "kinetic_pulse" },
@@ -683,9 +692,13 @@ run_test("server publishes skill_ranges from data/skills and the client defaults
         local published = SkillRanges.parse(ent.props.skill_ranges)
         for _, skill_name in ipairs(skills) do
             local data = require("data.skills." .. skill_name)
-            assert(published[skill_name], char_name .. " must publish skill_ranges for " .. skill_name)
-            assert_near(published[skill_name].range, data.range, 1e-3, skill_name .. " published range")
-            assert_near(published[skill_name].aoe, data.aoe_radius, 1e-3, skill_name .. " published aoe")
+            if data.range == nil then
+                assert(published[skill_name] == nil, char_name .. " must NOT publish " .. skill_name .. " (sem alcance)")
+            else
+                assert(published[skill_name], char_name .. " must publish skill_ranges for " .. skill_name)
+                assert_near(published[skill_name].range, data.range, 1e-3, skill_name .. " published range")
+                assert_near(published[skill_name].aoe, data.aoe_radius, 1e-3, skill_name .. " published aoe")
+            end
         end
     end
 
@@ -845,6 +858,341 @@ run_test("casting a locked skill during whirlwind_dash ends dashing_until entire
     env.step_ticks(6, 14)
     assert(on_move_intent(1, 1, 0) == true)
     assert_near(p1.vx, 2.2, 1e-4, "walk speed resumes after cast lock, no dash remnant")
+end)
+
+run_test("Slow CC & test zone [20,30]x[20,30]: rectilinear continuous input decelerates same tick, restores after expiry, and cancels on death", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 12.0, 25.0) -- Arya (move_speed = 2.2), aligned with y=25 towards [20, 30] x [20, 30]
+    local p2 = env.join_player(2, -50.0, -50.0) -- Enemy far away
+
+    -- Player sends a SINGLE move intent East (1, 0) and holds straight line without any further on_move_intent
+    assert(on_move_intent(1, 1, 0) == true)
+    assert_near(p1.vx, 2.2, 1e-5, "initial full walk speed 2.2")
+
+    -- Tick 1..3: 12.0 -> 14.2 -> 16.4 -> 18.6 (still outside x >= 20, post_x at tick 3 was 18.6 < 20)
+    env.step_ticks(1, 3)
+    assert_near(p1.x, 18.6, 1e-4)
+    assert(p1.props.slowed_until == "0")
+    assert_near(p1.vx, 2.2, 1e-5)
+
+    -- Tick 4: from 18.6, post_x = 20.8 enters [20, 30] x [20, 30]!
+    -- Slow is applied immediately without any new on_move_intent!
+    env.step_ticks(4, 4)
+    assert(tonumber(p1.props.slowed_until) == 64, "slowed_until = 4 + 60 = 64")
+    assert(p1.props.slow_multiplier == "0.5", "slow_multiplier = 0.5")
+    assert_near(p1.vx, 1.1, 1e-5, "rectilinear velocity immediately halved to 1.1")
+
+    -- Advance across the entire [20, 30] zone until p1 exits past x > 30 (still zero new on_move_intent!)
+    local last_refresh_tick = 4
+    local tick = 4
+    while p1.x <= 30.0 do
+        tick = tick + 1
+        env.step_ticks(tick, tick)
+        assert_near(p1.vx, 1.1, 1e-5, "maintains 50% speed throughout slow zone without compounding")
+        if tonumber(p1.props.slowed_until) == tick + 60 then
+            last_refresh_tick = tick
+        end
+    end
+
+    local expected_expiry_tick = tonumber(p1.props.slowed_until)
+    assert(expected_expiry_tick == last_refresh_tick + 60, "slow lingers for 60 ticks after leaving zone")
+
+    -- 1 tick before expiration: still slowed at 1.1
+    env.step_ticks(tick + 1, expected_expiry_tick - 1)
+    assert(tonumber(p1.props.slowed_until) == expected_expiry_tick)
+    assert_near(p1.vx, 1.1, 1e-5, "still slowed 1 tick before expiry")
+
+    -- Exact expiration tick: slowed_until resets to 0 and velocity restores to 2.2 automatically!
+    env.step_ticks(expected_expiry_tick, expected_expiry_tick)
+    assert(p1.props.slowed_until == "0" and p1.props.slow_multiplier == "1")
+    assert_near(p1.vx, 2.2, 1e-5, "normal velocity 2.2 automatically restored after slow expires")
+
+    -- Also verify on_move_intent while slowed multiplies speed by slow_multiplier, and death cancels slow
+    local t_now = expected_expiry_tick + 1
+    env.CombatSystem.apply_slow(1, 0.5, 90, t_now)
+    assert(on_move_intent(1, 0, 1) == true) -- change direction while slowed
+    assert_near(p1.vx, 0.0, 1e-5)
+    assert_near(p1.vy, 1.1, 1e-5, "on_move_intent respects active slow_multiplier")
+
+    -- Direct set_property (slowed_until / slow_multiplier) right after create_character / tick 0 is also respected in on_move_intent
+    local p3 = env.join_player(3, -20.0, -20.0)
+    Loci.Commands.set_property(3, "slowed_until", tostring(t_now + 50))
+    Loci.Commands.set_property(3, "slow_multiplier", "0.25")
+    assert(on_move_intent(3, 1, 0) == true)
+    assert_near(p3.vx, 2.2 * 0.25, 1e-5, "direct set_property slowed_until/slow_multiplier respected by on_move_intent")
+
+    with_fixed_random(0.99, function()
+        local res = env.CombatSystem.process_hit(2, 1, 99999, env.CombatSystem.DamageType.TRUE, false)
+        assert(res.lethal == true)
+    end)
+    assert(p1.props.is_dead == "true")
+    assert(p1.props.slowed_until == "0" and p1.props.slow_multiplier == "1", "slow cancelled on death")
+end)
+
+run_test("ArenaObstacles.initialize() and cleanup() work without global pairs()", function()
+    local saved_pairs = _G.pairs
+    local spawned = {}
+    local destroyed = {}
+    local next_id = 0
+
+    _G.Loci = {
+        Log = { info = function() end, warn = function() end, error = function() end },
+        Commands = {
+            spawn_static_obstacle = function(data)
+                next_id = next_id + 1
+                spawned[next_id] = data
+                return next_id
+            end,
+            destroy_static_obstacle = function(id)
+                destroyed[id] = true
+            end
+        }
+    }
+
+    package.loaded["data.arena_obstacles"] = nil
+    _G.pairs = nil
+    local ok_req, ArenaObstacles = pcall(require, "data.arena_obstacles")
+    assert(ok_req, "require('data.arena_obstacles') failed without pairs(): " .. tostring(ArenaObstacles))
+
+    local ok_init, init_res = pcall(ArenaObstacles.initialize)
+    assert(ok_init and init_res == true, "ArenaObstacles.initialize() failed without pairs(): " .. tostring(init_res))
+    assert(#ArenaObstacles.created_list == 7, "Expected 7 obstacles, got " .. tostring(#ArenaObstacles.created_list))
+
+    local ok_clean, removed = pcall(ArenaObstacles.cleanup)
+    _G.pairs = saved_pairs
+
+    assert(ok_clean and removed == 7, "ArenaObstacles.cleanup() must remove 7 obstacles")
+    for i = 1, 7 do
+        assert(destroyed[i] == true, "Obstacle ID " .. i .. " should be destroyed")
+    end
+end)
+
+run_test("warrior kit: shield_bash dashes and stuns, earthquake_slam leaps then slams AoE on landing", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+
+    CF.update_tick(100)
+    env.spawn_entity(1, "warrior", "1", 0, 0)
+    local enemy_path = env.spawn_entity(2, "default", "2", 10, 0)  -- dentro do cone do shield_bash
+    local enemy_slam = env.spawn_entity(3, "default", "2", 30, 0)  -- perto do ponto de aterrissagem (28,0)
+    local ally = env.spawn_entity(4, "default", "1", 20, 0)        -- mesmo time -> poupado
+
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "shield_bash", 1, 0) == true)
+    end)
+    assert(env.entities[1].props.dashing_until == "104", "shield_bash dash = 4 ticks (100 + 4)")
+
+    -- 280 físico vs phys_def=80 -> 280 * (100/180); stun = 100 + 24
+    local expected_bash = 280 * (100 / 180)
+    assert_near(tonumber(enemy_path.props.hp), 5000 - expected_bash, 1e-4)
+    assert(enemy_path.props.stunned_until == "124", "shield_bash stun = cast + 24 ticks")
+    assert(enemy_path.props.casting_until == "0", "shield_bash cancels target cast lock")
+    assert(ally.props.hp == "5000", "ally in bash path must be spared")
+    assert(enemy_slam.props.hp == "5000", "enemy beyond bash reach must be spared")
+
+    -- Cooldown de shield_bash = 210 ticks -> pronto no tick 310
+    CF.update_tick(310)
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "earthquake_slam", 1, 0) == true)
+    end)
+    assert(env.entities[1].props.dashing_until == "318", "slam leap = 8 ticks (310 + 8)")
+    assert(enemy_slam.props.hp == "5000", "slam impact must be delayed until landing tick")
+
+    -- Avança até o tick de aterrissagem: impacto em área resolve via DelayedCasts
+    env.step_ticks(311, 318)
+    local expected_slam = 550 * (100 / 180)
+    assert_near(tonumber(enemy_slam.props.hp), 5000 - expected_slam, 1e-4)
+    assert(enemy_slam.props.stunned_until == "354", "slam stun = 310 + 8 + 36")
+    assert(enemy_slam.props.casting_until == "0")
+    assert(ally.props.hp == "5000", "ally inside slam radius must be spared")
+    -- enemy_path em x=10 está a 18u do ponto de impacto (28,0): fora do aoe 14 -> só sofreu o bash
+    assert_near(tonumber(enemy_path.props.hp), 5000 - expected_bash, 1e-4)
+end)
+
+run_test("mage kit: magic_missile direct hit, frost_nova 360 stun, meteor_strike delayed AoE", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+
+    CF.update_tick(50)
+    env.spawn_entity(1, "mage", "1", 0, 0)
+    local enemy_front = env.spawn_entity(2, "default", "2", 20, 0)
+    local enemy_back = env.spawn_entity(3, "default", "2", -8, 0)
+
+    -- Slot 1: magic_missile — projétil direto de médio alcance, sem AoE
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "magic_missile", 1, 0) == true)
+    end)
+    assert(env.ProjectileSystem.get_active_count() == 1, "magic_missile must spawn a Projectile")
+    assert(enemy_front.props.hp == "5000", "missile must travel before hitting")
+
+    env.step_ticks(51, 56)
+    -- 260 mágico vs mag_def=60 -> 260 * (100/160) = 162.5; sem stun
+    assert_near(tonumber(enemy_front.props.hp), 5000 - 260 * (100 / 160), 1e-4)
+    assert(enemy_front.props.stunned_until == "0", "magic_missile applies no stun")
+    assert(enemy_back.props.hp == "5000", "enemy behind caster must be ignored")
+    assert(env.ProjectileSystem.get_active_count() == 0, "missile destroyed on impact")
+
+    -- Slot 3: frost_nova — onda 360º instantânea centrada no conjurador
+    CF.update_tick(290)
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "frost_nova", 1, 0) == true)
+    end)
+    -- enemy_back em (-8,0) está dentro do raio 14; enemy_front em (20,0) está fora
+    assert_near(tonumber(enemy_back.props.hp), 5000 - 220 * (100 / 160), 1e-4)
+    assert(enemy_back.props.stunned_until == "308", "frost_nova stun = 290 + 18")
+    assert_near(tonumber(enemy_front.props.hp), 5000 - 260 * (100 / 160), 1e-4,
+        "enemy_front fora do raio da nova não sofre dano adicional")
+
+    -- Slot 4: meteor_strike — dano agendado para daqui a 24 ticks no ponto mirado (56,0)
+    CF.update_tick(770)
+    enemy_back.props.hp_regen = "0" -- isola a asserção do regen passivo durante a janela do meteoro
+    local enemy_impact = env.spawn_entity(4, "default", "2", 56, 0)
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "meteor_strike", 1, 0) == true)
+    end)
+    assert(enemy_impact.props.hp == "5000", "meteor must not deal damage during the warning window")
+
+    env.step_ticks(771, 794)
+    assert_near(tonumber(enemy_impact.props.hp), 5000 - 750 * (100 / 160), 1e-4)
+    -- Inimigos fora do raio 18 do impacto não são atingidos
+    assert_near(tonumber(enemy_back.props.hp), 5000 - 220 * (100 / 160), 1e-4)
+end)
+
+run_test("lethal hit stops a moving player immediately and prevents post-death drift", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)     -- Time 1
+    local p2 = env.join_player(2, 50, 0)    -- Time 2
+
+    env.step_ticks(1, 5)
+    assert(on_move_intent(2, 1, 0) == true)
+    assert(p2.vx > 0, "moving player must have positive vx before death")
+
+    -- Avança 1 tick para consolidar deslocamento e aplica dano letal enquanto anda
+    env.step_ticks(1, 6)
+    local x_before_kill = p2.x
+    p2.props.hp = "100"
+    with_fixed_random(0.99, function()
+        local res = env.CombatSystem.process_hit(1, 2, 1000, env.CombatSystem.DamageType.TRUE)
+        assert(res.success and res.lethal == true, "hit must be lethal")
+    end)
+
+    assert(p2.props.is_dead == "true", "player 2 must be marked dead")
+    assert(p2.vx == 0 and p2.vy == 0, "velocity must be zeroed immediately on lethal hit")
+
+    -- Ticks seguintes: corpo permanece imóvel no local da morte
+    env.step_ticks(5, 11)
+    assert(p2.vx == 0 and p2.vy == 0, "dead player velocity must remain zero")
+    assert_near(p2.x, x_before_kill, 1e-6, "dead player must not drift after death")
+end)
+
+run_test("slot 1 basic attacks cost zero mana and cast at 0 mana for all characters", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)
+    env.step_ticks(1, 5)
+
+    local characters = { "arya", "warrior", "archer", "mage", "cleric", "enchanter", "default" }
+    for _, char_name in ipairs(characters) do
+        env.CharacterFactory.create_character(1, char_name)
+        local slot1_skill = env.CharacterFactory.get_skill_by_slot(1, 1)
+        assert(slot1_skill ~= nil, "missing slot 1 skill for " .. char_name)
+        local skill_data = env.CharacterFactory.load_skill(slot1_skill)
+        assert(skill_data and (skill_data.mana_cost or 0) == 0,
+            string.format("slot 1 skill '%s' (%s) must have mana_cost == 0", tostring(slot1_skill), char_name))
+
+        local tick = 100 + (_ * 100)
+        env.step_ticks(1, tick)
+        p1.props.mana = "0"
+        local ok, err = on_action(1, 1, 1, 0)
+        assert(ok == true, string.format("slot 1 '%s' (%s) failed at 0 mana: %s", tostring(slot1_skill), char_name, tostring(err)))
+        assert(p1.props.mana == "0", "slot 1 cast must not consume mana")
+    end
+end)
+
+run_test("cleric kit: healing_light, sacred_ground zone regen + mag_def bonus, divine_resurgence", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+
+    CF.update_tick(100)
+    local cleric = env.spawn_entity(1, "cleric", "1", 0, 0)
+    local ally = env.spawn_entity(2, "default", "1", 20, 0)
+    local enemy = env.spawn_entity(3, "mage", "2", 24, 0)
+    cleric.props.hp_regen = "0"
+    ally.props.hp_regen = "0"
+
+    -- Slot 2: healing_light cura o aliado mais ferido no cone de mira (+500 HP)
+    ally.props.hp = "3000"
+    assert(CF.execute_skill(1, "healing_light", 1, 0) == true)
+    assert(ally.props.hp == "3500", "healing_light must heal injured ally in aim cone by 500")
+
+    -- Sem aliado no cone (mirando para trás): fallback cura o próprio Cleric
+    cleric.props.hp = "3000"
+    CF.update_tick(300)
+    assert(CF.execute_skill(1, "healing_light", -1, 0) == true)
+    assert(cleric.props.hp == "3500", "healing_light must self-heal when no ally is in cone")
+
+    -- Slot 3: sacred_ground cria zona em (24, 0) r=12 -> ally em (20,0) dentro, enemy ignorado
+    CF.update_tick(400)
+    assert(CF.execute_skill(1, "sacred_ground", 1, 0) == true)
+    env.step_ticks(401, 430) -- 1º pulso no tick 430: +80 HP e +20 mag_def_bonus
+    assert(ally.props.hp == "3580", "sacred_ground must pulse +80 HP on allies inside zone")
+    assert(ally.props.mag_def_bonus == "20", "sacred_ground must grant +20 mag_def_bonus")
+
+    -- Dano mágico contra ally deve usar mag_def=60 + 20 = 80 -> 180 * (100/180) = 100
+    with_fixed_random(0.99, function()
+        local res = CS.process_hit(3, 2, 180, CS.DamageType.MAGICAL)
+        assert(res.success, "magical hit must succeed")
+        assert_near(res.damage_dealt, 100, 1e-4, "mag_def_bonus +20 must reduce magical damage")
+    end)
+
+    -- Slot 4: divine_resurgence cura +700 e aplica escudo de 400 sem reduzir escudo maior
+    CF.update_tick(600)
+    ally.props.hp = "3000"
+    CS.apply_shield(1, 900, 100, 600) -- cleric já tem escudo 900 > 400
+    assert(CF.execute_skill(1, "divine_resurgence", 1, 0) == true)
+    assert(ally.props.hp == "3700", "divine_resurgence must heal allies in 24u radius by 700")
+    assert(ally.props.shield == "400", "divine_resurgence must grant 400 emergency shield")
+    assert(cleric.props.shield == "900", "divine_resurgence must not shrink an existing larger shield")
+end)
+
+run_test("enchanter kit: aegis_barrier, gravity_surge pull+stun (no corpse pull), bastion_overload speed boost", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)    -- Time 1 (Enchanter)
+    local p2 = env.join_player(2, 38, 0)   -- Time 2 (inimigo vivo)
+    local p3 = env.join_player(3, 20, 0)   -- Time 1 (aliado)
+    local p4 = env.join_player(4, 38, 2)   -- Time 2 (inimigo quase morto para testar hit letal)
+    env.CharacterFactory.create_character(1, "enchanter")
+
+    env.step_ticks(1, 50)
+    -- Slot 2: aegis_barrier aplica 850 de escudo ao aliado no cone
+    assert(on_action(1, 2, 1, 0) == true)
+    assert(p3.props.shield == "850", "aegis_barrier must grant 850 shield to ally in cone")
+
+    -- Slot 3: gravity_surge em (32, 0) r=10 pega p2 (vivo) e p4 (hit letal)
+    env.step_ticks(51, 80)
+    p4.props.hp = "50"
+    with_fixed_random(0.99, function()
+        assert(on_action(1, 3, 1, 0) == true)
+    end)
+    assert(tonumber(p2.props.stunned_until) == 98, "gravity_surge must stun surviving enemy for 18 ticks")
+    assert(p2.vx < 0, "gravity_surge must pull surviving enemy toward vortex center (32,0)")
+    assert(p4.props.is_dead == "true", "lethal gravity_surge hit must kill low-HP enemy")
+    assert(p4.props.stunned_until == "0" and p4.props.dashing_until == "0",
+        "lethal gravity_surge hit must not apply stun or pull dash to dead player")
+    assert(p4.vx == 0 and p4.vy == 0, "dead enemy must keep zero velocity after lethal gravity_surge")
+
+    -- Slot 4: bastion_overload concede 1000 shield e +25% velocidade em on_move_intent
+    env.step_ticks(81, 120)
+    assert(on_action(1, 4, 1, 0) == true)
+    assert(p1.props.shield == "1000" and p3.props.shield == "1000",
+        "bastion_overload must grant 1000 shield to caster and allies in 22u")
+    assert(p1.props.speed_boost_mult == "1.25", "bastion_overload must set 1.25x speed boost")
+
+    -- Após cast_lock (24 ticks), on_move_intent aplica velocidade com boost 1.25x
+    env.step_ticks(121, 145)
+    assert(on_move_intent(1, 1, 0) == true)
+    local base_spd = tonumber(p1.props.move_speed)
+    assert_near(p1.vx, base_spd * 1.25, 1e-4, "on_move_intent must apply 1.25x speed boost")
 end)
 
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))
