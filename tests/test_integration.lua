@@ -1142,8 +1142,19 @@ local count_after_jkl = #kb_actions
 love.keypressed("q"); love.keyreleased("q")
 love.keypressed("e"); love.keyreleased("e")
 love.keypressed("r"); love.keyreleased("r")
-assert(love.mousepressed(400, 300, 1, false, 1) == false, "In-game mouse click must be ignored")
+assert(love.mousepressed(400, 300, 1, false, 1) == false, "In-game arena mouse click must be ignored")
+assert(love.mousepressed(1152, 612, 1, false, 1) == false, "In-game skill button mouse click must be ignored")
 assert(#kb_actions == count_after_jkl, "Old Q/E/R keys and in-game mouse must not cast skills")
+
+-- Barra HUD superior continua clicável com o mouse no PC (KDA / Sair)
+local kda_ui_mod = require("kda_ui")
+local kda_before_click = kda_ui_mod.is_visible()
+assert(love.mousepressed(500, 25, 1, false, 1) == true, "Top HUD bar KDA button must accept mouse click in-game")
+love.update(0.016)
+assert(kda_ui_mod.is_visible() ~= kda_before_click, "Clicking KDA HUD button must toggle KDA scoreboard")
+-- Restaurar estado do KDA
+love.mousepressed(500, 25, 1, false, 1)
+love.update(0.016)
 
 -- P troca de personagem (ability 999)
 love.keypressed("p")
