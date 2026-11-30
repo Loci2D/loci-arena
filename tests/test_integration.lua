@@ -1086,4 +1086,71 @@ if slot1_state then
 end
 print("  -> Passed: Slot 1 basic attack remains unlocked at 0 mana.")
 
+-- ============================================================================
+-- Test 15: Keyboard-Only PC Controls (WASD + Space/J/K/L hold-to-aim + P swap, No Combat Mouse)
+-- ============================================================================
+print("[Test 15] Testing Keyboard-Only PC Controls (J/K/L hold-to-aim along facing, P swap, no mouse)...")
+local kb_actions = {}
+local orig_send_action_t15 = loci.send_action
+loci.send_action = function(slot, dx, dy)
+    table.insert(kb_actions, { slot = slot, dx = dx, dy = dy })
+    return orig_send_action_t15(slot, dx, dy)
+end
+
+-- Simula movimento para o norte (W segurado) -> facing = (0, -1)
+local orig_isDown_t15 = love.keyboard.isDown
+love.keyboard.isDown = function(k)
+    return k == "w"
+end
+love.update(0.016)
+
+-- Pressionar J (slot 2) não dispara imediatamente; exibe preview de trajetória e dispara ao soltar para o norte
+local count_before = #kb_actions
+love.keypressed("j")
+assert(#kb_actions == count_before, "Holding J must preview aim without casting until released")
+
+local aim_lines = 0
+local orig_line_t15 = love.graphics.line
+love.graphics.line = function(...)
+    aim_lines = aim_lines + 1
+    if orig_line_t15 then return orig_line_t15(...) end
+end
+reset_draw_captures()
+love.draw()
+love.graphics.line = orig_line_t15
+assert(aim_lines > 0, "Holding J must draw trajectory preview line")
+assert(contains_text(captured_prints, "Espaço/J/K/L: Skills"), "HUD controls bar must show Espaço/J/K/L: Skills")
+assert(contains_text(captured_prints, "P: Trocar"), "HUD controls bar must show P: Trocar")
+
+love.keyreleased("j")
+assert(#kb_actions == count_before + 1, "Releasing J must cast slot 2")
+assert(kb_actions[#kb_actions].slot == 2, "J must trigger slot 2")
+assert(math.abs(kb_actions[#kb_actions].dx - 0) < 1e-4 and math.abs(kb_actions[#kb_actions].dy - (-1)) < 1e-4,
+    "J cast must follow north facing direction (0, -1)")
+
+-- K (slot 3) e L (slot 4) seguem a mesma mecânica de segurar e soltar
+love.keypressed("k")
+love.keyreleased("k")
+assert(kb_actions[#kb_actions].slot == 3, "K must trigger slot 3")
+
+love.keypressed("l")
+love.keyreleased("l")
+assert(kb_actions[#kb_actions].slot == 4, "L must trigger slot 4")
+
+-- Teclas antigas Q/E/R e clique do mouse em jogo não disparam habilidades
+local count_after_jkl = #kb_actions
+love.keypressed("q"); love.keyreleased("q")
+love.keypressed("e"); love.keyreleased("e")
+love.keypressed("r"); love.keyreleased("r")
+assert(love.mousepressed(400, 300, 1, false, 1) == false, "In-game mouse click must be ignored")
+assert(#kb_actions == count_after_jkl, "Old Q/E/R keys and in-game mouse must not cast skills")
+
+-- P troca de personagem (ability 999)
+love.keypressed("p")
+assert(kb_actions[#kb_actions].slot == 999, "P must trigger hero swap (ability 999)")
+
+love.keyboard.isDown = orig_isDown_t15
+loci.send_action = orig_send_action_t15
+print("  -> Passed: Keyboard-only PC controls (J/K/L hold-to-aim, P swap, no combat mouse) verified.")
+
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")

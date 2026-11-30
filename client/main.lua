@@ -25,7 +25,9 @@ local AutoAim = require("src.auto_aim")
 local SessionStore = require("src.session_store")
 local ConnectScreen = require("src.ui.connect_screen")
 local VfxSystem = require("src.vfx_system")
-local GAME_WIDTH, GAME_HEIGHT = 1280, 720
+local BASE_GAME_WIDTH, BASE_GAME_HEIGHT = 1280, 720
+local GAME_WIDTH, GAME_HEIGHT = BASE_GAME_WIDTH, BASE_GAME_HEIGHT
+local safe_insets = { left = 0, top = 0, right = 0, bottom = 0 }
 
 -- Configurar push no sistema de joystick para conversão de coordenadas
 virtual_joystick.set_push(push)
@@ -450,10 +452,23 @@ local SKILL_HUD_META = SkillRanges.SKILL_META
 
 local HOTBAR_SLOTS = {
     { slot = 1, key = "Space" },
-    { slot = 2, key = "Q" },
-    { slot = 3, key = "E" },
-    { slot = 4, key = "R" },
+    { slot = 2, key = "J" },
+    { slot = 3, key = "K" },
+    { slot = 4, key = "L" },
 }
+
+local KEYBOARD_SKILL_KEYS = {
+    j = 2,
+    k = 3,
+    l = 4,
+}
+
+-- Slots de habilidade atualmente segurados no teclado (J/K/L) exibindo preview de trajetória
+local keyboard_aim_slots = {}
+
+local function clear_keyboard_aim()
+    keyboard_aim_slots = {}
+end
 
 local cooldown_slots = {
     [1] = { active = false, start_time = 0, duration = 0 },
@@ -628,15 +643,48 @@ local function get_active_cc(ent)
     return active_label, max_remaining
 end
 
-local function get_safe_top_virtual()
-    if love.window and love.window.getSafeArea and love.graphics and love.graphics.getDimensions then
-        local _, sy = love.window.getSafeArea()
-        local _, gh = love.graphics.getDimensions()
-        if sy and sy > 0 and gh and gh > 0 then
-            return math.max(14, math.floor((sy / gh) * GAME_HEIGHT) + 8)
-        end
+local function compute_virtual_dimensions(win_w, win_h, mobile)
+    if not mobile then
+        return BASE_GAME_WIDTH, BASE_GAME_HEIGHT
     end
-    return 14
+    if win_w and win_h and win_w > 0 and win_h > 0 then
+        local vw = math.max(720, math.floor((win_w / win_h) * BASE_GAME_HEIGHT + 0.5))
+        return vw, BASE_GAME_HEIGHT
+    end
+    return BASE_GAME_WIDTH, BASE_GAME_HEIGHT
+end
+
+local function compute_safe_insets(win_w, win_h, game_w, game_h)
+    local insets = { left = 0, top = 0, right = 0, bottom = 0 }
+    if not (love.window and love.window.getSafeArea and win_w and win_h and win_w > 0 and win_h > 0) then
+        return insets
+    end
+    local sx, sy, sw_safe, sh_safe = love.window.getSafeArea()
+    if not (sx and sy and sw_safe and sh_safe and sw_safe > 0 and sh_safe > 0) then
+        return insets
+    end
+    local scale = math.min(win_w / game_w, win_h / game_h)
+    if scale <= 0 then
+        return insets
+    end
+    local offset_x = (win_w - game_w * scale) / 2
+    local offset_y = (win_h - game_h * scale) / 2
+    insets.left = math.max(0, (sx - offset_x) / scale)
+    insets.top = math.max(0, (sy - offset_y) / scale)
+    insets.right = math.max(0, ((offset_x + game_w * scale) - (sx + sw_safe)) / scale)
+    insets.bottom = math.max(0, ((offset_y + game_h * scale) - (sy + sh_safe)) / scale)
+    return insets
+end
+
+local function get_safe_top_virtual()
+    return math.max(14, math.floor(safe_insets.top or 0) + 8)
+end
+
+local function update_viewport_layout(win_w, win_h)
+    safe_insets = compute_safe_insets(win_w, win_h, GAME_WIDTH, GAME_HEIGHT)
+    virtual_joystick.update_with_game_dimensions(GAME_WIDTH, GAME_HEIGHT, safe_insets)
+    virtual_joystick.set_hud_state({ safe_top = get_safe_top_virtual() })
+    ConnectScreen.set_viewport(GAME_WIDTH, GAME_HEIGHT)
 end
 
 local function start_network_connection(ip, port, player_name, resume_token, use_ui_flow)
@@ -693,6 +741,7 @@ local function return_to_connect_screen(status_msg, is_error)
     last_saved_session_token = nil
     AudioSystem.stop_bgm()
     virtual_joystick.reset()
+    clear_keyboard_aim()
     kda_ui.hide()
     is_connection_lost = false
     connection_status = "Disconnected"
@@ -725,7 +774,7 @@ function love.load(arg)
 
     local os_name = (love.system and love.system.getOS and love.system.getOS()) or ""
     is_mobile_os = (os_name == "Android" or os_name == "iOS")
-    local win_w, win_h = GAME_WIDTH, GAME_HEIGHT
+    local win_w, win_h = BASE_GAME_WIDTH, BASE_GAME_HEIGHT
     if love.graphics and love.graphics.getDimensions then
         local gw, gh = love.graphics.getDimensions()
         if gw and gh and gw > 0 and gh > 0 then
@@ -733,19 +782,21 @@ function love.load(arg)
         end
     end
 
+    GAME_WIDTH, GAME_HEIGHT = compute_virtual_dimensions(win_w, win_h, is_mobile_os)
+
     push:setupScreen(GAME_WIDTH, GAME_HEIGHT, win_w, win_h, {
         fullscreen = is_mobile_os,
         resizable = true,
-        pixelperfect = false
+        pixelperfect = false,
+        skipWindowUpdate = is_mobile_os
     })
 
     -- Inicializar fontes do HUD
     font_hud_small = love.graphics.newFont(14)
     font_hud_normal = love.graphics.newFont(18)
 
-    -- Inicializar posições dos controles virtuais para a resolução do jogo
-    virtual_joystick.update_with_game_dimensions(GAME_WIDTH, GAME_HEIGHT)
-    virtual_joystick.set_hud_state({ safe_top = get_safe_top_virtual() })
+    -- Inicializar posições dos controles virtuais, safe areas e ConnectScreen
+    update_viewport_layout(win_w, win_h)
 
     -- Carregar efeitos sonoros (SFX) com fallback procedural para placeholders
     AudioSystem.init()
@@ -1156,6 +1207,9 @@ function love.update(dt)
 
         -- Processar habilidades dos botões virtuais (slots 1 a 4)
         local is_dead = my_entity.is_dead or (my_entity.properties and my_entity.properties["is_dead"] == "true")
+        if is_dead then
+            clear_keyboard_aim()
+        end
         if not is_dead and show_touch_controls then
             local move_dx, move_dy = read_move_input()
 
@@ -1276,30 +1330,46 @@ function love.update(dt)
 end
 
 function love.resize(w, h)
-    push:resize(w, h)
-    virtual_joystick.set_hud_state({ safe_top = get_safe_top_virtual() })
+    GAME_WIDTH, GAME_HEIGHT = compute_virtual_dimensions(w, h, is_mobile_os)
+    push:resize(w, h, GAME_WIDTH, GAME_HEIGHT)
+    update_viewport_layout(w, h)
 end
 
-local function cast_ability_at_mouse(ability_id)
+-- Resolve a direção atual para a qual o personagem está virado (movimento WASD atual ou último facing).
+local function resolve_facing_aim_direction(my_entity)
+    local move_dx, move_dy = read_move_input()
+    local dx, dy = procedural_anim.resolve_cast_direction(my_entity and my_entity.id, move_dx, move_dy, nil, nil)
+    local ndx, ndy = normalize_dir(dx, dy, 0.01)
+    if ndx then
+        return ndx, ndy
+    end
+    return last_move_dir_x, last_move_dir_y
+end
+
+local function cast_ability_in_facing_direction(slot)
     local me = loci.get_my_entity()
     local is_dead = me and (me.is_dead or (me.properties and me.properties["is_dead"] == "true"))
     if is_dead then
         print("[Client] Cannot cast - you are dead!")
         return
     end
+    if not me then return end
 
-    local mx, my = push:toGame(love.mouse.getPosition())
-    if not mx then return end
+    local skill_name = SkillRanges.resolve_entity_skill(me, slot) or get_entity_skill_by_slot(me, slot)
+    if not skill_name then return end
 
-    local sw, sh = GAME_WIDTH, GAME_HEIGHT
-    local world_target_x = (mx - sw / 2) + cam_x
-    local world_target_y = (my - sh / 2) + cam_y
+    local aim_dx, aim_dy = resolve_facing_aim_direction(me)
+    local now = get_client_time()
+    local meta = SKILL_HUD_META[skill_name] or SkillRanges.meta(skill_name)
+    local cd_dur = (meta and meta.cooldown) or 0.5
+    local cd = cooldown_slots[slot]
+    local is_on_cd = cd and cd.active and (now - cd.start_time) < cd.duration
+    if not is_on_cd then
+        start_slot_cooldown(slot, cd_dur, now)
+        sync_virtual_joystick_slots(me, now)
+    end
 
-    -- Converte coordenadas de tela/câmera para coordenadas de mundo reais
-    local aim_x = world_target_x / VISUAL_SCALE
-    local aim_y = world_target_y / VISUAL_SCALE
-
-    loci.send_action_at_position(ability_id, aim_x, aim_y)
+    loci.send_action(slot, aim_dx, aim_dy)
 end
 
 local LATENCY_PRESETS = { 0, 0.050, 0.100 }
@@ -1352,16 +1422,18 @@ function love.keypressed(key)
         show_touch_controls = not show_touch_controls
         if not show_touch_controls then
             virtual_joystick.reset()
+    clear_keyboard_aim()
         end
     elseif key == "tab" then
         kda_ui.show()
-    elseif key == "q" then
-        cast_ability_at_mouse(2)
-    elseif key == "e" then
-        cast_ability_at_mouse(3)
-    elseif key == "r" then
-        cast_ability_at_mouse(4)
-    elseif key == "k" then
+    elseif KEYBOARD_SKILL_KEYS[key] then
+        local slot = KEYBOARD_SKILL_KEYS[key]
+        local me = loci.get_my_entity()
+        local is_dead = me and (me.is_dead or (me.properties and me.properties["is_dead"] == "true"))
+        if me and not is_dead and (SkillRanges.resolve_entity_skill(me, slot) or get_entity_skill_by_slot(me, slot)) then
+            keyboard_aim_slots[slot] = true
+        end
+    elseif key == "p" then
         -- Troca de personagem provisória (cicla: arya -> warrior -> archer -> mage -> cleric -> enchanter -> arya)
         request_swap_hero()
     elseif key == "m" then
@@ -1380,6 +1452,12 @@ function love.keyreleased(key)
     if client_state ~= "in_game" then return end
     if key == "tab" then
         kda_ui.hide()
+    elseif KEYBOARD_SKILL_KEYS[key] then
+        local slot = KEYBOARD_SKILL_KEYS[key]
+        if keyboard_aim_slots[slot] then
+            keyboard_aim_slots[slot] = nil
+            cast_ability_in_facing_direction(slot)
+        end
     end
 end
 
@@ -1404,7 +1482,7 @@ function love.touchreleased(id, x, y, dx, dy, pressure)
     return virtual_joystick.handle_touchrelease(id)
 end
 
--- Suporte a mouse para testes no desktop (filtra istouch para evitar duplicação no mobile)
+-- Mouse habilitado apenas na tela de conexão (combate no PC é 100% teclado: WASD + Espaço/J/K/L)
 function love.mousepressed(x, y, button, istouch, presses)
     if istouch then return end
     if client_state ~= "in_game" then
@@ -1414,29 +1492,21 @@ function love.mousepressed(x, y, button, istouch, presses)
         end
         return false
     end
-    if not show_touch_controls then return end
-    if virtual_joystick.handle_mousepressed(x, y, button) then
-        return true
-    end
+    return false
 end
 
 function love.mousemoved(x, y, dx, dy, istouch)
-    if istouch or client_state ~= "in_game" or not show_touch_controls then return end
-    if virtual_joystick.handle_mousemoved(x, y) then
-        return true
-    end
+    return false
 end
 
 function love.mousereleased(x, y, button, istouch, presses)
-    if istouch or client_state ~= "in_game" or not show_touch_controls then return end
-    if virtual_joystick.handle_mousereleased(x, y, button) then
-        return true
-    end
+    return false
 end
 
 function love.focus(focused)
     if not focused then
         virtual_joystick.reset()
+    clear_keyboard_aim()
         if client_state == "in_game" and loci.send_move then
             loci.send_move(0, 0)
         end
@@ -1465,8 +1535,8 @@ local function draw_combat_hud(my_entity)
 
         local bar_width = 200
         local bar_height = 12
-        local x = 20
-        local y = 20
+        local x = 20 + safe_insets.left
+        local y = 20 + safe_insets.top
 
         -- Barra de HP
         local hp_pct = math.max(0, math.min(1, max_hp > 0 and (hp / max_hp) or 0))
@@ -1500,20 +1570,24 @@ local function draw_combat_hud(my_entity)
         love.graphics.print(string.format("Mana: %d/%d", mana, max_mana), x + bar_width + 10, y - 1)
     end
 
-    -- Status de conexão e controles (sempre visível, mesmo antes do spawn)
-    love.graphics.setColor(0, 0, 0, 0.55)
-    love.graphics.rectangle("fill", 10, sh - 62, 680, 52, 6, 6)
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.print("Loci Arena", 20, sh - 55)
-    love.graphics.setColor(0.7, 0.7, 0.85, 1)
-    love.graphics.print(connection_status, 20, sh - 38)
-    love.graphics.setColor(1, 1, 1, 0.75)
-    local audio_label = AudioSystem.is_enabled() and "M: Som ON" or "M: Mudo"
-    love.graphics.print("WASD: Mover | Espaço/Q/E/R: Skills | TAB: Placar | K: Trocar | T: Touch UI | C: Ficha | " .. audio_label, 20, sh - 22)
+    -- Status de conexão e controles (somente desktop para não sobrepor o joystick no mobile)
+    if not is_mobile_os then
+        local info_x = 10 + safe_insets.left
+        local info_y = sh - 62 - safe_insets.bottom
+        love.graphics.setColor(0, 0, 0, 0.55)
+        love.graphics.rectangle("fill", info_x, info_y, 680, 52, 6, 6)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.print("Loci Arena", info_x + 10, info_y + 7)
+        love.graphics.setColor(0.7, 0.7, 0.85, 1)
+        love.graphics.print(connection_status, info_x + 10, info_y + 24)
+        love.graphics.setColor(1, 1, 1, 0.75)
+        local audio_label = AudioSystem.is_enabled() and "M: Som ON" or "M: Mudo"
+        love.graphics.print("WASD: Mover | Espaço/J/K/L: Skills | TAB: Placar | P: Trocar | T: Touch UI | C: Ficha | " .. audio_label, info_x + 10, info_y + 40)
+    end
 
     if rejection_timer > 0 then
         love.graphics.setColor(0.95, 0.25, 0.25, 0.95)
-        love.graphics.printf(rejection_msg, 0, 65, sw, "center")
+        love.graphics.printf(rejection_msg, 0, 65 + safe_insets.top, sw, "center")
     end
 
     if prev_font then
@@ -1534,8 +1608,8 @@ local function draw_hotbar(my_entity)
     local slot_width = 62
     local slot_height = 54
     local padding = 10
-    local start_x = 20
-    local start_y = 92
+    local start_x = 20 + safe_insets.left
+    local start_y = 92 + safe_insets.top
 
     local current_time = get_client_time()
     local cc_label, cc_remaining = get_active_cc(my_entity)
@@ -1729,13 +1803,25 @@ function love.draw()
         draw_entity(ent, my_entity and (ent.id == my_entity.id))
     end
 
-    -- Draw aim indicator (drag-to-aim) dinâmico conforme o personagem e skills_list ativos
-    if my_entity and show_touch_controls then
+    -- Draw aim indicator (touch drag-to-aim OU teclado J/K/L segurado na direção de facing)
+    if my_entity then
+        local my_is_dead = my_entity.is_dead or (my_entity.properties and my_entity.properties["is_dead"] == "true")
         for slot = 1, 4 do
             local aim_skill = SkillRanges.resolve_entity_skill(my_entity, slot)
             local skill_range_world = aim_skill and SkillRanges.range(aim_skill) or nil
-            if aim_skill and skill_range_world and (virtual_joystick.is_aiming(slot) or virtual_joystick.is_skill_cancelled(slot)) then
-                local aim_dx, aim_dy = virtual_joystick.get_aim_vector(slot)
+            local touch_aiming = show_touch_controls and (virtual_joystick.is_aiming(slot) or virtual_joystick.is_skill_cancelled(slot))
+            local kb_aiming = (not my_is_dead) and (keyboard_aim_slots[slot] == true)
+
+            if aim_skill and skill_range_world and (touch_aiming or kb_aiming) then
+                local aim_dx, aim_dy
+                local is_cancelled = false
+                if touch_aiming then
+                    aim_dx, aim_dy = virtual_joystick.get_aim_vector(slot)
+                    is_cancelled = virtual_joystick.is_skill_cancelled(slot)
+                else
+                    aim_dx, aim_dy = resolve_facing_aim_direction(my_entity)
+                end
+
                 if math.abs(aim_dx) > 0.01 or math.abs(aim_dy) > 0.01 then
                     local player_x = my_entity.x * VISUAL_SCALE
                     local player_y = (my_entity.y * VISUAL_SCALE) - (SPRITE_BASE_SIZE * SPRITE_SCALE) / 2 -- Centro do corpo a partir dos pés do modelo escalado
@@ -1743,17 +1829,16 @@ function love.draw()
                     local end_x = player_x + aim_dx * aim_length
                     local end_y = player_y + aim_dy * aim_length
 
-                    -- Verificar se está cancelado
-                    local is_cancelled = virtual_joystick.is_skill_cancelled(slot)
-
                     -- Linha de mira no chão (vermelho se cancelado, amarelo se aiming)
-                    if is_cancelled then
-                        love.graphics.setColor(1.0, 0.2, 0.2, 0.6)
-                    else
-                        love.graphics.setColor(1.0, 1.0, 0.3, 0.6)
+                    if aim_length > 0 then
+                        if is_cancelled then
+                            love.graphics.setColor(1.0, 0.2, 0.2, 0.6)
+                        else
+                            love.graphics.setColor(1.0, 1.0, 0.3, 0.6)
+                        end
+                        love.graphics.setLineWidth(3)
+                        love.graphics.line(player_x, player_y, end_x, end_y)
                     end
-                    love.graphics.setLineWidth(3)
-                    love.graphics.line(player_x, player_y, end_x, end_y)
 
                     -- Círculo no final (indicando o alcance ou área de impacto)
                     local circle_radius = SkillRanges.aoe(aim_skill, 1) * VISUAL_SCALE -- raio real da AoE
@@ -1768,22 +1853,24 @@ function love.draw()
                     end
                     love.graphics.circle("line", end_x, end_y, circle_radius)
 
-                    -- Pequeno triângulo na direção
-                    local arrow_size = 15
-                    local angle = math.atan2(aim_dy, aim_dx)
-                    if is_cancelled then
-                        love.graphics.setColor(1.0, 0.2, 0.2, 0.9)
-                    else
-                        love.graphics.setColor(1.0, 1.0, 0.3, 0.9)
+                    -- Pequeno triângulo na direção (apenas para habilidades direcionadas com range > 0)
+                    if aim_length > 0 then
+                        local arrow_size = 15
+                        local angle = math.atan2(aim_dy, aim_dx)
+                        if is_cancelled then
+                            love.graphics.setColor(1.0, 0.2, 0.2, 0.9)
+                        else
+                            love.graphics.setColor(1.0, 1.0, 0.3, 0.9)
+                        end
+                        love.graphics.polygon("fill",
+                            end_x,
+                            end_y,
+                            end_x - math.cos(angle - 0.4) * arrow_size,
+                            end_y - math.sin(angle - 0.4) * arrow_size,
+                            end_x - math.cos(angle + 0.4) * arrow_size,
+                            end_y - math.sin(angle + 0.4) * arrow_size
+                        )
                     end
-                    love.graphics.polygon("fill",
-                        end_x,
-                        end_y,
-                        end_x - math.cos(angle - 0.4) * arrow_size,
-                        end_y - math.sin(angle - 0.4) * arrow_size,
-                        end_x - math.cos(angle + 0.4) * arrow_size,
-                        end_y - math.sin(angle + 0.4) * arrow_size
-                    )
                     love.graphics.setLineWidth(1)
                 end
             end
@@ -1815,7 +1902,7 @@ function love.draw()
     end
 
     -- 4. KDA UI
-    kda_ui.draw(entities, my_entity)
+    kda_ui.draw(entities, my_entity, sw, sh)
 
     -- 4. Debug Overlay
     if show_debug_overlay then
@@ -1837,7 +1924,7 @@ function love.draw()
         local banner_w = 340
         local banner_h = 36
         local bx = (sw - banner_w) / 2
-        local by = 56
+        local by = 56 + safe_insets.top
         love.graphics.setColor(0.85, 0.15, 0.15, 0.92)
         love.graphics.rectangle("fill", bx, by, banner_w, banner_h, 6, 6)
         love.graphics.setColor(0.95, 0.35, 0.35, 0.95)
@@ -2149,11 +2236,13 @@ end
 function draw_debug(sw, sh)
     local box_w = 275
     local box_h = 258
+    local box_x = sw - (box_w + 10) - safe_insets.right
+    local box_y = 10 + safe_insets.top
     love.graphics.setColor(0, 0, 0, 0.80)
-    love.graphics.rectangle("fill", sw - (box_w + 10), 10, box_w, box_h, 6, 6)
+    love.graphics.rectangle("fill", box_x, box_y, box_w, box_h, 6, 6)
     love.graphics.setColor(0.2, 0.8, 0.4, 0.85)
     love.graphics.setLineWidth(1)
-    love.graphics.rectangle("line", sw - (box_w + 10), 10, box_w, box_h, 6, 6)
+    love.graphics.rectangle("line", box_x, box_y, box_w, box_h, 6, 6)
 
     local ent_count = #loci.get_entities()
     local me = loci.get_my_entity()
@@ -2165,8 +2254,8 @@ function draw_debug(sw, sh)
     local measured_hz = (loci.get_tick_hz and loci.get_tick_hz()) or 0
     local tick_hz = (measured_hz > 0 and measured_hz) or (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30
 
-    local lx = sw - box_w
-    local cur_y = 20
+    local lx = box_x + 10
+    local cur_y = box_y + 10
 
     love.graphics.setColor(0.4, 1.0, 0.5, 1)
     love.graphics.print(string.format("FPS: %d", love.timer.getFPS()), lx, cur_y); cur_y = cur_y + 18
@@ -2203,8 +2292,8 @@ end
 function draw_character_sheet(sw, sh, my_entity)
     if not my_entity then return end
 
-    local x = 10
-    local y = 75
+    local x = 10 + safe_insets.left
+    local y = 75 + safe_insets.top
     local w = 330
     local h = 335
 

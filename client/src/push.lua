@@ -21,7 +21,8 @@ local push = {
     pixelperfect = false,
     highdpi = true,
     canvas = true,
-    stencil = true
+    stencil = true,
+    skipWindowUpdate = false
   }
   
 }
@@ -45,11 +46,13 @@ function push:setupScreen(WWIDTH, WHEIGHT, RWIDTH, RHEIGHT, settings)
   self:applySettings(self.defaults) --set defaults first
   self:applySettings(settings) --then fill with custom settings
   
-  windowUpdateMode(self._RWIDTH, self._RHEIGHT, {
-    fullscreen = self._fullscreen,
-    resizable = self._resizable,
-    highdpi = self._highdpi
-  })
+  if not self._skipWindowUpdate then
+    windowUpdateMode(self._RWIDTH, self._RHEIGHT, {
+      fullscreen = self._fullscreen,
+      resizable = self._resizable,
+      highdpi = self._highdpi
+    })
+  end
 
   self:initValues()
 
@@ -267,10 +270,23 @@ function push:switchFullscreen(winw, winh)
   end
 end
 
-function push:resize(w, h)
+function push:resize(w, h, virtual_w, virtual_h)
   if self._highdpi then w, h = w / self._PSCALE, h / self._PSCALE end
   self._RWIDTH = w
   self._RHEIGHT = h
+  if virtual_w and virtual_h and (virtual_w ~= self._WWIDTH or virtual_h ~= self._WHEIGHT) then
+    self._WWIDTH = virtual_w
+    self._WHEIGHT = virtual_h
+    if self._canvas and self.canvases then
+      for i = 1, #self.canvases do
+        local c = self.canvases[i]
+        if c.canvas and c.canvas.release then
+          c.canvas:release()
+        end
+        c.canvas = love.graphics.newCanvas(self._WWIDTH, self._WHEIGHT)
+      end
+    end
+  end
   self:initValues()
 end
 

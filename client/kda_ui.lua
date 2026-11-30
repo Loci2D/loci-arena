@@ -53,7 +53,7 @@ function kda_ui.toggle()
 end
 
 -- Desenhar a UI (estilo Valorant - centralizado)
-function kda_ui.draw(entities, my_entity)
+function kda_ui.draw(entities, my_entity, sw, sh)
     if not show_kda then
         return
     end
@@ -64,8 +64,9 @@ function kda_ui.draw(entities, my_entity)
     local prev_font = love.graphics.getFont()
     local prev_line_width = love.graphics.getLineWidth and love.graphics.getLineWidth() or 1
 
-    -- Usa a resolução virtual do jogo (1280x720) garantida pelo push:start()
-    local sw, sh = 1280, 720
+    -- Usa a resolução virtual atual do jogo (padrão 1280x720)
+    sw = tonumber(sw) or 1280
+    sh = tonumber(sh) or 720
     local x = (sw - UI_WIDTH) / 2
     local y = (sh - UI_HEIGHT) / 2
 

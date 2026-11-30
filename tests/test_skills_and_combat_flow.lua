@@ -1261,4 +1261,86 @@ run_test("enchanter kit: aegis_barrier, gravity_surge pull+stun (no corpse pull)
     assert_near(p1.vx, base_spd * 1.25, 1e-4, "on_move_intent must apply 1.25x speed boost")
 end)
 
+run_test("archer kit: piercing_arrow pierces multiple enemies with fragile, tactical_roll dashes 26u, arrow_rain 5 pulses + slow", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+
+    CF.update_tick(100)
+    local archer = env.spawn_entity(1, "archer", "1", 0, 0)
+    local enemy1 = env.spawn_entity(2, "default", "2", 20, 0)
+    local enemy2 = env.spawn_entity(3, "default", "2", 40, 0)
+    local ally = env.spawn_entity(4, "default", "1", 30, 0)
+    enemy1.props.hp_regen = "0"
+    enemy2.props.hp_regen = "0"
+    ally.props.hp_regen = "0"
+
+    -- Slot 2: piercing_arrow atravessa enemy1 e enemy2 em linha, poupa ally e aplica fragile=1 por 60 ticks
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "piercing_arrow", 1, 0) == true)
+    end)
+    assert(env.ProjectileSystem.get_active_count() == 1, "piercing_arrow must spawn a Projectile")
+
+    -- Avança 12 ticks (speed 6.5 * 12 = 78u > range 64u): atravessa ambos os inimigos e expira no alcance
+    with_fixed_random(0.99, function()
+        env.step_ticks(101, 112)
+    end)
+    local expected_pierce = 420 * (100 / 180)
+    assert_near(tonumber(enemy1.props.hp), 5000 - expected_pierce, 1e-4, "piercing_arrow must hit first enemy")
+    assert_near(tonumber(enemy2.props.hp), 5000 - expected_pierce, 1e-4, "piercing_arrow must pierce and hit second enemy")
+    assert(ally.props.hp == "5000", "piercing_arrow must spare allies in line")
+    assert(enemy1.props.fragile == "1" and enemy2.props.fragile == "1", "piercing_arrow must apply fragile=1")
+    assert(env.ProjectileSystem.get_active_count() == 0, "piercing_arrow must expire after max range")
+
+    -- Fragile (+30% dano sofrido) amplifica o próximo hit e expira após 60 ticks
+    with_fixed_random(0.99, function()
+        local res = CS.process_hit(1, 2, 180, CS.DamageType.PHYSICAL)
+        assert_near(res.damage_dealt, 130, 1e-4, "fragile=1 must amplify physical damage by +30%")
+    end)
+    env.step_ticks(113, 180)
+    assert(enemy1.props.fragile == "0", "fragile must expire after 60 ticks")
+
+    -- Slot 3: tactical_roll cancela casting_until e desloca 26u em 4 ticks (speed 6.5)
+    archer.props.casting_until = "250"
+    assert(CF.execute_skill(1, "tactical_roll", 1, 0) == true)
+    assert(archer.props.casting_until == "0", "tactical_roll must cancel cast lock")
+    assert(archer.props.dashing_until == "184", "tactical_roll dash = 4 ticks (180 + 4)")
+    assert_near(archer.vx, 6.5, 1e-4, "tactical_roll vx = 26 / 4 = 6.5")
+    -- Em env.step_ticks, o tick 180 já foi integrado antes do cast, logo 181..183 integram 3 passos (19.5u)
+    -- e o tick 184 zera a velocidade ao expirar dashing_until.
+    env.step_ticks(181, 184)
+    assert_near(archer.x, 19.5, 1e-3, "tactical_roll must displace archer during active dash ticks")
+    assert(archer.vx == 0 and archer.vy == 0, "tactical_roll must stop when dashing_until expires")
+
+    -- Slot 4: arrow_rain marca (archer.x + 48, 0) r=16; após 10 ticks dispara 5 pulsos de 130 + slow CC
+    local enemy_rain = env.spawn_entity(5, "default", "2", archer.x + 48, 0)
+    local ally_rain = env.spawn_entity(6, "default", "1", archer.x + 48, 4)
+    enemy_rain.props.hp_regen = "0"
+    ally_rain.props.hp_regen = "0"
+    archer.props.mana = "120"
+
+    CF.update_tick(300)
+    assert(CF.execute_skill(1, "arrow_rain", 1, 0) == true)
+    -- Durante os 9 ticks de aviso não há dano
+    with_fixed_random(0.99, function()
+        env.step_ticks(301, 309)
+    end)
+    assert(enemy_rain.props.hp == "5000", "arrow_rain must not deal damage during 10-tick warning")
+
+    -- Tick 310: 1º pulso dispara + aplica Slow CC (0.65)
+    with_fixed_random(0.99, function()
+        env.step_ticks(310, 310)
+    end)
+    local expected_pulse = 130 * (100 / 180)
+    assert_near(tonumber(enemy_rain.props.hp), 5000 - expected_pulse, 1e-4, "arrow_rain 1st pulse at +10 ticks")
+    assert_near(tonumber(enemy_rain.props.slow_multiplier), 0.65, 1e-4, "arrow_rain must apply slow CC")
+
+    -- Avança além da duração total (311..380): exatamente 5 pulsos de 130 (650 bruto total)
+    with_fixed_random(0.99, function()
+        env.step_ticks(311, 380)
+    end)
+    assert_near(tonumber(enemy_rain.props.hp), 5000 - (5 * expected_pulse), 1e-3, "arrow_rain must deal exactly 5 pulses")
+    assert(ally_rain.props.hp == "5000", "arrow_rain must spare allies inside AoE")
+end)
+
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

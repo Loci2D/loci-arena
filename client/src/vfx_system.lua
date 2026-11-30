@@ -327,6 +327,10 @@ function VfxSystem.spawn_skill_fx(params)
             lifetime = 0.60
         elseif skill_name == "meteor_strike" then
             lifetime = 0.8 -- janela de aviso visual de 0.8s sincronizada com o impacto do servidor
+        elseif skill_name == "arrow_rain" then
+            lifetime = 2.33 -- 0.33s aviso + 2.0s saraivada de flechas
+        elseif skill_name == "tactical_roll" then
+            lifetime = 0.25
         elseif skill_name == "earthquake_slam" or skill_name == "frost_nova" or skill_name == "shield_bash" then
             lifetime = 0.45
         end
@@ -643,6 +647,34 @@ function VfxSystem.draw_procedural_skill_fx(fx)
             love.graphics.setColor(1.0, 0.9, 0.5, flash)
             love.graphics.circle("fill", target_px, target_py, aoe_px * flash)
         end
+    elseif skill_name == "tactical_roll" then
+        local dash_dist = SkillRanges.range("tactical_roll", 26.0) * scale
+        local end_x = fx_start_x + (fx.dir_x or 1) * dash_dist * (1.0 - progress * 0.4)
+        local end_y = fx_start_y + (fx.dir_y or 0) * dash_dist * (1.0 - progress * 0.4)
+        love.graphics.setColor(0.25, 0.90, 0.48, progress * 0.65)
+        love.graphics.setLineWidth(5)
+        love.graphics.line(fx_start_x, fx_start_y, end_x, end_y)
+        love.graphics.setColor(0.75, 1.0, 0.82, progress * 0.85)
+        love.graphics.circle("line", end_x, end_y, 12 * (1.2 - progress))
+    elseif skill_name == "arrow_rain" then
+        local target_wx = (fx.x or 0) + (fx.dir_x or 0) * SkillRanges.range("arrow_rain", 48.0)
+        local target_wy = (fx.y or 0) + (fx.dir_y or 0) * SkillRanges.range("arrow_rain", 48.0)
+        local clamped_wx, clamped_wy = clamp_coords(target_wx, target_wy)
+        local target_px = clamped_wx * scale
+        local target_py = (clamped_wy * scale) - body_offset_y
+        local pulse = 0.70 + 0.30 * math.sin(progress * math.pi * 10)
+        love.graphics.setColor(0.18, 0.78, 0.38, progress * 0.20)
+        love.graphics.circle("fill", target_px, target_py, aoe_px)
+        love.graphics.setColor(0.35, 0.95, 0.55, progress * pulse * 0.85)
+        love.graphics.setLineWidth(2.5)
+        love.graphics.circle("line", target_px, target_py, aoe_px)
+        love.graphics.setLineWidth(2)
+        for i = 1, 6 do
+            local ang = (i / 6) * math.pi * 2 + progress * 4.0
+            local rx = target_px + math.cos(ang) * aoe_px * 0.55
+            local ry = target_py + math.sin(ang) * aoe_px * 0.55
+            love.graphics.line(rx - 4, ry - 14, rx, ry)
+        end
     else
         local fx_end_x = fx_start_x + fx.dir_x * 50 * scale
         local fx_end_y = fx_start_y + fx.dir_y * 50 * scale
@@ -717,6 +749,22 @@ function VfxSystem.draw_projectile(ent)
         love.graphics.circle("fill", px, py, 4)
         love.graphics.setColor(1.0, 0.95, 1.0, 0.7)
         love.graphics.circle("line", px, py, 7)
+    elseif skill_name == "piercing_arrow" then
+        local tail_x = px - dir_x * 26
+        local tail_y = py - dir_y * 26
+        love.graphics.setColor(0.20, 0.92, 0.45, 0.85)
+        love.graphics.setLineWidth(4)
+        love.graphics.line(tail_x, tail_y, px, py)
+        love.graphics.setColor(0.85, 1.0, 0.90, 0.95)
+        love.graphics.circle("fill", px, py, 5)
+    elseif skill_name == "quick_shot" then
+        local tail_x = px - dir_x * 16
+        local tail_y = py - dir_y * 16
+        love.graphics.setColor(0.40, 0.95, 0.55, 0.80)
+        love.graphics.setLineWidth(2.5)
+        love.graphics.line(tail_x, tail_y, px, py)
+        love.graphics.setColor(0.95, 1.0, 0.85, 0.95)
+        love.graphics.circle("fill", px, py, 4)
     else
         love.graphics.setColor(1.0, 0.85, 0.25, 0.95)
         love.graphics.circle("fill", px, py, 6)
