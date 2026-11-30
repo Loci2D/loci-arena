@@ -1570,18 +1570,20 @@ local function draw_combat_hud(my_entity)
         love.graphics.print(string.format("Mana: %d/%d", mana, max_mana), x + bar_width + 10, y - 1)
     end
 
-    -- Status de conexão e controles (sempre visível, mesmo antes do spawn)
-    local info_x = 10 + safe_insets.left
-    local info_y = sh - 62 - safe_insets.bottom
-    love.graphics.setColor(0, 0, 0, 0.55)
-    love.graphics.rectangle("fill", info_x, info_y, 680, 52, 6, 6)
-    love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.print("Loci Arena", info_x + 10, info_y + 7)
-    love.graphics.setColor(0.7, 0.7, 0.85, 1)
-    love.graphics.print(connection_status, info_x + 10, info_y + 24)
-    love.graphics.setColor(1, 1, 1, 0.75)
-    local audio_label = AudioSystem.is_enabled() and "M: Som ON" or "M: Mudo"
-    love.graphics.print("WASD: Mover | Espaço/J/K/L: Skills | TAB: Placar | P: Trocar | T: Touch UI | C: Ficha | " .. audio_label, info_x + 10, info_y + 40)
+    -- Status de conexão e controles (somente desktop para não sobrepor o joystick no mobile)
+    if not is_mobile_os then
+        local info_x = 10 + safe_insets.left
+        local info_y = sh - 62 - safe_insets.bottom
+        love.graphics.setColor(0, 0, 0, 0.55)
+        love.graphics.rectangle("fill", info_x, info_y, 680, 52, 6, 6)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.print("Loci Arena", info_x + 10, info_y + 7)
+        love.graphics.setColor(0.7, 0.7, 0.85, 1)
+        love.graphics.print(connection_status, info_x + 10, info_y + 24)
+        love.graphics.setColor(1, 1, 1, 0.75)
+        local audio_label = AudioSystem.is_enabled() and "M: Som ON" or "M: Mudo"
+        love.graphics.print("WASD: Mover | Espaço/J/K/L: Skills | TAB: Placar | P: Trocar | T: Touch UI | C: Ficha | " .. audio_label, info_x + 10, info_y + 40)
+    end
 
     if rejection_timer > 0 then
         love.graphics.setColor(0.95, 0.25, 0.25, 0.95)

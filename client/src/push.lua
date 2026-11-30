@@ -21,7 +21,8 @@ local push = {
     pixelperfect = false,
     highdpi = true,
     canvas = true,
-    stencil = true
+    stencil = true,
+    skipWindowUpdate = false
   }
   
 }

@@ -719,7 +719,7 @@ run_test("VfxSystem handles floating damage, screen shake, projectile tracking, 
 end)
 
 -- ---------------------------------------------------------------------------
--- 10. Card #98: Wide Mobile Viewport & Safe Areas
+-- 10. Card #101 (7NWN2jX9) / derivado do #98: Wide Mobile Viewport & Safe Areas
 -- ---------------------------------------------------------------------------
 run_test("VirtualJoystick anchors skill buttons, movement half, and top bar on wide 20:9 screen with safe areas", function()
     package.loaded["virtual_joystick"] = nil
@@ -761,6 +761,27 @@ run_test("ConnectScreen centers card and hitboxes dynamically on wide viewports"
 
     -- Restore 1280x720 default for any subsequent tests
     ConnectScreen.set_viewport(1280, 720)
+end)
+
+run_test("VirtualJoystick dynamic stick does not emit involuntary drift when pressed inside safe_insets margin", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.reset()
+
+    VJ.update_with_game_dimensions(1600, 720, { left = 40, top = 24, right = 40, bottom = 20 })
+
+    -- Touch inside left/bottom safe_insets margin (x = 30 < 40 + 75, y = 710 > 720 - 20 - 75)
+    assert(VJ.handle_touchpress("safe_edge", 30, 710) == true, "move stick activates in safe edge")
+    assert(VJ.is_move_active() == true)
+    local dx, dy = VJ.get_move_vector()
+    assert(dx == 0 and dy == 0, "touch-down inside safe_insets margin must not produce drift, got " .. tostring(dx) .. "," .. tostring(dy))
+
+    -- Dragging right from clamped center (40 + 75 = 115, 720 - 20 - 75 = 625) responds normally
+    assert(VJ.handle_touchmove("safe_edge", 190, 625) == true)
+    local mdx, mdy = VJ.get_move_vector()
+    assert(mdx > 0.99 and math.abs(mdy) < 0.01, "dragging after clamped touch-down must move right")
+    VJ.handle_touchrelease("safe_edge")
 end)
 
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

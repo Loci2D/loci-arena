@@ -124,12 +124,13 @@ function Joystick:handle_press(x, y, touch_id, w, h, safe_insets)
         if x < w/2 and y > h/2 then
             local safe_l = (safe_insets and safe_insets.left) or 0
             local safe_b = (safe_insets and safe_insets.bottom) or 0
-            local cx = (safe_l > 0) and math.max(safe_l + 20, x) or x
-            local cy = (safe_b > 0) and math.min(h - safe_b - 20, y) or y
+            local margin = self.config.radius or 20
+            local cx = (safe_l > 0) and math.max(safe_l + margin, x) or x
+            local cy = (safe_b > 0) and math.min(h - safe_b - margin, y) or y
             self.active = true
             self.touch_id = touch_id
             self.center_x, self.center_y = cx, cy
-            self.handle_x, self.handle_y = x, y
+            self.handle_x, self.handle_y = cx, cy
             self:update_vector()
             return true
         end
