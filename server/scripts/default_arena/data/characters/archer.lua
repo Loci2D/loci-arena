@@ -18,6 +18,9 @@ return {
     },
     tags = { "RANGED", "DPS", "PHYSICAL" },
     skills = {
-        "quick_shot"
+        "quick_shot",      -- Habilidade 1: Ataque Básico (flecha rápida)
+        "piercing_arrow",  -- Habilidade 2: Flecha Perfurante (atravessa inimigos + Fragile)
+        "tactical_roll",   -- Habilidade 3: Rolamento Tático (mobilidade/kiting)
+        "arrow_rain"       -- Habilidade 4: Ultimate (chuva de flechas em área + lentidão)
     }
 }

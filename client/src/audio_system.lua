@@ -38,6 +38,10 @@ local SKILL_SOUND_MAP = {
     magic_missile    = "fireball",
     frost_nova       = "shield_hit",
     meteor_strike    = "fireball",
+    quick_shot       = "blade_throw",
+    piercing_arrow   = "blade_throw",
+    tactical_roll    = "whirlwind_dash",
+    arrow_rain       = "fury_reward",
 }
 
 local ABILITY_FALLBACK_MAP = {

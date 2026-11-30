@@ -134,6 +134,12 @@ function CharacterFactory.update_tick(tick)
             if mag_def_bonus_until > 0 and current_tick >= mag_def_bonus_until then
                 Loci.Commands.set_property(entity_id, "mag_def_bonus_until", "0")
             end
+
+            local fragile_until = tonumber(Loci.get_entity_property(entity_id, "fragile_until")) or 0
+            if fragile_until > 0 and current_tick >= fragile_until then
+                Loci.Commands.set_property(entity_id, "fragile", "0")
+                Loci.Commands.set_property(entity_id, "fragile_until", "0")
+            end
         end
     end
 end
@@ -256,6 +262,8 @@ function CharacterFactory.create_character(entity_id, character_name)
     Loci.Commands.set_property(entity_id, "speed_boost_mult", "1")
     Loci.Commands.set_property(entity_id, "mag_def_bonus", "0")
     Loci.Commands.set_property(entity_id, "mag_def_bonus_until", "0")
+    Loci.Commands.set_property(entity_id, "fragile", "0")
+    Loci.Commands.set_property(entity_id, "fragile_until", "0")
     Loci.Commands.set_property(entity_id, "fury_active", "false")
 
     -- 3. Lista de habilidades
