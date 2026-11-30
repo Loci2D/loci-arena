@@ -718,4 +718,49 @@ run_test("VfxSystem handles floating damage, screen shake, projectile tracking, 
     assert(#VfxSystem.get_particles() > 0, "despawn must emit impact particles")
 end)
 
+-- ---------------------------------------------------------------------------
+-- 10. Card #98: Wide Mobile Viewport & Safe Areas
+-- ---------------------------------------------------------------------------
+run_test("VirtualJoystick anchors skill buttons, movement half, and top bar on wide 20:9 screen with safe areas", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.reset()
+
+    -- 20:9 virtual viewport (1600x720) with left/right/top/bottom safe area insets
+    VJ.update_with_game_dimensions(1600, 720, { left = 40, top = 24, right = 40, bottom = 20 })
+    VJ.set_hud_state({ safe_top = 32, audio_enabled = true, kda_visible = false })
+
+    -- Skill 1 anchored at (1600 - 40 - 128 = 1432, 720 - 20 - 108 = 592)
+    assert(VJ.handle_touchpress("wide_s1", 1432, 592) == true, "skill 1 hit at right-safe anchor")
+    assert(VJ.is_skill_active(1) == true)
+    VJ.handle_touchrelease("wide_s1")
+
+    -- Top HUD bar centered at 1600px (start_x = (1600 - 324) / 2 = 638, y = 32)
+    assert(VJ.handle_touchpress("wide_hud", 650, 42) == true, "top HUD bar hit at wide center")
+    local evs = VJ.pop_hud_events()
+    assert(#evs == 1 and evs[1] == "kda", "top HUD bar emitted kda event")
+
+    -- Movement joystick activates anywhere in left half (x < 800, y > 360), e.g., x = 700
+    assert(VJ.handle_touchpress("wide_move", 700, 500) == true, "move stick activates in wide left half")
+    assert(VJ.is_move_active() == true)
+    VJ.handle_touchrelease("wide_move")
+end)
+
+run_test("ConnectScreen centers card and hitboxes dynamically on wide viewports", function()
+    package.loaded["src.ui.connect_screen"] = nil
+    local ConnectScreen = require("src.ui.connect_screen")
+    ConnectScreen.init({ initial_ip = "127.0.0.1", initial_port = 8080, initial_name = "Tester" })
+
+    -- On 1600x720, CARD_X = (1600 - 740) / 2 = 430, CARD_Y = 140
+    -- Preset 1 is at x = 430 + 36 = 466..678, y = 140 + 86 = 226..264
+    ConnectScreen.set_viewport(1600, 720)
+    assert(ConnectScreen.handle_press(470, 240) == true, "preset 1 hit in 1600x720 centered card")
+    local ip = ConnectScreen.get_values()
+    assert(ip == "10.3.17.201", "preset 1 updated IP")
+
+    -- Restore 1280x720 default for any subsequent tests
+    ConnectScreen.set_viewport(1280, 720)
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

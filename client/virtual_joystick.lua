@@ -6,12 +6,12 @@ function VirtualJoystick.set_push(push_module)
     push = push_module
 end
 
--- Configurações dos botões de habilidade (layout estilo MOBA)
+-- Configurações dos botões de habilidade (layout estilo MOBA, ancorado pela borda direita/inferior)
 local SKILL_BUTTON_CONFIGS = {
     {
         skill_id = 1,
-        x_ratio = 0.90,        -- Centro em 90% da largura
-        y_ratio = 0.85,        -- Centro em 85% da altura (botão principal)
+        right_offset = 128,    -- 1280 * (1 - 0.90)
+        bottom_offset = 108,   -- 720 * (1 - 0.85) (botão principal)
         radius = 75,
         color_bg = {0.4, 0.2, 0.2, 0.6},
         color_pressed = {0.8, 0.3, 0.3, 0.9},
@@ -20,8 +20,8 @@ local SKILL_BUTTON_CONFIGS = {
     },
     {
         skill_id = 2,
-        x_ratio = 0.90,        -- Acima do botão 1
-        y_ratio = 0.60,
+        right_offset = 128,    -- Acima do botão 1
+        bottom_offset = 288,   -- 720 * (1 - 0.60)
         radius = 50,
         color_bg = {0.2, 0.4, 0.6, 0.6},
         color_pressed = {0.3, 0.7, 0.9, 0.9},
@@ -29,8 +29,8 @@ local SKILL_BUTTON_CONFIGS = {
     },
     {
         skill_id = 3,
-        x_ratio = 0.80,        -- Diagonal acima-esquerda
-        y_ratio = 0.68,
+        right_offset = 256,    -- 1280 * (1 - 0.80) (Diagonal acima-esquerda)
+        bottom_offset = 230.4, -- 720 * (1 - 0.68)
         radius = 50,
         color_bg = {0.6, 0.2, 0.6, 0.6},
         color_pressed = {0.9, 0.3, 0.9, 0.9},
@@ -38,8 +38,8 @@ local SKILL_BUTTON_CONFIGS = {
     },
     {
         skill_id = 4,
-        x_ratio = 0.75,        -- À esquerda do botão 1
-        y_ratio = 0.85,
+        right_offset = 320,    -- 1280 * (1 - 0.75) (À esquerda do botão 1)
+        bottom_offset = 108,   -- 720 * (1 - 0.85)
         radius = 50,
         color_bg = {0.6, 0.6, 0.2, 0.6},
         color_pressed = {0.9, 0.9, 0.3, 0.9},
@@ -71,8 +71,13 @@ function Control.new(config)
     return self
 end
 
-function Control:update_pos(w, h)
-    if self.config.x_ratio then
+function Control:update_pos(w, h, safe_insets)
+    local safe_r = (safe_insets and safe_insets.right) or 0
+    local safe_b = (safe_insets and safe_insets.bottom) or 0
+    if self.config.right_offset and self.config.bottom_offset then
+        self.center_x = w - safe_r - self.config.right_offset
+        self.center_y = h - safe_b - self.config.bottom_offset
+    elseif self.config.x_ratio then
         self.center_x = w * self.config.x_ratio
         self.center_y = h * self.config.y_ratio
     end
@@ -107,12 +112,23 @@ function Joystick.new(config)
     return self
 end
 
-function Joystick:handle_press(x, y, touch_id, w, h)
+function Joystick:update_pos(w, h, safe_insets)
+    local safe_l = (safe_insets and safe_insets.left) or 0
+    local safe_b = (safe_insets and safe_insets.bottom) or 0
+    self.center_x = safe_l + 140
+    self.center_y = h - safe_b - 140
+end
+
+function Joystick:handle_press(x, y, touch_id, w, h, safe_insets)
     if self.dynamic then
         if x < w/2 and y > h/2 then
+            local safe_l = (safe_insets and safe_insets.left) or 0
+            local safe_b = (safe_insets and safe_insets.bottom) or 0
+            local cx = (safe_l > 0) and math.max(safe_l + 20, x) or x
+            local cy = (safe_b > 0) and math.min(h - safe_b - 20, y) or y
             self.active = true
             self.touch_id = touch_id
-            self.center_x, self.center_y = x, y
+            self.center_x, self.center_y = cx, cy
             self.handle_x, self.handle_y = x, y
             self:update_vector()
             return true
@@ -450,8 +466,9 @@ for i, cfg in ipairs(SKILL_BUTTON_CONFIGS) do
 end
 local MOUSE_ID = -1
 
--- Dimensões virtuais do jogo
+-- Dimensões virtuais do jogo e margens de safe area
 local game_w, game_h = 1280, 720
+local safe_insets = { left = 0, top = 0, right = 0, bottom = 0 }
 
 -- Barra superior compacta de paridade touch (KDA, Trocar Herói, Som/Mudo, Sair)
 local hud_state = {
@@ -530,17 +547,23 @@ function VirtualJoystick.pop_hud_events()
     return events or {}
 end
 
-function VirtualJoystick.update(w, h)
+function VirtualJoystick.update(w, h, insets)
     game_w = w or game_w
     game_h = h or game_h
-    move_joystick:update_pos(game_w, game_h)
+    if type(insets) == "table" then
+        safe_insets.left = tonumber(insets.left) or 0
+        safe_insets.top = tonumber(insets.top) or 0
+        safe_insets.right = tonumber(insets.right) or 0
+        safe_insets.bottom = tonumber(insets.bottom) or 0
+    end
+    move_joystick:update_pos(game_w, game_h, safe_insets)
     for _, btn in ipairs(skill_buttons) do
-        btn:update_pos(game_w, game_h)
+        btn:update_pos(game_w, game_h, safe_insets)
     end
 end
 
-function VirtualJoystick.update_with_game_dimensions(w, h)
-    VirtualJoystick.update(w, h)
+function VirtualJoystick.update_with_game_dimensions(w, h, insets)
+    VirtualJoystick.update(w, h, insets)
 end
 
 function VirtualJoystick.handle_touchpress(id, x, y)
@@ -549,7 +572,7 @@ function VirtualJoystick.handle_touchpress(id, x, y)
     if handle_hud_press(gx, gy) then
         return true
     end
-    if move_joystick:handle_press(gx, gy, id, game_w, game_h) then
+    if move_joystick:handle_press(gx, gy, id, game_w, game_h, safe_insets) then
         return true
     end
     for _, btn in ipairs(skill_buttons) do
