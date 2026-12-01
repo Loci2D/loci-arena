@@ -620,6 +620,13 @@ function VirtualJoystick.handle_touchrelease(id)
     return handled
 end
 
+function VirtualJoystick.handle_hud_mousepressed(x, y, button)
+    if button ~= 1 then return false end
+    local gx, gy = to_game(x, y)
+    if not gx or not gy then return false end
+    return handle_hud_press(gx, gy)
+end
+
 function VirtualJoystick.handle_mousepressed(x, y, button)
     if button ~= 1 then return false end
     return VirtualJoystick.handle_touchpress(MOUSE_ID, x, y)

@@ -784,4 +784,28 @@ run_test("VirtualJoystick dynamic stick does not emit involuntary drift when pre
     VJ.handle_touchrelease("safe_edge")
 end)
 
+run_test("VirtualJoystick.handle_hud_mousepressed clicks top HUD bar without activating joystick or skills", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.reset()
+    VJ.update_with_game_dimensions(1280, 720)
+    VJ.set_hud_state({ safe_top = 14, audio_enabled = true, kda_visible = false })
+
+    -- Right-click must be ignored
+    assert(VJ.handle_hud_mousepressed(500, 25, 2) == false, "right-click on HUD must be ignored")
+    -- Arena / movement joystick area must be ignored
+    assert(VJ.handle_hud_mousepressed(200, 600, 1) == false, "mouse click in movement area must be ignored")
+    assert(VJ.is_move_active() == false, "movement joystick must stay inactive")
+    -- Skill button area must be ignored
+    assert(VJ.handle_hud_mousepressed(1152, 612, 1) == false, "mouse click on skill button must be ignored")
+    assert(VJ.is_skill_active(1) == false, "skill 1 must stay inactive")
+
+    -- Left-click on KDA (500, 25) and Sair/disconnect (750, 25) must work
+    assert(VJ.handle_hud_mousepressed(500, 25, 1) == true, "left-click on KDA HUD button must succeed")
+    assert(VJ.handle_hud_mousepressed(750, 25, 1) == true, "left-click on Sair HUD button must succeed")
+    local evs = VJ.pop_hud_events()
+    assert(#evs == 2 and evs[1] == "kda" and evs[2] == "disconnect", "expected kda and disconnect events")
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))
