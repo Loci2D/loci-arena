@@ -596,8 +596,8 @@ function VirtualJoystick.handle_touchmove(id, x, y)
     return handled
 end
 
-function VirtualJoystick.handle_touchrelease(id)
-    local handled = move_joystick:handle_release(id)
+local function release_skill_buttons(id)
+    local handled = false
     for _, btn in ipairs(skill_buttons) do
         local released, was_aiming, aim_dx, aim_dy, is_cancelled = btn:handle_release(id)
         if released then
@@ -620,11 +620,52 @@ function VirtualJoystick.handle_touchrelease(id)
     return handled
 end
 
+function VirtualJoystick.handle_touchrelease(id)
+    local handled = move_joystick:handle_release(id)
+    if release_skill_buttons(id) then
+        handled = true
+    end
+    return handled
+end
+
 function VirtualJoystick.handle_hud_mousepressed(x, y, button)
     if button ~= 1 then return false end
     local gx, gy = to_game(x, y)
     if not gx or not gy then return false end
     return handle_hud_press(gx, gy)
+end
+
+-- Mouse para UI desktop: barra superior + botões virtuais de skill (sem ativar o joystick de movimento)
+function VirtualJoystick.handle_ui_mousepressed(x, y, button)
+    if button ~= 1 then return false end
+    local gx, gy = to_game(x, y)
+    if not gx or not gy then return false end
+    if handle_hud_press(gx, gy) then
+        return true
+    end
+    for _, btn in ipairs(skill_buttons) do
+        if btn:handle_press(gx, gy, MOUSE_ID) then
+            return true
+        end
+    end
+    return false
+end
+
+function VirtualJoystick.handle_ui_mousemoved(x, y)
+    local gx, gy = to_game(x, y)
+    if not gx or not gy then return false end
+    local handled = false
+    for _, btn in ipairs(skill_buttons) do
+        if btn:handle_move(gx, gy, MOUSE_ID) then
+            handled = true
+        end
+    end
+    return handled
+end
+
+function VirtualJoystick.handle_ui_mousereleased(x, y, button)
+    if button ~= 1 then return false end
+    return release_skill_buttons(MOUSE_ID)
 end
 
 function VirtualJoystick.handle_mousepressed(x, y, button)

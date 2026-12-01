@@ -808,4 +808,32 @@ run_test("VirtualJoystick.handle_hud_mousepressed clicks top HUD bar without act
     assert(#evs == 2 and evs[1] == "kda" and evs[2] == "disconnect", "expected kda and disconnect events")
 end)
 
+run_test("VirtualJoystick.handle_ui_mouse* triggers skill buttons + drag-to-aim and HUD without movement joystick", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.reset()
+    VJ.update_with_game_dimensions(1280, 720)
+    VJ.set_hud_state({ safe_top = 14, audio_enabled = true, kda_visible = false })
+
+    -- Open arena / movement half must remain ignored
+    assert(VJ.handle_ui_mousepressed(200, 600, 1) == false, "mouse click in movement area must be ignored")
+    assert(VJ.is_move_active() == false, "movement joystick must stay inactive")
+
+    -- Top HUD bar works
+    assert(VJ.handle_ui_mousepressed(500, 25, 1) == true, "UI mouse must trigger top HUD bar")
+    local hud_evs = VJ.pop_hud_events()
+    assert(#hud_evs == 1 and hud_evs[1] == "kda")
+
+    -- Skill button 3 (1024, 490) supports press + drag-to-aim + release
+    assert(VJ.handle_ui_mousepressed(1024, 490, 1) == true, "UI mouse must press virtual skill button 3")
+    assert(VJ.is_skill_active(3) == true, "skill 3 must become active on mouse press")
+    assert(VJ.handle_ui_mousemoved(1080, 490) == true, "UI mouse move must drag-to-aim skill 3")
+    assert(VJ.is_aiming(3) == true, "skill 3 must enter aiming state on drag")
+    assert(VJ.handle_ui_mousereleased(1080, 490, 1) == true, "UI mouse release must trigger skill 3 release")
+    local rel = VJ.pop_release_events()
+    assert(#rel == 1 and rel[1].skill_id == 3 and rel[1].was_aiming == true and not rel[1].is_cancelled)
+    assert(rel[1].aim_dx > 0.9, "dragged right must aim +X")
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

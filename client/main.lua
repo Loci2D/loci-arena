@@ -1482,7 +1482,7 @@ function love.touchreleased(id, x, y, dx, dy, pressure)
     return virtual_joystick.handle_touchrelease(id)
 end
 
--- Mouse habilitado na tela de conexão e na barra HUD superior (combate no PC é 100% teclado: WASD + Espaço/J/K/L)
+-- Mouse habilitado na tela de conexão, na barra HUD superior e nos botões virtuais de skill (sem joystick de movimento/mira na arena)
 function love.mousepressed(x, y, button, istouch, presses)
     if istouch then return end
     if client_state ~= "in_game" then
@@ -1493,17 +1493,19 @@ function love.mousepressed(x, y, button, istouch, presses)
         return false
     end
     if show_touch_controls then
-        return virtual_joystick.handle_hud_mousepressed(x, y, button)
+        return virtual_joystick.handle_ui_mousepressed(x, y, button)
     end
     return false
 end
 
 function love.mousemoved(x, y, dx, dy, istouch)
-    return false
+    if istouch or client_state ~= "in_game" or not show_touch_controls then return false end
+    return virtual_joystick.handle_ui_mousemoved(x, y)
 end
 
 function love.mousereleased(x, y, button, istouch, presses)
-    return false
+    if istouch or client_state ~= "in_game" or not show_touch_controls then return false end
+    return virtual_joystick.handle_ui_mousereleased(x, y, button)
 end
 
 function love.focus(focused)
