@@ -27,14 +27,15 @@ return {
     slow_duration_ticks = 30,   -- 1.0s de lentidão (renovada a cada pulso)
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data)
-        aim_x, aim_y = TeamUtils.normalize_aim(aim_x, aim_y)
+        local effective_range
+        aim_x, aim_y, effective_range = TeamUtils.resolve_aim_and_range(aim_x, aim_y, skill_data.range)
 
         local caster_x, caster_y = TeamUtils.get_entity_xy(entity_id)
         if not caster_x then return false, "Caster position unavailable" end
 
         local zx, zy = ArenaBounds.clamp_xy(
-            caster_x + aim_x * skill_data.range,
-            caster_y + aim_y * skill_data.range)
+            caster_x + aim_x * effective_range,
+            caster_y + aim_y * effective_range)
 
         local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
         local current_tick = CharacterFactory.get_current_tick()

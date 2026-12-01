@@ -836,4 +836,85 @@ run_test("VirtualJoystick.handle_ui_mouse* triggers skill buttons + drag-to-aim 
     assert(rel[1].aim_dx > 0.9, "dragged right must aim +X")
 end)
 
+run_test("SkillRanges aim_mode taxonomy covers all 24 skills accurately", function()
+    package.loaded["skill_ranges"] = nil
+    local SkillRanges = require("skill_ranges")
+
+    local ground_aoe = { "arrow_rain", "meteor_strike", "sacred_ground", "gravity_surge", "earthquake_slam" }
+    for _, s in ipairs(ground_aoe) do
+        assert(SkillRanges.aim_mode(s) == "ground_aoe", s .. " must be ground_aoe")
+        assert(SkillRanges.supports_drag_aim(s) == true, s .. " must support drag aim")
+        assert(SkillRanges.supports_distance_aim(s) == true, s .. " must support distance aim")
+    end
+
+    local directional = { "piercing_arrow", "fireball", "blade_throw", "tactical_roll", "whirlwind_dash", "shield_bash", "fury_reward", "healing_light", "aegis_barrier" }
+    for _, s in ipairs(directional) do
+        assert(SkillRanges.aim_mode(s) == "directional", s .. " must be directional")
+        assert(SkillRanges.supports_drag_aim(s) == true, s .. " must support drag aim")
+        assert(SkillRanges.supports_distance_aim(s) == false, s .. " must not support distance aim")
+    end
+
+    local self_skills = { "frost_nova", "shield", "divine_resurgence", "bastion_overload" }
+    for _, s in ipairs(self_skills) do
+        assert(SkillRanges.aim_mode(s) == "self", s .. " must be self")
+        assert(SkillRanges.supports_drag_aim(s) == false, s .. " must not support drag aim")
+        assert(SkillRanges.supports_distance_aim(s) == false, s .. " must not support distance aim")
+    end
+
+    local basic_skills = { "slash", "heavy_strike", "quick_shot", "magic_missile", "smite", "kinetic_pulse" }
+    for _, s in ipairs(basic_skills) do
+        assert(SkillRanges.aim_mode(s) == "basic", s .. " must be basic")
+        assert(SkillRanges.supports_drag_aim(s) == false, s .. " must not support drag aim")
+        assert(SkillRanges.supports_distance_aim(s) == false, s .. " must not support distance aim")
+    end
+end)
+
+run_test("VirtualJoystick dynamic slot aiming and ground_aoe distance ratio", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.reset()
+    VJ.update(1280, 720)
+
+    -- Slot 2 habilitado dinamicamente para fireball (directional)
+    VJ.sync_skill_slot(2, { enabled = true, skill_name = "fireball", aim_mode = "directional", support_aiming = true })
+    -- Slot 3 desabilitado dinamicamente para shield (self)
+    VJ.sync_skill_slot(3, { enabled = true, skill_name = "shield", aim_mode = "self", support_aiming = false })
+    -- Slot 4 habilitado para arrow_rain (ground_aoe)
+    VJ.sync_skill_slot(4, { enabled = true, skill_name = "arrow_rain", aim_mode = "ground_aoe", support_aiming = true })
+
+    -- Slot 2 (1152, 432) agora suporta drag-to-aim com aim_distance fixo = 1.0
+    assert(VJ.handle_touchpress(10, 1152, 432) == true)
+    assert(VJ.handle_touchmove(10, 1152 + 60, 432) == true)
+    assert(VJ.is_aiming(2) == true, "Slot 2 with fireball must enter aiming state")
+    assert_near(VJ.get_aim_distance(2), 1.0, 1e-4, "Directional skill keeps aim_distance=1.0")
+    assert(VJ.handle_touchrelease(10) == true)
+
+    -- Slot 3 (1024, 489.6) com skill self não entra em aiming e não gera release_event
+    assert(VJ.handle_touchpress(11, 1024, 489.6) == true)
+    assert(VJ.handle_touchmove(11, 1024 + 20, 489.6) == true)
+    assert(VJ.is_aiming(3) == false, "Slot 3 with self skill must not enter aiming")
+    VJ.pop_release_events() -- limpa evento do slot 2
+
+    -- Slot 4 (960, 612) com ground_aoe calcula aim_distance proporcional entre cancel_deadzone (37.5) e aim_max_radius (120)
+    assert(VJ.handle_touchpress(12, 960, 612) == true)
+    -- Arrasto parcial (~78.75px => ~0.50 da faixa [37.5, 120])
+    assert(VJ.handle_touchmove(12, 960 + 78.75, 612) == true)
+    assert(VJ.is_aiming(4) == true, "Slot 4 ground_aoe must enter aiming")
+    local partial_dist = VJ.get_aim_distance(4)
+    assert(partial_dist > 0.45 and partial_dist < 0.55, string.format("Expected ~0.50 aim_distance, got %.3f", partial_dist))
+
+    -- Arrasto além do máximo (180px) clampa em 1.0
+    assert(VJ.handle_touchmove(12, 960 + 180, 612) == true)
+    assert_near(VJ.get_aim_distance(4), 1.0, 1e-4, "Drag past max radius must clamp aim_distance to 1.0")
+
+    -- Volta para meia distância e solta
+    assert(VJ.handle_touchmove(12, 960 + 78.75, 612) == true)
+    assert(VJ.handle_touchrelease(12) == true)
+    assert_near(VJ.get_aim_distance(4), 1.0, 1e-4, "aim_distance must reset to 1.0 after release")
+    local rel = VJ.pop_release_events()
+    assert(#rel == 1 and rel[1].skill_id == 4 and rel[1].was_aiming == true)
+    assert(rel[1].aim_distance > 0.45 and rel[1].aim_distance < 0.55, "release event must carry aim_distance")
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

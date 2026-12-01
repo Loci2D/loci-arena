@@ -5,6 +5,7 @@ local CombatSystem = require("core.combat_system")
 local ArenaBounds = require("core.arena_bounds")
 local CharacterFactory = require("systems.character_factory")
 local DelayedCasts = require("systems.delayed_casts")
+local TeamUtils = require("core.team_utils")
 
 local function get_coords(pos)
     if not pos then return 0, 0 end
@@ -30,14 +31,8 @@ return {
     impact_delay_ticks = 24,        -- 0.8s de aviso visual antes do impacto (24 ticks a 30Hz)
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data)
-        -- Normaliza vetor de mira
-        local len = math.sqrt(aim_x * aim_x + aim_y * aim_y)
-        if len > 0 then
-            aim_x = aim_x / len
-            aim_y = aim_y / len
-        else
-            aim_x, aim_y = 1, 0
-        end
+        local effective_range
+        aim_x, aim_y, effective_range = TeamUtils.resolve_aim_and_range(aim_x, aim_y, skill_data.range)
 
         local pos = Loci.get_entity_position(entity_id)
         local caster_x, caster_y = get_coords(pos)
@@ -45,8 +40,8 @@ return {
 
         -- Ponto de impacto do meteoro (clampado aos limites seguros da arena)
         local target_x, target_y = ArenaBounds.clamp_xy(
-            caster_x + aim_x * skill_data.range,
-            caster_y + aim_y * skill_data.range
+            caster_x + aim_x * effective_range,
+            caster_y + aim_y * effective_range
         )
 
         local current_tick = CharacterFactory.get_current_tick()
