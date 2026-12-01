@@ -15,7 +15,7 @@ return {
     cast_lock_ticks = 18,  -- 0.6s a 30Hz
     range = 32.0,          -- distância do enchanter até o centro do vórtice
     aoe_radius = 10.0,     -- raio de efeito do vórtice
-    damage = 150,
+    damage = 240,
     damage_type = CombatSystem.DamageType.MAGICAL,
     stun_duration_ticks = 18, -- 0.6s a 30Hz
     pull_speed = 4.0,      -- velocidade máxima de puxão (unidades/tick)

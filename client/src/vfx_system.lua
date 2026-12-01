@@ -503,7 +503,7 @@ function VfxSystem.draw_procedural_skill_fx(fx)
             love.graphics.setLineWidth(3)
             love.graphics.circle("line", fireball_x, fireball_y, blast_r)
         end
-    elseif skill_name == "slash" then
+    elseif skill_name == "slash" or skill_name == "heavy_strike" then
         local angle = math.atan2(fx.dir_y, fx.dir_x)
         local radius = range_px * (0.6 + 0.4 * inv_prog)
         love.graphics.setColor(0.9, 0.95, 1.0, progress * 0.9)

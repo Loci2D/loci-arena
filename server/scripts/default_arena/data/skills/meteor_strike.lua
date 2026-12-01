@@ -24,7 +24,7 @@ return {
     cooldown = 480, -- 16.0s a 30Hz
     cast_lock_ticks = 24, -- 0.8s a 30Hz: conjuração durante a queda do meteoro
     range = 56.0,                   -- distância do ponto de impacto em unidades do mundo
-    damage = 750,
+    damage = 1300,
     damage_type = CombatSystem.DamageType.MAGICAL,
     aoe_radius = 18.0,              -- raio da explosão do meteoro em unidades do mundo
     impact_delay_ticks = 24,        -- 0.8s de aviso visual antes do impacto (24 ticks a 30Hz)

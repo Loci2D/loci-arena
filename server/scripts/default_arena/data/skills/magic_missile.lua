@@ -24,7 +24,7 @@ return {
     range = 46.0,                   -- unidades do mundo (médio alcance)
     projectile_speed = 4.5,         -- unidades/tick (~10 ticks para alcance máximo a 30Hz)
     projectile_radius = 1.4,        -- raio de colisão do projétil
-    damage = 260,
+    damage = 440,
     damage_type = CombatSystem.DamageType.MAGICAL,
     aoe_radius = 0,                 -- sem explosão em área: dano apenas no alvo direto
 

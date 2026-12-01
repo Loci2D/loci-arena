@@ -23,7 +23,7 @@ return {
     range = 28.0,         -- unidades do mundo
     projectile_speed = 4.5,
     projectile_radius = 1.4,
-    damage = 200,
+    damage = 300,
     damage_type = CombatSystem.DamageType.PHYSICAL,
     aoe_radius = 6.0,
 

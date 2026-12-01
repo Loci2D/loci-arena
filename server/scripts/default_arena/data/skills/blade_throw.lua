@@ -25,7 +25,7 @@ return {
     range = 56.0,                   -- unidades do mundo (cabe na tela: +-45 na vertical, +-80 na horizontal)
     projectile_speed = 4.0,         -- unidades/tick (14 ticks para alcance máximo a 30Hz)
     projectile_radius = 1.5,        -- raio de colisão da lâmina (1.5 unidade / 12px)
-    damage = 400,
+    damage = 700,
     damage_type = CombatSystem.DamageType.PHYSICAL,
     aoe_radius = 8.0,               -- unidades do mundo (Stun em área no impacto)
     stun_duration_ticks = 36,       -- 1.2 segundos de Stun a 30Hz

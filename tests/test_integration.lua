@@ -903,10 +903,10 @@ local swap_configs = {
       ranges = "magic_missile=46:0,fireball=64:9,frost_nova=0:14,meteor_strike=56:18",
       s1 = "magic_missile", cd = 0.6, range = 46.0,
       slots = { [1] = "magic_missile", [2] = "fireball", [3] = "frost_nova", [4] = "meteor_strike" } },
-    { name = "warrior", skills = "slash,shield_bash,shield,earthquake_slam",
-      ranges = "slash=16:7,shield_bash=14:6,earthquake_slam=28:14",
-      s1 = "slash",    cd = 0.5, range = 16.0,
-      slots = { [1] = "slash", [2] = "shield_bash", [3] = "shield", [4] = "earthquake_slam" } },
+    { name = "warrior", skills = "heavy_strike,shield_bash,shield,earthquake_slam",
+      ranges = "heavy_strike=16:7,shield_bash=14:6,earthquake_slam=28:14",
+      s1 = "heavy_strike", cd = 0.6, range = 16.0,
+      slots = { [1] = "heavy_strike", [2] = "shield_bash", [3] = "shield", [4] = "earthquake_slam" } },
 }
 for idx, cfg in ipairs(swap_configs) do
     local prev_name = my_ent.properties.character_name
