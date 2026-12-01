@@ -22,7 +22,7 @@ return {
     cooldown = 240, -- 8.0s a 30Hz
     cast_lock_ticks = 9, -- 0.3s a 30Hz: janela da onda expansiva
     range = 0,      -- centrada no conjurador (sem componente de mira)
-    damage = 220,
+    damage = 380,
     damage_type = CombatSystem.DamageType.MAGICAL,
     aoe_radius = 14.0,              -- raio da onda congelante em unidades do mundo
     stun_duration_ticks = 18,       -- 0.6 segundos de Stun a 30Hz

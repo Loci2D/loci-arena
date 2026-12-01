@@ -19,7 +19,7 @@ return {
     cooldown = 150, -- 5.0s a 30Hz (em 1v1/sem aliados; em times é ativado pela passiva de morte de aliado)
     cast_lock_ticks = 24, -- 0.8s a 30Hz: enraíza durante o golpe (duração da animação Habilidade_2)
     range = 24.0,      -- unidades do mundo (~3 alturas de personagem)
-    damage = 500,
+    damage = 750,
     damage_type = CombatSystem.DamageType.PHYSICAL,
     aoe_radius = 9.0,  -- unidades do mundo
 

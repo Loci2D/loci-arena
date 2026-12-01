@@ -17,8 +17,8 @@ return {
     cast_lock_ticks = 18,       -- 0.6s a 30Hz
     range = 48.0,               -- distância até o centro da área
     aoe_radius = 16.0,          -- raio da saraivada
-    damage = 650,               -- dano total (5 pulsos de 130)
-    pulse_damage = 130,         -- dano físico por pulso
+    damage = 1100,              -- dano total (5 pulsos de 220)
+    pulse_damage = 220,         -- dano físico por pulso
     damage_type = CombatSystem.DamageType.PHYSICAL,
     warning_delay_ticks = 10,   -- 0.33s de aviso antes do 1º pulso
     duration_ticks = 60,        -- 2.0s de duração ativa da área

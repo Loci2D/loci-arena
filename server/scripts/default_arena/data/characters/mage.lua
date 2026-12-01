@@ -8,7 +8,7 @@ return {
         max_hp = 4000,
         hp = 4000,
         phys_def = 40,    -- ~28.5% mitigação física
-        mag_def = 90,     -- ~47.4% mitigação mágica
+        mag_def = 55,     -- ~35.5% mitigação mágica
         mana = 250,
         max_mana = 250,
         move_speed = 2.0,

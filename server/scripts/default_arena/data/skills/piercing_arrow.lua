@@ -16,7 +16,7 @@ return {
     range = 64.0,               -- unidades do mundo
     projectile_speed = 6.5,     -- unidades/tick
     projectile_radius = 1.6,    -- raio de colisão da flecha
-    damage = 420,
+    damage = 720,
     damage_type = CombatSystem.DamageType.PHYSICAL,
     aoe_radius = 0,             -- linha perfurante direta, sem explosão em área
     fragile_duration_ticks = 60, -- 2.0s a 30Hz

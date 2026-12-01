@@ -15,6 +15,7 @@ local SkillRanges = {}
 
 SkillRanges.DEFAULTS = {
     slash          = { range = 16.0, aoe = 7.0 },
+    heavy_strike   = { range = 16.0, aoe = 7.0 },
     fury_reward    = { range = 24.0, aoe = 9.0 },
     whirlwind_dash = { range = 40.0, aoe = 10.0 },
     blade_throw    = { range = 56.0, aoe = 8.0 },
@@ -41,6 +42,7 @@ SkillRanges.DEFAULTS = {
 -- Metadados de habilidades (cooldown em segundos a 30 Hz e custo de mana, alinhados a data/skills/*.lua)
 SkillRanges.SKILL_META = {
     slash          = { label = "Slash",     cooldown = 0.5,  mana_cost = 0  },
+    heavy_strike   = { label = "Golpe",     cooldown = 0.6,  mana_cost = 0  },
     fireball       = { label = "Fireball",  cooldown = 5.0,  mana_cost = 35 },
     fury_reward    = { label = "Fúria",     cooldown = 5.0,  mana_cost = 0  },
     whirlwind_dash = { label = "Dash",      cooldown = 6.0,  mana_cost = 25 },
@@ -69,7 +71,7 @@ SkillRanges.SKILL_META = {
 SkillRanges.CHARACTER_DEFAULT_SKILLS = {
     arya      = { "slash", "fury_reward", "whirlwind_dash", "blade_throw" },
     default   = { "slash" },
-    warrior   = { "slash", "shield_bash", "shield", "earthquake_slam" },
+    warrior   = { "heavy_strike", "shield_bash", "shield", "earthquake_slam" },
     archer    = { "quick_shot", "piercing_arrow", "tactical_roll", "arrow_rain" },
     mage      = { "magic_missile", "fireball", "frost_nova", "meteor_strike" },
     cleric    = { "smite", "healing_light", "sacred_ground", "divine_resurgence" },

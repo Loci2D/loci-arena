@@ -28,6 +28,7 @@ local SOUND_CATALOG = {
 
 local SKILL_SOUND_MAP = {
     slash            = "slash",
+    heavy_strike     = "slash",
     fury_reward      = "fury_reward",
     whirlwind_dash   = "whirlwind_dash",
     blade_throw      = "blade_throw",

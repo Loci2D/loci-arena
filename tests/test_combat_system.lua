@@ -88,7 +88,7 @@ run_test("Constants and DamageType enum match specification", function()
     local env = make_env()
     local CS = env.CombatSystem
     assert(CS.CONST.DEFENSE_K == 100)
-    assert(CS.CONST.CRIT_CHANCE_BASE == 0.10)
+    assert(CS.CONST.CRIT_CHANCE_BASE == 0.0)
     assert(CS.CONST.CRIT_MULTIPLIER == 2.25)
     assert(CS.CONST.FRAGILITY_MULT == 1.30)
     assert(CS.DamageType.PHYSICAL == 1)
@@ -189,11 +189,11 @@ run_test("process_hit applies critical multiplier via force_crit and RNG thresho
         assert_near(tonumber(env.props[2].hp), 4775)
     end)
 
-    -- RNG <= CRIT_CHANCE_BASE (0.10) triggers crit
-    with_fixed_random(0.10, function()
+    -- CRIT_CHANCE_BASE == 0.0: RNG never triggers crit on its own
+    with_fixed_random(0.0, function()
         local r = CS.process_hit(1, 2, 200, CS.DamageType.PHYSICAL)
-        assert(r.was_critical == true)
-        assert_near(r.damage_dealt, 225)
+        assert(r.was_critical == false)
+        assert_near(r.damage_dealt, 100)
     end)
 
     -- RNG > CRIT_CHANCE_BASE does not crit

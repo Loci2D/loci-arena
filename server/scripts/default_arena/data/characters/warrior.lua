@@ -8,7 +8,7 @@ return {
         max_hp = 6000,
         hp = 6000,
         phys_def = 120,   -- ~54.5% mitigação física
-        mag_def = 40,     -- ~28.5% mitigação mágica
+        mag_def = 60,     -- ~37.5% mitigação mágica
         mana = 100,
         max_mana = 100,
         move_speed = 1.9,
@@ -17,7 +17,7 @@ return {
     },
     tags = { "MELEE", "TANK" },
     skills = {
-        "slash",            -- Habilidade 1: Ataque Básico
+        "heavy_strike",     -- Habilidade 1: Ataque Básico pesado (Tank)
         "shield_bash",      -- Habilidade 2: Avanço com Stun frontal
         "shield",           -- Habilidade 3: Escudo de absorção (auto-buff)
         "earthquake_slam"   -- Habilidade 4: Ultimate de impacto em área
