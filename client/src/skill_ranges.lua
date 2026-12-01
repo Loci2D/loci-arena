@@ -106,6 +106,43 @@ SkillRanges.AIM_MODES = {
     kinetic_pulse     = "basic",
 }
 
+-- Política de alvo para auto-aim (quick-tap no mobile e teclado no PC):
+--   "enemy_nearest"  : inimigo vivo mais próximo dentro do alcance
+--   "ally_lowest_hp" : aliado vivo com menor fração de HP dentro do alcance
+--   "ally_nearest"   : aliado vivo mais próximo dentro do alcance
+--   "none"           : sem auto-aim (skills self-cast ou evasivas que respeitam movimento/facing)
+SkillRanges.TARGET_POLICIES = {
+    -- Suporte / Aliados
+    healing_light     = "ally_lowest_hp",
+    sacred_ground     = "ally_lowest_hp",
+    aegis_barrier     = "ally_nearest",
+
+    -- Sem auto-aim (self-cast ou rolamento evasivo na direção do movimento)
+    tactical_roll     = "none",
+    frost_nova        = "none",
+    shield            = "none",
+    divine_resurgence = "none",
+    bastion_overload  = "none",
+
+    -- Ofensivas / Inimigo mais próximo
+    slash             = "enemy_nearest",
+    heavy_strike      = "enemy_nearest",
+    quick_shot        = "enemy_nearest",
+    magic_missile     = "enemy_nearest",
+    smite             = "enemy_nearest",
+    kinetic_pulse     = "enemy_nearest",
+    fury_reward       = "enemy_nearest",
+    whirlwind_dash    = "enemy_nearest",
+    blade_throw       = "enemy_nearest",
+    shield_bash       = "enemy_nearest",
+    earthquake_slam   = "enemy_nearest",
+    piercing_arrow    = "enemy_nearest",
+    arrow_rain        = "enemy_nearest",
+    fireball          = "enemy_nearest",
+    meteor_strike     = "enemy_nearest",
+    gravity_surge     = "enemy_nearest",
+}
+
 -- Fallback de skills por personagem apenas quando a propriedade `skills_list` ainda não chegou da rede
 SkillRanges.CHARACTER_DEFAULT_SKILLS = {
     arya      = { "slash", "fury_reward", "whirlwind_dash", "blade_throw" },
@@ -177,6 +214,13 @@ end
 --- Indica se a habilidade suporta controle de distância além de direção.
 function SkillRanges.supports_distance_aim(skill_name)
     return SkillRanges.aim_mode(skill_name) == "ground_aoe"
+end
+
+--- Retorna a política de alvo para auto-aim ("enemy_nearest", "ally_lowest_hp", "ally_nearest", "none").
+function SkillRanges.target_policy(skill_name)
+    if not skill_name then return "none" end
+    local key = string.lower(tostring(skill_name))
+    return SkillRanges.TARGET_POLICIES[key] or "enemy_nearest"
 end
 
 local published = {}
