@@ -205,15 +205,19 @@ function ActionButton.new(config)
     local self = Control.new(config)
     setmetatable(self, ActionButton)
     -- Campos para drag-to-aim
+    self.support_aiming = (config.support_aiming == true) -- Dinâmico via sync_skill_slot; mantém config como padrão
+    self.aim_mode = nil
     self.is_aiming = false
     self.drag_start_x = 0
     self.drag_start_y = 0
     self.aim_dx = 0
     self.aim_dy = 0
+    self.aim_distance = 1.0 -- Fração 0.0..1.0 do alcance máximo (usada em skills ground_aoe)
     self.aim_deadzone = 15 -- Pixels de deadzone para considerar arrasto
     self.passed_deadzone = false -- Flag para saber se o toque passou da deadzone
     self.is_cancelled = false -- Flag para indicar que o aiming foi cancelado
     self.cancel_deadzone = (config.radius or 50) * 0.75 -- Pixels de deadzone para cancelamento (arrastar de volta para o botão)
+    self.aim_max_radius = 120 -- Pixels virtuais de arrasto para atingir 100% do alcance
     -- Sincronização com cooldown real e metadados da skill equipada
     self.enabled = true
     self.skill_name = nil
@@ -250,6 +254,7 @@ function ActionButton:handle_press(x, y, touch_id)
         self.is_aiming = false
         self.aim_dx = 0
         self.aim_dy = 0
+        self.aim_distance = 1.0
         self.passed_deadzone = false
         self.is_cancelled = false
         return true
@@ -264,10 +269,11 @@ function ActionButton:handle_move(x, y, touch_id)
             self.is_cancelled = false
             self.aim_dx = 0
             self.aim_dy = 0
+            self.aim_distance = 1.0
             return true
         end
         -- Apenas botões com support_aiming ativado usam drag-to-aim
-        if self.config.support_aiming then
+        if self.support_aiming then
             -- Calcular deslocamento desde o início do toque
             local dx = x - self.drag_start_x
             local dy = y - self.drag_start_y
@@ -295,15 +301,23 @@ function ActionButton:handle_move(x, y, touch_id)
                 if dist_center < self.cancel_deadzone or dist < self.cancel_deadzone then
                     self.is_cancelled = true
                     self.is_aiming = false
+                    self.aim_distance = 1.0
                 else
                     self.is_cancelled = false
                     self.is_aiming = true
+                    if self.aim_mode == "ground_aoe" then
+                        local span = math.max(1, (self.aim_max_radius or 120) - self.cancel_deadzone)
+                        self.aim_distance = math.max(0.0, math.min(1.0, (dist - self.cancel_deadzone) / span))
+                    else
+                        self.aim_distance = 1.0
+                    end
                 end
             else
                 self.is_aiming = false
                 self.is_cancelled = false
                 self.aim_dx = 0
                 self.aim_dy = 0
+                self.aim_distance = 1.0
             end
         else
             -- Comportamento original para botões sem aiming: cancela se sair do raio.
@@ -330,20 +344,22 @@ function ActionButton:handle_release(touch_id)
         local aim_dx = self.aim_dx
         local aim_dy = self.aim_dy
         local is_cancelled = self.is_cancelled
+        local aim_distance = self.aim_distance or 1.0
 
         self.active = false
         self.touch_id = nil
         self.is_aiming = false
         self.aim_dx = 0
         self.aim_dy = 0
+        self.aim_distance = 1.0
         self.is_cancelled = false
         self.passed_deadzone = false
 
-        -- Retorna true para indicar release, com informações de aiming e cancelamento
+        -- Retorna true para indicar release, com informações de aiming, cancelamento e distância
         -- Botões sem support_aiming sempre retornam was_aiming = false (quick cast)
-        return true, was_aiming, aim_dx, aim_dy, is_cancelled
+        return true, was_aiming, aim_dx, aim_dy, is_cancelled, aim_distance
     end
-    return false, false, 0, 0, false
+    return false, false, 0, 0, false, 1.0
 end
 
 function ActionButton:draw()
@@ -420,6 +436,9 @@ function ActionButton:draw()
     -- Indicador visual de arrasto (quando aiming)
     if self.is_aiming then
         local aim_length = 60
+        if self.aim_mode == "ground_aoe" then
+            aim_length = 20 + 40 * (self.aim_distance or 1.0)
+        end
         local end_x = self.center_x + self.aim_dx * aim_length
         local end_y = self.center_y + self.aim_dy * aim_length
 
@@ -599,11 +618,11 @@ end
 local function release_skill_buttons(id)
     local handled = false
     for _, btn in ipairs(skill_buttons) do
-        local released, was_aiming, aim_dx, aim_dy, is_cancelled = btn:handle_release(id)
+        local released, was_aiming, aim_dx, aim_dy, is_cancelled, aim_distance = btn:handle_release(id)
         if released then
             handled = true
             -- Armazenar informações de release apenas para botões que usam release-to-cast
-            if btn.config.support_aiming then
+            if btn.support_aiming then
                 if not VirtualJoystick.release_events then
                     VirtualJoystick.release_events = {}
                 end
@@ -612,6 +631,7 @@ local function release_skill_buttons(id)
                     was_aiming = was_aiming,
                     aim_dx = aim_dx,
                     aim_dy = aim_dy,
+                    aim_distance = aim_distance,
                     is_cancelled = is_cancelled
                 })
             end
@@ -732,6 +752,20 @@ function VirtualJoystick.sync_skill_slot(slot, state)
     if state.label ~= nil then
         btn.skill_label = state.label
     end
+    if state.aim_mode ~= nil then
+        btn.aim_mode = state.aim_mode
+    end
+    if state.support_aiming ~= nil then
+        btn.support_aiming = (state.support_aiming == true)
+        if not btn.support_aiming and btn.is_aiming then
+            btn.is_aiming = false
+            btn.is_cancelled = false
+            btn.aim_dx = 0
+            btn.aim_dy = 0
+            btn.aim_distance = 1.0
+            btn.passed_deadzone = false
+        end
+    end
     if type(state.cooldown) == "number" and state.cooldown >= 0 then
         btn.action_cooldown = state.cooldown
     end
@@ -750,6 +784,7 @@ function VirtualJoystick.sync_skill_slot(slot, state)
         btn.is_cancelled = false
         btn.aim_dx = 0
         btn.aim_dy = 0
+        btn.aim_distance = 1.0
     end
 end
 
@@ -760,6 +795,8 @@ function VirtualJoystick.get_skill_state(slot)
         enabled = btn.enabled,
         skill_name = btn.skill_name,
         label = btn.skill_label,
+        aim_mode = btn.aim_mode,
+        support_aiming = btn.support_aiming,
         action_cooldown = btn.action_cooldown,
         cooldown_remaining = btn.cooldown_remaining,
         cooldown_duration = btn.cooldown_duration,
@@ -791,9 +828,12 @@ function VirtualJoystick.reset()
     for _, btn in ipairs(skill_buttons) do
         btn.active = false
         btn.touch_id = nil
+        btn.support_aiming = (btn.config.support_aiming == true)
+        btn.aim_mode = nil
         btn.is_aiming = false
         btn.aim_dx = 0
         btn.aim_dy = 0
+        btn.aim_distance = 1.0
         btn.passed_deadzone = false
         btn.is_cancelled = false
         btn.enabled = true
@@ -848,6 +888,15 @@ function VirtualJoystick.get_aim_vector(slot)
         return btn.aim_dx, btn.aim_dy
     end
     return 0, 0
+end
+
+-- API para obter a fração de distância de aiming (0.0..1.0) de um botão
+function VirtualJoystick.get_aim_distance(slot)
+    local btn = skill_buttons[slot]
+    if btn then
+        return btn.aim_distance or 1.0
+    end
+    return 1.0
 end
 
 -- API para verificar se o toque ainda está na deadzone (para quick tap)

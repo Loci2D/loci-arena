@@ -67,6 +67,45 @@ SkillRanges.SKILL_META = {
     bastion_overload = { label = "Bastião", cooldown = 15.0, mana_cost = 55 },
 }
 
+-- Modos de mira por habilidade:
+--   "ground_aoe"  : drag-to-aim com direção + distância variável (0..1 do alcance)
+--   "directional" : drag-to-aim apenas com direção (alcance fixo)
+--   "self"        : instantânea / AoE centrada no próprio personagem (sem arrasto manual)
+--   "basic"       : ataque básico (hold-to-cast no slot 1 com auto-aim)
+SkillRanges.AIM_MODES = {
+    -- Área no chão (direção + distância)
+    arrow_rain        = "ground_aoe",
+    meteor_strike     = "ground_aoe",
+    sacred_ground     = "ground_aoe",
+    gravity_surge     = "ground_aoe",
+    earthquake_slam   = "ground_aoe",
+
+    -- Direcional / Projétil / Dash / Suporte direcionado (apenas direção)
+    piercing_arrow    = "directional",
+    fireball          = "directional",
+    blade_throw       = "directional",
+    tactical_roll     = "directional",
+    whirlwind_dash    = "directional",
+    shield_bash       = "directional",
+    fury_reward       = "directional",
+    healing_light     = "directional",
+    aegis_barrier     = "directional",
+
+    -- Instantânea / AoE no próprio personagem (sem mira manual)
+    frost_nova        = "self",
+    shield            = "self",
+    divine_resurgence = "self",
+    bastion_overload  = "self",
+
+    -- Ataques básicos (slot 1, hold-to-cast)
+    slash             = "basic",
+    heavy_strike      = "basic",
+    quick_shot        = "basic",
+    magic_missile     = "basic",
+    smite             = "basic",
+    kinetic_pulse     = "basic",
+}
+
 -- Fallback de skills por personagem apenas quando a propriedade `skills_list` ainda não chegou da rede
 SkillRanges.CHARACTER_DEFAULT_SKILLS = {
     arya      = { "slash", "fury_reward", "whirlwind_dash", "blade_throw" },
@@ -119,6 +158,25 @@ end
 function SkillRanges.meta(skill_name)
     if not skill_name then return nil end
     return SkillRanges.SKILL_META[string.lower(tostring(skill_name))]
+end
+
+--- Retorna o modo de mira de uma habilidade ("ground_aoe", "directional", "self", "basic").
+--- Habilidades desconhecidas assumem "directional" como fallback seguro.
+function SkillRanges.aim_mode(skill_name)
+    if not skill_name then return nil end
+    local key = string.lower(tostring(skill_name))
+    return SkillRanges.AIM_MODES[key] or "directional"
+end
+
+--- Indica se a habilidade suporta drag-to-aim no touch.
+function SkillRanges.supports_drag_aim(skill_name)
+    local mode = SkillRanges.aim_mode(skill_name)
+    return mode == "ground_aoe" or mode == "directional"
+end
+
+--- Indica se a habilidade suporta controle de distância além de direção.
+function SkillRanges.supports_distance_aim(skill_name)
+    return SkillRanges.aim_mode(skill_name) == "ground_aoe"
 end
 
 local published = {}

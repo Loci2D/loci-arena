@@ -1343,4 +1343,101 @@ run_test("archer kit: piercing_arrow pierces multiple enemies with fragile, tact
     assert(ally_rain.props.hp == "5000", "arrow_rain must spare allies inside AoE")
 end)
 
+run_test("TeamUtils.resolve_aim_and_range and ground_aoe skills support partial distance and authoritative clamp", function()
+    local env = make_server_env(false)
+    local TeamUtils = require("core.team_utils")
+    local CF = require("systems.character_factory")
+
+    -- 1. Teste direto de TeamUtils.resolve_aim_and_range
+    local ux, uy, r, ratio = TeamUtils.resolve_aim_and_range(0.5, 0, 48.0)
+    assert_near(ux, 1.0, 1e-4, "ux=1")
+    assert_near(uy, 0.0, 1e-4, "uy=0")
+    assert_near(r, 24.0, 1e-4, "half range=24")
+    assert_near(ratio, 0.5, 1e-4, "ratio=0.5")
+
+    local ux2, uy2, r2, ratio2 = TeamUtils.resolve_aim_and_range(2.0, 0, 48.0)
+    assert_near(ux2, 1.0, 1e-4, "clamped ux=1")
+    assert_near(r2, 48.0, 1e-4, "clamped max range=48")
+    assert_near(ratio2, 1.0, 1e-4, "clamped ratio=1.0")
+
+    local ux0, uy0, r0, ratio0 = TeamUtils.resolve_aim_and_range(0, 0, 48.0)
+    assert_near(ux0, 1.0, 1e-4, "nil vector fallback ux=1")
+    assert_near(r0, 48.0, 1e-4, "nil vector fallback max range=48")
+    assert_near(ratio0, 1.0, 1e-4, "nil vector fallback ratio=1.0")
+
+    -- 2. arrow_rain com meia distância (0.5 => x=24) vs alvo no alcance máximo (x=48)
+    local archer = env.spawn_entity(1, "archer", "1", 0, 0)
+    local enemy_mid = env.spawn_entity(2, "default", "2", 24, 0)
+    local enemy_far = env.spawn_entity(3, "default", "2", 48, 0)
+    enemy_mid.props.hp_regen = "0"
+    enemy_far.props.hp_regen = "0"
+    archer.props.mana = "200"
+
+    CF.update_tick(100)
+    assert(CF.execute_skill(1, "arrow_rain", 0.5, 0) == true)
+    with_fixed_random(0.99, function() env.step_ticks(101, 112) end)
+    assert(tonumber(enemy_mid.props.hp) < 5000, "arrow_rain at 0.5x range must hit enemy at 24u")
+    assert(enemy_far.props.hp == "5000", "arrow_rain at 0.5x range must NOT hit enemy at 48u")
+
+    -- 3. meteor_strike com meia distância (0.5 => x=28) e clamp autoritativo (2.0 => x=56)
+    local mage = env.spawn_entity(4, "mage", "1", 0, 100)
+    local m_mid = env.spawn_entity(5, "default", "2", 28, 100)
+    local m_far = env.spawn_entity(6, "default", "2", 56, 100)
+    local m_too_far = env.spawn_entity(7, "default", "2", 112, 100)
+    m_mid.props.hp_regen = "0"
+    m_far.props.hp_regen = "0"
+    m_too_far.props.hp_regen = "0"
+    mage.props.mana = "200"
+
+    CF.update_tick(200)
+    assert(CF.execute_skill(4, "meteor_strike", 0.5, 0) == true)
+    with_fixed_random(0.99, function() env.step_ticks(201, 226) end)
+    assert(tonumber(m_mid.props.hp) < 5000, "meteor_strike at 0.5x range must hit enemy at 28u")
+    assert(m_far.props.hp == "5000", "meteor_strike at 0.5x range must NOT hit enemy at 56u")
+
+    -- Reset cooldown e testa clamp de 2.0 -> 1.0 (56u, não 112u)
+    CF.update_tick(800)
+    mage.props.mana = "200"
+    assert(CF.execute_skill(4, "meteor_strike", 2.0, 0) == true)
+    with_fixed_random(0.99, function() env.step_ticks(801, 826) end)
+    assert(tonumber(m_far.props.hp) < 5000, "meteor_strike with len=2.0 must clamp to 56u and hit")
+    assert(m_too_far.props.hp == "5000", "meteor_strike with len=2.0 must NOT exceed max range")
+
+    -- 4. sacred_ground com meia distância (0.5 => x=12)
+    local cleric = env.spawn_entity(8, "cleric", "1", 0, -100)
+    local ally_mid = env.spawn_entity(9, "default", "1", 12, -100)
+    ally_mid.props.hp = "1000"
+    ally_mid.props.hp_regen = "0"
+    cleric.props.mana = "200"
+    CF.update_tick(900)
+    assert(CF.execute_skill(8, "sacred_ground", 0.5, 0) == true)
+    env.step_ticks(901, 935)
+    assert(tonumber(ally_mid.props.hp) > 1000, "sacred_ground at 0.5x range must heal ally at 12u")
+
+    -- 5. gravity_surge com meia distância (0.5 => x=16)
+    local enchanter = env.spawn_entity(10, "enchanter", "1", 0, -200)
+    local g_mid = env.spawn_entity(11, "default", "2", 16, -200)
+    local g_far = env.spawn_entity(12, "default", "2", 34, -200)
+    g_mid.props.hp_regen = "0"
+    g_far.props.hp_regen = "0"
+    enchanter.props.mana = "200"
+    CF.update_tick(1000)
+    assert(CF.execute_skill(10, "gravity_surge", 0.5, 0) == true)
+    assert(tonumber(g_mid.props.hp) < 5000, "gravity_surge at 0.5x range must hit enemy at 16u")
+    assert(g_far.props.hp == "5000", "gravity_surge at 0.5x range must NOT hit enemy at 34u")
+
+    -- 6. earthquake_slam com meia distância (0.5 => x=14)
+    local warrior = env.spawn_entity(13, "warrior", "1", 0, 200)
+    local w_mid = env.spawn_entity(14, "default", "2", 14, 200)
+    local w_far = env.spawn_entity(15, "default", "2", 32, 200)
+    w_mid.props.hp_regen = "0"
+    w_far.props.hp_regen = "0"
+    warrior.props.mana = "200"
+    CF.update_tick(1100)
+    assert(CF.execute_skill(13, "earthquake_slam", 0.5, 0) == true)
+    with_fixed_random(0.99, function() env.step_ticks(1101, 1110) end)
+    assert(tonumber(w_mid.props.hp) < 5000, "earthquake_slam at 0.5x range must hit enemy at 14u")
+    assert(w_far.props.hp == "5000", "earthquake_slam at 0.5x range must NOT hit enemy at 32u")
+end)
+
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

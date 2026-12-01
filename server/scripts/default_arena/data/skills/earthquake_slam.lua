@@ -5,6 +5,7 @@ local CombatSystem = require("core.combat_system")
 local ArenaBounds = require("core.arena_bounds")
 local CharacterFactory = require("systems.character_factory")
 local DelayedCasts = require("systems.delayed_casts")
+local TeamUtils = require("core.team_utils")
 
 local function get_coords(pos)
     if not pos then return 0, 0 end
@@ -30,14 +31,8 @@ return {
     stun_duration_ticks = 36,       -- 1.2 segundos de Stun a 30Hz
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data)
-        -- Normaliza direção da mira
-        local len = math.sqrt(aim_x * aim_x + aim_y * aim_y)
-        if len > 0 then
-            aim_x = aim_x / len
-            aim_y = aim_y / len
-        else
-            aim_x, aim_y = 1, 0
-        end
+        local effective_range
+        aim_x, aim_y, effective_range = TeamUtils.resolve_aim_and_range(aim_x, aim_y, skill_data.range)
 
         local pos = Loci.get_entity_position(entity_id)
         local caster_x, caster_y = get_coords(pos)
@@ -48,15 +43,15 @@ return {
 
         -- Ponto de aterrissagem (clampado aos limites seguros da arena)
         local land_x, land_y = ArenaBounds.clamp_xy(
-            caster_x + aim_x * skill_data.range,
-            caster_y + aim_y * skill_data.range
+            caster_x + aim_x * effective_range,
+            caster_y + aim_y * effective_range
         )
 
         -- Impulso do salto: mobilidade via dashing_until, sem cast lock
         Loci.Commands.set_property(entity_id, "dashing_until", tostring(current_tick + dash_duration_ticks))
         Loci.Commands.set_property(entity_id, "casting_until", "0")
 
-        local dash_speed = skill_data.range / dash_duration_ticks
+        local dash_speed = (dash_duration_ticks > 0) and (effective_range / dash_duration_ticks) or 0
         local proj_vx, proj_vy = ArenaBounds.project_velocity(caster_x, caster_y, aim_x * dash_speed, aim_y * dash_speed)
         Loci.Commands.set_velocity(entity_id, {
             x = proj_vx,

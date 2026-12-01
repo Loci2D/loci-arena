@@ -859,6 +859,7 @@ captured_actions = {}
 assert(virtual_joystick.handle_touchpress("t_s2", 1152, 432) == true)
 love.update(0.016)
 virtual_joystick.handle_touchrelease("t_s2")
+love.update(0.016)
 assert(#captured_actions == 1 and captured_actions[1].slot == 2)
 assert(math.abs(captured_actions[1].dx - (-1.0)) < 1e-4 and math.abs(captured_actions[1].dy - 0.0) < 1e-4,
     string.format("Stopped touch cast on slot 2 must use last facing (-1, 0), got (%.3f, %.3f)", captured_actions[1].dx, captured_actions[1].dy))
@@ -869,6 +870,7 @@ captured_actions = {}
 assert(virtual_joystick.handle_touchpress("t_s2_retry", 1152, 432) == true)
 love.update(0.016)
 virtual_joystick.handle_touchrelease("t_s2_retry")
+love.update(0.016)
 assert(#captured_actions == 0, "Slot 2 must be blocked by real 5.0s cooldown after 1.0s")
 local st2 = virtual_joystick.get_skill_state(2)
 assert(st2 and math.abs(st2.cooldown_remaining - 4.0) < 0.05, "Virtual button 2 must track ~4.0s remaining cooldown")
@@ -1173,5 +1175,75 @@ assert(kb_actions[#kb_actions].slot == 999, "P must trigger hero swap (ability 9
 love.keyboard.isDown = orig_isDown_t15
 loci.send_action = orig_send_action_t15
 print("  -> Passed: Keyboard-only PC controls (J/K/L hold-to-aim, P swap, no combat mouse) verified.")
+
+print("[Test 16] Testing Scaled Action Aiming via loci.send_action_scaled (ground_aoe vs directional)...")
+local orig_send_action_t16 = loci.send_action
+local orig_send_scaled_t16 = loci.send_action_scaled
+local orig_get_my_t16 = loci.get_my_entity
+
+local archer_ent = {
+    id = 777,
+    x = 0,
+    y = 0,
+    vx = 0,
+    vy = 0,
+    properties = {
+        character_name = "archer",
+        skills_list = "quick_shot,piercing_arrow,tactical_roll,arrow_rain",
+        mana = "200",
+        hp = "5000",
+        max_hp = "5000",
+        team = "1",
+        is_dead = "false",
+    },
+    get = function(self, k, d)
+        local v = self.properties[k]
+        if v == nil then return d end
+        return v
+    end,
+}
+loci.get_my_entity = function() return archer_ent end
+
+local action_calls = {}
+local scaled_calls = {}
+loci.send_action = function(slot, dx, dy)
+    table.insert(action_calls, { slot = slot, dx = dx, dy = dy })
+end
+loci.send_action_scaled = function(slot, dx, dy)
+    table.insert(scaled_calls, { slot = slot, dx = dx, dy = dy })
+end
+
+_G.love.timer._time = _G.love.timer._time + 30.0
+virtual_joystick.reset()
+virtual_joystick.update(1280, 720)
+love.update(0.016) -- sincroniza slots do archer (slot 2=directional, slot 4=ground_aoe)
+
+-- Slot 4 (arrow_rain, ground_aoe) em (960, 612): arrasto parcial (~78.75px -> ~0.50 do alcance)
+assert(virtual_joystick.handle_touchpress("t16_rain", 960, 612) == true)
+assert(virtual_joystick.handle_touchmove("t16_rain", 960 + 78.75, 612) == true)
+assert(virtual_joystick.is_aiming(4) == true, "Slot 4 arrow_rain must enter aiming")
+assert(virtual_joystick.handle_touchrelease("t16_rain") == true)
+love.update(0.016)
+
+assert(#scaled_calls == 1 and scaled_calls[1].slot == 4, "ground_aoe partial drag must call loci.send_action_scaled")
+assert(#action_calls == 0, "ground_aoe partial drag must not fall back to normalized loci.send_action")
+local scaled_len = math.sqrt(scaled_calls[1].dx ^ 2 + scaled_calls[1].dy ^ 2)
+assert(scaled_len > 0.45 and scaled_len < 0.55,
+    string.format("Expected scaled vector len ~0.50, got %.4f", scaled_len))
+
+-- Slot 2 (piercing_arrow, directional) em (1152, 432): arrasto parcial usa loci.send_action (alcance fixo)
+assert(virtual_joystick.handle_touchpress("t16_pierce", 1152, 432) == true)
+assert(virtual_joystick.handle_touchmove("t16_pierce", 1152 + 78.75, 432) == true)
+assert(virtual_joystick.is_aiming(2) == true, "Slot 2 piercing_arrow must enter aiming")
+assert(virtual_joystick.handle_touchrelease("t16_pierce") == true)
+love.update(0.016)
+
+assert(#action_calls == 1 and action_calls[1].slot == 2, "directional skill drag must call loci.send_action")
+assert(#scaled_calls == 1, "directional skill drag must not call loci.send_action_scaled")
+
+loci.send_action = orig_send_action_t16
+loci.send_action_scaled = orig_send_scaled_t16
+loci.get_my_entity = orig_get_my_t16
+print("  -> Passed: Scaled action aiming via loci.send_action_scaled verified.")
 
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")
