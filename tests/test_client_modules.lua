@@ -917,4 +917,151 @@ run_test("VirtualJoystick dynamic slot aiming and ground_aoe distance ratio", fu
     assert(rel[1].aim_distance > 0.45 and rel[1].aim_distance < 0.55, "release event must carry aim_distance")
 end)
 
+run_test("SkillRanges.target_policy classifies all 24 skills accurately", function()
+    package.loaded["skill_ranges"] = nil
+    local SkillRanges = require("skill_ranges")
+
+    assert(SkillRanges.target_policy(nil) == "none")
+    assert(SkillRanges.target_policy("healing_light") == "ally_lowest_hp")
+    assert(SkillRanges.target_policy("sacred_ground") == "ally_lowest_hp")
+    assert(SkillRanges.target_policy("aegis_barrier") == "ally_nearest")
+
+    local none_skills = { "tactical_roll", "frost_nova", "shield", "divine_resurgence", "bastion_overload" }
+    for _, s in ipairs(none_skills) do
+        assert(SkillRanges.target_policy(s) == "none", s .. " must have target_policy 'none'")
+    end
+
+    local enemy_skills = {
+        "slash", "heavy_strike", "quick_shot", "magic_missile", "smite", "kinetic_pulse",
+        "fury_reward", "whirlwind_dash", "blade_throw", "shield_bash", "earthquake_slam",
+        "piercing_arrow", "arrow_rain", "fireball", "meteor_strike", "gravity_surge",
+    }
+    for _, s in ipairs(enemy_skills) do
+        assert(SkillRanges.target_policy(s) == "enemy_nearest", s .. " must have target_policy 'enemy_nearest'")
+    end
+end)
+
+run_test("AutoAim returns target distance/dist_ratio, selects allies by nearest or lowest HP, and respects policies", function()
+    package.loaded["auto_aim"] = nil
+    local AutoAim = require("auto_aim")
+
+    local me = { id = 1, x = 0, y = 0, properties = { team = "1", hp = "5000", max_hp = "5000", is_dead = "false" } }
+    local ally_near_full = { id = 2, x = 12, y = 0, properties = { team = "1", hp = "5000", max_hp = "5000", is_dead = "false" } }
+    local ally_far_low   = { id = 3, x = 0, y = 24, properties = { team = "1", hp = "1500", max_hp = "5000", is_dead = "false" } }
+    local ally_dead_low  = { id = 4, x = 5, y = 0, properties = { team = "1", hp = "0", max_hp = "5000", is_dead = "true" } }
+    local enemy_mid      = { id = 5, x = 0, y = 24, properties = { team = "2", hp = "5000", max_hp = "5000", is_dead = "false" } }
+    local enemy_very_close = { id = 6, x = 0.1, y = 0, properties = { team = "2", hp = "5000", max_hp = "5000", is_dead = "false" } }
+
+    local entities = { me, ally_near_full, ally_far_low, ally_dead_low, enemy_mid }
+
+    -- Enemy nearest com dist e dist_ratio (24u em range 48 -> 0.5)
+    local edx, edy, etarget, edist, eratio = AutoAim.aim_at_nearest_enemy(me, entities, 48.0)
+    assert(etarget == enemy_mid, "must target nearest living enemy")
+    assert_near(edx, 0.0, 1e-4)
+    assert_near(edy, 1.0, 1e-4)
+    assert_near(edist, 24.0, 1e-4)
+    assert_near(eratio, 0.5, 1e-4)
+
+    -- Alvo muito próximo clampa dist_ratio >= 0.01
+    local _, _, _, _, close_ratio = AutoAim.aim_at_nearest_enemy(me, { me, enemy_very_close }, 100.0)
+    assert_near(close_ratio, 0.01, 1e-4, "dist_ratio must clamp at minimum 0.01")
+
+    -- Ally nearest: ignora inimigos e aliados mortos, escolhe ally_near_full (12u)
+    local adx, ady, atarget, adist, aratio = AutoAim.aim_at_ally(me, entities, 36.0, "nearest")
+    assert(atarget == ally_near_full, "nearest ally must ignore dead allies and enemies")
+    assert_near(adx, 1.0, 1e-4)
+    assert_near(ady, 0.0, 1e-4)
+    assert_near(adist, 12.0, 1e-4)
+    assert_near(aratio, 12.0 / 36.0, 1e-4)
+
+    -- Ally lowest_hp: escolhe ally_far_low (30% HP a 24u) em vez de ally_near_full (100% HP a 12u)
+    local ldx, ldy, ltarget, ldist, lratio = AutoAim.aim_at_ally(me, entities, 36.0, "lowest_hp")
+    assert(ltarget == ally_far_low, "lowest_hp ally must prefer 30% HP ally over 100% HP closer ally")
+    assert_near(ldx, 0.0, 1e-4)
+    assert_near(ldy, 1.0, 1e-4)
+    assert_near(ldist, 24.0, 1e-4)
+    assert_near(lratio, 24.0 / 36.0, 1e-4)
+
+    -- Desempate por distância quando % HP é igual
+    local ally_same_hp_far = { id = 7, x = 0, y = 30, properties = { team = "1", hp = "1500", max_hp = "5000", is_dead = "false" } }
+    local _, _, tie_target = AutoAim.aim_at_ally(me, { me, ally_same_hp_far, ally_far_low }, 36.0, "lowest_hp")
+    assert(tie_target == ally_far_low, "equal HP ratio must tie-break by nearest distance")
+
+    -- aim_for_policy: 'none' retorna nil; 'ally_lowest_hp', 'ally_nearest', 'enemy_nearest'
+    assert(AutoAim.aim_for_policy(me, entities, 48.0, "none") == nil, "policy 'none' must return nil")
+    local _, _, p_ally_low = AutoAim.aim_for_policy(me, entities, 36.0, "ally_lowest_hp")
+    assert(p_ally_low == ally_far_low)
+    local _, _, p_ally_near = AutoAim.aim_for_policy(me, entities, 36.0, "ally_nearest")
+    assert(p_ally_near == ally_near_full)
+    local _, _, p_enemy = AutoAim.aim_for_policy(me, entities, 48.0, "enemy_nearest")
+    assert(p_enemy == enemy_mid)
+end)
+
+run_test("VirtualJoystick micro-jitter inside button triggers reliable quick-tap without accidental cancel", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.reset()
+    VJ.update(1280, 720)
+    VJ.sync_skill_slot(4, { enabled = true, skill_name = "arrow_rain", aim_mode = "ground_aoe", support_aiming = true })
+
+    -- Micro-deslize de 20px (< cancel_deadzone = 37.5) não pode cancelar nem entrar em drag-to-aim
+    assert(VJ.handle_touchpress("qt", 960, 612) == true)
+    assert(VJ.handle_touchmove("qt", 960 + 20, 612) == true)
+    assert(VJ.is_aiming(4) == false, "20px jitter must stay in quick-tap deadzone")
+    assert(VJ.is_skill_cancelled(4) == false, "20px jitter must NOT mark skill cancelled")
+    assert(VJ.handle_touchrelease("qt") == true)
+    local ev = VJ.pop_release_events()
+    assert(#ev == 1 and ev[1].skill_id == 4 and ev[1].was_aiming == false and ev[1].is_cancelled == false,
+        "20px jitter release must emit clean quick-tap event")
+
+    -- Arrastar para fora (60px) e voltar ao centro continua cancelando
+    assert(VJ.handle_touchpress("qt_cancel", 960, 612) == true)
+    VJ.handle_touchmove("qt_cancel", 960 + 60, 612)
+    assert(VJ.is_aiming(4) == true)
+    VJ.handle_touchmove("qt_cancel", 960 + 5, 612)
+    assert(VJ.is_skill_cancelled(4) == true)
+    VJ.handle_touchrelease("qt_cancel")
+    local ev_c = VJ.pop_release_events()
+    assert(#ev_c == 1 and ev_c[1].is_cancelled == true)
+end)
+
+run_test("VirtualJoystick allows immediate first cast right after boot (t=0.5s) even for 14s-16s cooldown skills", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.update(1280, 720)
+
+    VJ.sync_skill_slot(4, {
+        enabled = true,
+        skill_name = "blade_throw",
+        cooldown = 14.0,
+        cooldown_remaining = 0,
+        cooldown_duration = 14.0,
+    })
+    assert(VJ.can_trigger_skill(4, 0.5) == true, "slot 4 (14s cd) must be triggerable at t=0.5s before first cast")
+
+    VJ.sync_skill_slot(4, {
+        enabled = true,
+        skill_name = "meteor_strike",
+        cooldown = 16.0,
+        cooldown_remaining = 0,
+        cooldown_duration = 16.0,
+    })
+    assert(VJ.can_trigger_skill(4, 0.5) == true, "slot 4 (16s cd) must be triggerable at t=0.5s before first cast")
+
+    -- Após disparar em t=0.5s com 14s de cooldown, bloqueia em t=5.0s e libera em t=14.5s
+    VJ.trigger_skill(4, 0.5, 14.0)
+    assert(VJ.can_trigger_skill(4, 5.0) == false, "slot 4 must remain on cooldown at t=5.0s")
+    assert(VJ.can_trigger_skill(4, 14.5) == true, "slot 4 must be ready again at t=14.5s")
+
+    -- reset_cooldowns e reset() também permitem disparo imediato em t=0.5s
+    VJ.reset_cooldowns()
+    assert(VJ.can_trigger_skill(4, 0.5) == true, "reset_cooldowns must allow immediate cast at t=0.5s")
+    VJ.trigger_skill(4, 0.5, 14.0)
+    VJ.reset()
+    VJ.sync_skill_slot(4, { enabled = true, skill_name = "blade_throw", cooldown = 14.0, cooldown_remaining = 0 })
+    assert(VJ.can_trigger_skill(4, 0.5) == true, "reset() must allow immediate cast at t=0.5s")
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

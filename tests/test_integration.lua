@@ -1246,4 +1246,151 @@ loci.send_action_scaled = orig_send_scaled_t16
 loci.get_my_entity = orig_get_my_t16
 print("  -> Passed: Scaled action aiming via loci.send_action_scaled verified.")
 
+-- ============================================================================
+-- Test 17: Auto-Aim in PC Keyboard (J/K/L), Ground AoE Distance, Allies & Mobile Quick-Tap (Card #125)
+-- ============================================================================
+print("[Test 17] Testing Auto-Aim on PC Keyboard (J/K/L), Ground AoE Distance, Allies & Mobile Quick-Tap...")
+local orig_send_action_t17 = loci.send_action
+local orig_send_scaled_t17 = loci.send_action_scaled
+local orig_get_my_t17 = loci.get_my_entity
+local orig_get_entities_t17 = loci.get_entities
+local orig_isDown_t17 = love.keyboard.isDown
+
+local t17_actions = {}
+local t17_scaled = {}
+loci.send_action = function(slot, dx, dy)
+    table.insert(t17_actions, { slot = slot, dx = dx, dy = dy })
+end
+loci.send_action_scaled = function(slot, dx, dy)
+    table.insert(t17_scaled, { slot = slot, dx = dx, dy = dy })
+end
+
+local my_t17 = {
+    id = 800,
+    x = 0,
+    y = 0,
+    vx = 0,
+    vy = 0,
+    properties = {
+        character_name = "archer",
+        skills_list = "quick_shot,piercing_arrow,tactical_roll,arrow_rain",
+        mana = "300",
+        hp = "5000",
+        max_hp = "5000",
+        team = "1",
+        is_dead = "false",
+    },
+    get = function(self, k, d)
+        local v = self.properties[k]
+        if v == nil then return d end
+        return v
+    end,
+}
+local enemy_south = {
+    id = 801,
+    x = 0,
+    y = 24,
+    properties = { team = "2", hp = "5000", max_hp = "5000", is_dead = "false", entity_type = "player" },
+    get = function(self, k, d) local v = self.properties[k]; if v == nil then return d end; return v end,
+}
+local ally_close_full = {
+    id = 802,
+    x = 12,
+    y = 0,
+    properties = { team = "1", hp = "5000", max_hp = "5000", is_dead = "false", entity_type = "player" },
+    get = function(self, k, d) local v = self.properties[k]; if v == nil then return d end; return v end,
+}
+local ally_mid_low = {
+    id = 803,
+    x = -12,
+    y = 0,
+    properties = { team = "1", hp = "1500", max_hp = "5000", is_dead = "false", entity_type = "player" },
+    get = function(self, k, d) local v = self.properties[k]; if v == nil then return d end; return v end,
+}
+
+local t17_entities = { my_t17, enemy_south }
+loci.get_my_entity = function() return my_t17 end
+loci.get_entities = function() return t17_entities end
+
+-- Segura W (move para norte 0, -1), enquanto inimigo está ao sul (0, +24)
+love.keyboard.isDown = function(k) return k == "w" end
+_G.love.timer._time = _G.love.timer._time + 30.0
+virtual_joystick.reset()
+virtual_joystick.update(1280, 720)
+love.update(0.016)
+
+-- 1. PC J (slot 2 = piercing_arrow): auto-aim no inimigo ao sul (0, +1)
+love.keypressed("j"); love.keyreleased("j")
+assert(#t17_actions == 1 and t17_actions[1].slot == 2, "PC J must cast slot 2")
+assert(math.abs(t17_actions[1].dx - 0) < 1e-4 and math.abs(t17_actions[1].dy - 1) < 1e-4,
+    string.format("PC J must auto-aim south at enemy (0, 1), got (%.3f, %.3f)", t17_actions[1].dx, t17_actions[1].dy))
+
+-- 2. PC L (slot 4 = arrow_rain, ground_aoe): auto-aim com distância exata (0, 0.5) via send_action_scaled
+love.keypressed("l"); love.keyreleased("l")
+assert(#t17_scaled == 1 and t17_scaled[1].slot == 4, "PC L ground_aoe must call send_action_scaled")
+assert(math.abs(t17_scaled[1].dx - 0) < 1e-4 and math.abs(t17_scaled[1].dy - 0.5) < 1e-4,
+    string.format("PC L must drop arrow_rain on enemy at (0, 0.5), got (%.3f, %.3f)", t17_scaled[1].dx, t17_scaled[1].dy))
+
+-- 3. PC K (slot 3 = tactical_roll, policy 'none'): mantém direção de movimento (0, -1)
+love.keypressed("k"); love.keyreleased("k")
+assert(#t17_actions == 2 and t17_actions[2].slot == 3, "PC K must cast slot 3")
+assert(math.abs(t17_actions[2].dx - 0) < 1e-4 and math.abs(t17_actions[2].dy - (-1)) < 1e-4,
+    string.format("PC K tactical_roll must follow movement (0, -1), got (%.3f, %.3f)", t17_actions[2].dx, t17_actions[2].dy))
+
+-- 4. Mobile quick-tap com micro-deslize (20px) no slot 4 (arrow_rain) cai exatamente sobre o inimigo
+_G.love.timer._time = _G.love.timer._time + 20.0
+love.update(0.016)
+assert(virtual_joystick.handle_touchpress("t17_qt", 960, 612) == true)
+assert(virtual_joystick.handle_touchmove("t17_qt", 960 + 20, 612) == true)
+assert(virtual_joystick.handle_touchrelease("t17_qt") == true)
+love.update(0.016)
+assert(#t17_scaled == 2 and t17_scaled[2].slot == 4, "Mobile quick-tap with 20px jitter must trigger arrow_rain auto-aim")
+assert(math.abs(t17_scaled[2].dy - 0.5) < 1e-4, "Mobile quick-tap arrow_rain must scale to enemy distance (0.5)")
+
+-- 5. Suporte aliado (Cleric: healing_light slot 2, sacred_ground slot 3 -> ally_lowest_hp em -12, 0)
+my_t17.properties.character_name = "cleric"
+my_t17.properties.skills_list = "smite,healing_light,sacred_ground,divine_resurgence"
+t17_entities = { my_t17, enemy_south, ally_close_full, ally_mid_low }
+_G.love.timer._time = _G.love.timer._time + 20.0
+love.update(0.016)
+
+love.keypressed("j"); love.keyreleased("j")
+assert(#t17_actions == 3 and t17_actions[3].slot == 2)
+assert(math.abs(t17_actions[3].dx - (-1)) < 1e-4 and math.abs(t17_actions[3].dy - 0) < 1e-4,
+    "Cleric healing_light must auto-aim at lowest HP ally (-1, 0)")
+
+love.keypressed("k"); love.keyreleased("k")
+assert(#t17_scaled == 3 and t17_scaled[3].slot == 3, "Cleric sacred_ground must call send_action_scaled")
+-- sacred_ground range = 24, ally_mid_low at (-12, 0) -> (-0.5, 0)
+assert(math.abs(t17_scaled[3].dx - (-0.5)) < 1e-4 and math.abs(t17_scaled[3].dy - 0) < 1e-4,
+    string.format("Cleric sacred_ground must drop at (-0.5, 0), got (%.3f, %.3f)", t17_scaled[3].dx, t17_scaled[3].dy))
+
+-- 6. Suporte aliado (Enchanter: aegis_barrier slot 2 -> ally_nearest em +12, 0)
+my_t17.properties.character_name = "enchanter"
+my_t17.properties.skills_list = "kinetic_pulse,aegis_barrier,gravity_surge,bastion_overload"
+ally_mid_low.x = -20 -- ally_close_full (+12, 0) é mais próximo
+_G.love.timer._time = _G.love.timer._time + 20.0
+love.update(0.016)
+
+love.keypressed("j"); love.keyreleased("j")
+assert(#t17_actions == 4 and t17_actions[4].slot == 2)
+assert(math.abs(t17_actions[4].dx - 1) < 1e-4 and math.abs(t17_actions[4].dy - 0) < 1e-4,
+    "Enchanter aegis_barrier must auto-aim at nearest ally (+1, 0)")
+
+-- 7. Fallback quando não há alvo no alcance: usa direção de movimento (0, -1)
+t17_entities = { my_t17 }
+_G.love.timer._time = _G.love.timer._time + 20.0
+love.update(0.016)
+love.keypressed("j"); love.keyreleased("j")
+assert(#t17_actions == 5 and t17_actions[5].slot == 2)
+assert(math.abs(t17_actions[5].dx - 0) < 1e-4 and math.abs(t17_actions[5].dy - (-1)) < 1e-4,
+    "With no valid target in range, PC J must fall back to movement direction (0, -1)")
+
+loci.send_action = orig_send_action_t17
+loci.send_action_scaled = orig_send_scaled_t17
+loci.get_my_entity = orig_get_my_t17
+loci.get_entities = orig_get_entities_t17
+love.keyboard.isDown = orig_isDown_t17
+print("  -> Passed: Auto-aim on PC keyboard, ground AoE distance, allies, and mobile quick-tap verified.")
+
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")

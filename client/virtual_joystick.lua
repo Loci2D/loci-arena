@@ -66,7 +66,7 @@ function Control.new(config)
     self.touch_id = nil
     self.center_x = 0
     self.center_y = 0
-    self.last_action_time = 0
+    self.last_action_time = nil
     self.action_cooldown = 0.5
     return self
 end
@@ -89,7 +89,10 @@ function Control:hit_test(x, y)
 end
 
 function Control:can_trigger_action(t)
-    return t - self.last_action_time >= self.action_cooldown
+    if self.last_action_time == nil then
+        return true
+    end
+    return (t - self.last_action_time) >= self.action_cooldown
 end
 
 function Control:trigger_action(t)
@@ -238,6 +241,9 @@ function ActionButton:can_trigger_action(t)
     if self.cooldown_remaining and self.cooldown_remaining > 0 then
         return false
     end
+    if self.last_action_time == nil then
+        return true
+    end
     return (t - self.last_action_time) >= self.action_cooldown
 end
 
@@ -284,8 +290,9 @@ function ActionButton:handle_move(x, y, touch_id)
             local cdy = y - self.center_y
             local dist_center = math.sqrt(cdx * cdx + cdy * cdy)
 
-            -- Se o deslocamento ultrapassar a deadzone, ativar modo de mira
-            if dist > self.aim_deadzone then
+            -- Só entra em modo drag-to-aim quando o dedo sair da zona do botão (>= cancel_deadzone),
+            -- evitando que micro-deslizes entre aim_deadzone e cancel_deadzone cancelem o quick-tap.
+            if not self.passed_deadzone and dist >= self.cancel_deadzone and dist_center >= self.cancel_deadzone then
                 self.passed_deadzone = true
             end
 
@@ -806,7 +813,7 @@ end
 
 function VirtualJoystick.reset_cooldowns()
     for _, btn in ipairs(skill_buttons) do
-        btn.last_action_time = 0
+        btn.last_action_time = nil
         btn.cooldown_remaining = 0
         btn.cooldown_duration = 0
         btn.locked_reason = nil
@@ -840,7 +847,7 @@ function VirtualJoystick.reset()
         btn.skill_name = nil
         btn.skill_label = nil
         btn.action_cooldown = 0.5
-        btn.last_action_time = 0
+        btn.last_action_time = nil
         btn.cooldown_remaining = 0
         btn.cooldown_duration = 0
         btn.locked_reason = nil
