@@ -1137,14 +1137,24 @@ love.keypressed("l")
 love.keyreleased("l")
 assert(kb_actions[#kb_actions].slot == 4, "L must trigger slot 4")
 
--- Teclas antigas Q/E/R e clique do mouse em jogo não disparam habilidades
+-- Teclas antigas Q/E/R e clique do mouse na arena aberta não disparam habilidades
 local count_after_jkl = #kb_actions
 love.keypressed("q"); love.keyreleased("q")
 love.keypressed("e"); love.keyreleased("e")
 love.keypressed("r"); love.keyreleased("r")
-assert(love.mousepressed(400, 300, 1, false, 1) == false, "In-game arena mouse click must be ignored")
-assert(love.mousepressed(1152, 612, 1, false, 1) == false, "In-game skill button mouse click must be ignored")
-assert(#kb_actions == count_after_jkl, "Old Q/E/R keys and in-game mouse must not cast skills")
+assert(love.mousepressed(400, 300, 1, false, 1) == false, "In-game open arena mouse click must be ignored")
+assert(#kb_actions == count_after_jkl, "Old Q/E/R keys and open arena mouse must not cast skills")
+
+-- Botões virtuais de skill (slot 3 em 1024, 490) continuam clicáveis/arrastáveis com o mouse no desktop (para testes rápidos da Touch UI)
+hero_dead.properties.mana = "100"
+_G.love.timer._time = _G.love.timer._time + 20.0
+love.update(0.016)
+assert(love.mousepressed(1024, 490, 1, false, 1) == true, "Mouse press on virtual skill 3 button must succeed")
+assert(love.mousemoved(1080, 490, 56, 0, false) == true, "Mouse drag on virtual skill 3 button must update aim")
+assert(love.mousereleased(1080, 490, 1, false, 1) == true, "Mouse release on virtual skill 3 button must release")
+love.update(0.016)
+assert(#kb_actions == count_after_jkl + 1 and kb_actions[#kb_actions].slot == 3,
+    "Mouse click+drag+release on virtual skill 3 button must cast slot 3")
 
 -- Barra HUD superior continua clicável com o mouse no PC (KDA / Sair)
 local kda_ui_mod = require("kda_ui")
