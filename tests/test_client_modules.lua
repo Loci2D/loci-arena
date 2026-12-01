@@ -784,4 +784,284 @@ run_test("VirtualJoystick dynamic stick does not emit involuntary drift when pre
     VJ.handle_touchrelease("safe_edge")
 end)
 
+run_test("VirtualJoystick.handle_hud_mousepressed clicks top HUD bar without activating joystick or skills", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.reset()
+    VJ.update_with_game_dimensions(1280, 720)
+    VJ.set_hud_state({ safe_top = 14, audio_enabled = true, kda_visible = false })
+
+    -- Right-click must be ignored
+    assert(VJ.handle_hud_mousepressed(500, 25, 2) == false, "right-click on HUD must be ignored")
+    -- Arena / movement joystick area must be ignored
+    assert(VJ.handle_hud_mousepressed(200, 600, 1) == false, "mouse click in movement area must be ignored")
+    assert(VJ.is_move_active() == false, "movement joystick must stay inactive")
+    -- Skill button area must be ignored
+    assert(VJ.handle_hud_mousepressed(1152, 612, 1) == false, "mouse click on skill button must be ignored")
+    assert(VJ.is_skill_active(1) == false, "skill 1 must stay inactive")
+
+    -- Left-click on KDA (500, 25) and Sair/disconnect (750, 25) must work
+    assert(VJ.handle_hud_mousepressed(500, 25, 1) == true, "left-click on KDA HUD button must succeed")
+    assert(VJ.handle_hud_mousepressed(750, 25, 1) == true, "left-click on Sair HUD button must succeed")
+    local evs = VJ.pop_hud_events()
+    assert(#evs == 2 and evs[1] == "kda" and evs[2] == "disconnect", "expected kda and disconnect events")
+end)
+
+run_test("VirtualJoystick.handle_ui_mouse* triggers skill buttons + drag-to-aim and HUD without movement joystick", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.reset()
+    VJ.update_with_game_dimensions(1280, 720)
+    VJ.set_hud_state({ safe_top = 14, audio_enabled = true, kda_visible = false })
+
+    -- Open arena / movement half must remain ignored
+    assert(VJ.handle_ui_mousepressed(200, 600, 1) == false, "mouse click in movement area must be ignored")
+    assert(VJ.is_move_active() == false, "movement joystick must stay inactive")
+
+    -- Top HUD bar works
+    assert(VJ.handle_ui_mousepressed(500, 25, 1) == true, "UI mouse must trigger top HUD bar")
+    local hud_evs = VJ.pop_hud_events()
+    assert(#hud_evs == 1 and hud_evs[1] == "kda")
+
+    -- Skill button 3 (1024, 490) supports press + drag-to-aim + release
+    assert(VJ.handle_ui_mousepressed(1024, 490, 1) == true, "UI mouse must press virtual skill button 3")
+    assert(VJ.is_skill_active(3) == true, "skill 3 must become active on mouse press")
+    assert(VJ.handle_ui_mousemoved(1080, 490) == true, "UI mouse move must drag-to-aim skill 3")
+    assert(VJ.is_aiming(3) == true, "skill 3 must enter aiming state on drag")
+    assert(VJ.handle_ui_mousereleased(1080, 490, 1) == true, "UI mouse release must trigger skill 3 release")
+    local rel = VJ.pop_release_events()
+    assert(#rel == 1 and rel[1].skill_id == 3 and rel[1].was_aiming == true and not rel[1].is_cancelled)
+    assert(rel[1].aim_dx > 0.9, "dragged right must aim +X")
+end)
+
+run_test("SkillRanges aim_mode taxonomy covers all 24 skills accurately", function()
+    package.loaded["skill_ranges"] = nil
+    local SkillRanges = require("skill_ranges")
+
+    local ground_aoe = { "arrow_rain", "meteor_strike", "sacred_ground", "gravity_surge", "earthquake_slam" }
+    for _, s in ipairs(ground_aoe) do
+        assert(SkillRanges.aim_mode(s) == "ground_aoe", s .. " must be ground_aoe")
+        assert(SkillRanges.supports_drag_aim(s) == true, s .. " must support drag aim")
+        assert(SkillRanges.supports_distance_aim(s) == true, s .. " must support distance aim")
+    end
+
+    local directional = { "piercing_arrow", "fireball", "blade_throw", "tactical_roll", "whirlwind_dash", "shield_bash", "fury_reward", "healing_light", "aegis_barrier" }
+    for _, s in ipairs(directional) do
+        assert(SkillRanges.aim_mode(s) == "directional", s .. " must be directional")
+        assert(SkillRanges.supports_drag_aim(s) == true, s .. " must support drag aim")
+        assert(SkillRanges.supports_distance_aim(s) == false, s .. " must not support distance aim")
+    end
+
+    local self_skills = { "frost_nova", "shield", "divine_resurgence", "bastion_overload" }
+    for _, s in ipairs(self_skills) do
+        assert(SkillRanges.aim_mode(s) == "self", s .. " must be self")
+        assert(SkillRanges.supports_drag_aim(s) == false, s .. " must not support drag aim")
+        assert(SkillRanges.supports_distance_aim(s) == false, s .. " must not support distance aim")
+    end
+
+    local basic_skills = { "slash", "heavy_strike", "quick_shot", "magic_missile", "smite", "kinetic_pulse" }
+    for _, s in ipairs(basic_skills) do
+        assert(SkillRanges.aim_mode(s) == "basic", s .. " must be basic")
+        assert(SkillRanges.supports_drag_aim(s) == false, s .. " must not support drag aim")
+        assert(SkillRanges.supports_distance_aim(s) == false, s .. " must not support distance aim")
+    end
+end)
+
+run_test("VirtualJoystick dynamic slot aiming and ground_aoe distance ratio", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.reset()
+    VJ.update(1280, 720)
+
+    -- Slot 2 habilitado dinamicamente para fireball (directional)
+    VJ.sync_skill_slot(2, { enabled = true, skill_name = "fireball", aim_mode = "directional", support_aiming = true })
+    -- Slot 3 desabilitado dinamicamente para shield (self)
+    VJ.sync_skill_slot(3, { enabled = true, skill_name = "shield", aim_mode = "self", support_aiming = false })
+    -- Slot 4 habilitado para arrow_rain (ground_aoe)
+    VJ.sync_skill_slot(4, { enabled = true, skill_name = "arrow_rain", aim_mode = "ground_aoe", support_aiming = true })
+
+    -- Slot 2 (1152, 432) agora suporta drag-to-aim com aim_distance fixo = 1.0
+    assert(VJ.handle_touchpress(10, 1152, 432) == true)
+    assert(VJ.handle_touchmove(10, 1152 + 60, 432) == true)
+    assert(VJ.is_aiming(2) == true, "Slot 2 with fireball must enter aiming state")
+    assert_near(VJ.get_aim_distance(2), 1.0, 1e-4, "Directional skill keeps aim_distance=1.0")
+    assert(VJ.handle_touchrelease(10) == true)
+
+    -- Slot 3 (1024, 489.6) com skill self não entra em aiming e não gera release_event
+    assert(VJ.handle_touchpress(11, 1024, 489.6) == true)
+    assert(VJ.handle_touchmove(11, 1024 + 20, 489.6) == true)
+    assert(VJ.is_aiming(3) == false, "Slot 3 with self skill must not enter aiming")
+    VJ.pop_release_events() -- limpa evento do slot 2
+
+    -- Slot 4 (960, 612) com ground_aoe calcula aim_distance proporcional entre cancel_deadzone (37.5) e aim_max_radius (120)
+    assert(VJ.handle_touchpress(12, 960, 612) == true)
+    -- Arrasto parcial (~78.75px => ~0.50 da faixa [37.5, 120])
+    assert(VJ.handle_touchmove(12, 960 + 78.75, 612) == true)
+    assert(VJ.is_aiming(4) == true, "Slot 4 ground_aoe must enter aiming")
+    local partial_dist = VJ.get_aim_distance(4)
+    assert(partial_dist > 0.45 and partial_dist < 0.55, string.format("Expected ~0.50 aim_distance, got %.3f", partial_dist))
+
+    -- Arrasto além do máximo (180px) clampa em 1.0
+    assert(VJ.handle_touchmove(12, 960 + 180, 612) == true)
+    assert_near(VJ.get_aim_distance(4), 1.0, 1e-4, "Drag past max radius must clamp aim_distance to 1.0")
+
+    -- Volta para meia distância e solta
+    assert(VJ.handle_touchmove(12, 960 + 78.75, 612) == true)
+    assert(VJ.handle_touchrelease(12) == true)
+    assert_near(VJ.get_aim_distance(4), 1.0, 1e-4, "aim_distance must reset to 1.0 after release")
+    local rel = VJ.pop_release_events()
+    assert(#rel == 1 and rel[1].skill_id == 4 and rel[1].was_aiming == true)
+    assert(rel[1].aim_distance > 0.45 and rel[1].aim_distance < 0.55, "release event must carry aim_distance")
+end)
+
+run_test("SkillRanges.target_policy classifies all 24 skills accurately", function()
+    package.loaded["skill_ranges"] = nil
+    local SkillRanges = require("skill_ranges")
+
+    assert(SkillRanges.target_policy(nil) == "none")
+    assert(SkillRanges.target_policy("healing_light") == "ally_lowest_hp")
+    assert(SkillRanges.target_policy("sacred_ground") == "ally_lowest_hp")
+    assert(SkillRanges.target_policy("aegis_barrier") == "ally_nearest")
+
+    local none_skills = { "tactical_roll", "frost_nova", "shield", "divine_resurgence", "bastion_overload" }
+    for _, s in ipairs(none_skills) do
+        assert(SkillRanges.target_policy(s) == "none", s .. " must have target_policy 'none'")
+    end
+
+    local enemy_skills = {
+        "slash", "heavy_strike", "quick_shot", "magic_missile", "smite", "kinetic_pulse",
+        "fury_reward", "whirlwind_dash", "blade_throw", "shield_bash", "earthquake_slam",
+        "piercing_arrow", "arrow_rain", "fireball", "meteor_strike", "gravity_surge",
+    }
+    for _, s in ipairs(enemy_skills) do
+        assert(SkillRanges.target_policy(s) == "enemy_nearest", s .. " must have target_policy 'enemy_nearest'")
+    end
+end)
+
+run_test("AutoAim returns target distance/dist_ratio, selects allies by nearest or lowest HP, and respects policies", function()
+    package.loaded["auto_aim"] = nil
+    local AutoAim = require("auto_aim")
+
+    local me = { id = 1, x = 0, y = 0, properties = { team = "1", hp = "5000", max_hp = "5000", is_dead = "false" } }
+    local ally_near_full = { id = 2, x = 12, y = 0, properties = { team = "1", hp = "5000", max_hp = "5000", is_dead = "false" } }
+    local ally_far_low   = { id = 3, x = 0, y = 24, properties = { team = "1", hp = "1500", max_hp = "5000", is_dead = "false" } }
+    local ally_dead_low  = { id = 4, x = 5, y = 0, properties = { team = "1", hp = "0", max_hp = "5000", is_dead = "true" } }
+    local enemy_mid      = { id = 5, x = 0, y = 24, properties = { team = "2", hp = "5000", max_hp = "5000", is_dead = "false" } }
+    local enemy_very_close = { id = 6, x = 0.1, y = 0, properties = { team = "2", hp = "5000", max_hp = "5000", is_dead = "false" } }
+
+    local entities = { me, ally_near_full, ally_far_low, ally_dead_low, enemy_mid }
+
+    -- Enemy nearest com dist e dist_ratio (24u em range 48 -> 0.5)
+    local edx, edy, etarget, edist, eratio = AutoAim.aim_at_nearest_enemy(me, entities, 48.0)
+    assert(etarget == enemy_mid, "must target nearest living enemy")
+    assert_near(edx, 0.0, 1e-4)
+    assert_near(edy, 1.0, 1e-4)
+    assert_near(edist, 24.0, 1e-4)
+    assert_near(eratio, 0.5, 1e-4)
+
+    -- Alvo muito próximo clampa dist_ratio >= 0.01
+    local _, _, _, _, close_ratio = AutoAim.aim_at_nearest_enemy(me, { me, enemy_very_close }, 100.0)
+    assert_near(close_ratio, 0.01, 1e-4, "dist_ratio must clamp at minimum 0.01")
+
+    -- Ally nearest: ignora inimigos e aliados mortos, escolhe ally_near_full (12u)
+    local adx, ady, atarget, adist, aratio = AutoAim.aim_at_ally(me, entities, 36.0, "nearest")
+    assert(atarget == ally_near_full, "nearest ally must ignore dead allies and enemies")
+    assert_near(adx, 1.0, 1e-4)
+    assert_near(ady, 0.0, 1e-4)
+    assert_near(adist, 12.0, 1e-4)
+    assert_near(aratio, 12.0 / 36.0, 1e-4)
+
+    -- Ally lowest_hp: escolhe ally_far_low (30% HP a 24u) em vez de ally_near_full (100% HP a 12u)
+    local ldx, ldy, ltarget, ldist, lratio = AutoAim.aim_at_ally(me, entities, 36.0, "lowest_hp")
+    assert(ltarget == ally_far_low, "lowest_hp ally must prefer 30% HP ally over 100% HP closer ally")
+    assert_near(ldx, 0.0, 1e-4)
+    assert_near(ldy, 1.0, 1e-4)
+    assert_near(ldist, 24.0, 1e-4)
+    assert_near(lratio, 24.0 / 36.0, 1e-4)
+
+    -- Desempate por distância quando % HP é igual
+    local ally_same_hp_far = { id = 7, x = 0, y = 30, properties = { team = "1", hp = "1500", max_hp = "5000", is_dead = "false" } }
+    local _, _, tie_target = AutoAim.aim_at_ally(me, { me, ally_same_hp_far, ally_far_low }, 36.0, "lowest_hp")
+    assert(tie_target == ally_far_low, "equal HP ratio must tie-break by nearest distance")
+
+    -- aim_for_policy: 'none' retorna nil; 'ally_lowest_hp', 'ally_nearest', 'enemy_nearest'
+    assert(AutoAim.aim_for_policy(me, entities, 48.0, "none") == nil, "policy 'none' must return nil")
+    local _, _, p_ally_low = AutoAim.aim_for_policy(me, entities, 36.0, "ally_lowest_hp")
+    assert(p_ally_low == ally_far_low)
+    local _, _, p_ally_near = AutoAim.aim_for_policy(me, entities, 36.0, "ally_nearest")
+    assert(p_ally_near == ally_near_full)
+    local _, _, p_enemy = AutoAim.aim_for_policy(me, entities, 48.0, "enemy_nearest")
+    assert(p_enemy == enemy_mid)
+end)
+
+run_test("VirtualJoystick micro-jitter inside button triggers reliable quick-tap without accidental cancel", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.reset()
+    VJ.update(1280, 720)
+    VJ.sync_skill_slot(4, { enabled = true, skill_name = "arrow_rain", aim_mode = "ground_aoe", support_aiming = true })
+
+    -- Micro-deslize de 20px (< cancel_deadzone = 37.5) não pode cancelar nem entrar em drag-to-aim
+    assert(VJ.handle_touchpress("qt", 960, 612) == true)
+    assert(VJ.handle_touchmove("qt", 960 + 20, 612) == true)
+    assert(VJ.is_aiming(4) == false, "20px jitter must stay in quick-tap deadzone")
+    assert(VJ.is_skill_cancelled(4) == false, "20px jitter must NOT mark skill cancelled")
+    assert(VJ.handle_touchrelease("qt") == true)
+    local ev = VJ.pop_release_events()
+    assert(#ev == 1 and ev[1].skill_id == 4 and ev[1].was_aiming == false and ev[1].is_cancelled == false,
+        "20px jitter release must emit clean quick-tap event")
+
+    -- Arrastar para fora (60px) e voltar ao centro continua cancelando
+    assert(VJ.handle_touchpress("qt_cancel", 960, 612) == true)
+    VJ.handle_touchmove("qt_cancel", 960 + 60, 612)
+    assert(VJ.is_aiming(4) == true)
+    VJ.handle_touchmove("qt_cancel", 960 + 5, 612)
+    assert(VJ.is_skill_cancelled(4) == true)
+    VJ.handle_touchrelease("qt_cancel")
+    local ev_c = VJ.pop_release_events()
+    assert(#ev_c == 1 and ev_c[1].is_cancelled == true)
+end)
+
+run_test("VirtualJoystick allows immediate first cast right after boot (t=0.5s) even for 14s-16s cooldown skills", function()
+    package.loaded["virtual_joystick"] = nil
+    local VJ = require("virtual_joystick")
+    VJ.set_push(nil)
+    VJ.update(1280, 720)
+
+    VJ.sync_skill_slot(4, {
+        enabled = true,
+        skill_name = "blade_throw",
+        cooldown = 14.0,
+        cooldown_remaining = 0,
+        cooldown_duration = 14.0,
+    })
+    assert(VJ.can_trigger_skill(4, 0.5) == true, "slot 4 (14s cd) must be triggerable at t=0.5s before first cast")
+
+    VJ.sync_skill_slot(4, {
+        enabled = true,
+        skill_name = "meteor_strike",
+        cooldown = 16.0,
+        cooldown_remaining = 0,
+        cooldown_duration = 16.0,
+    })
+    assert(VJ.can_trigger_skill(4, 0.5) == true, "slot 4 (16s cd) must be triggerable at t=0.5s before first cast")
+
+    -- Após disparar em t=0.5s com 14s de cooldown, bloqueia em t=5.0s e libera em t=14.5s
+    VJ.trigger_skill(4, 0.5, 14.0)
+    assert(VJ.can_trigger_skill(4, 5.0) == false, "slot 4 must remain on cooldown at t=5.0s")
+    assert(VJ.can_trigger_skill(4, 14.5) == true, "slot 4 must be ready again at t=14.5s")
+
+    -- reset_cooldowns e reset() também permitem disparo imediato em t=0.5s
+    VJ.reset_cooldowns()
+    assert(VJ.can_trigger_skill(4, 0.5) == true, "reset_cooldowns must allow immediate cast at t=0.5s")
+    VJ.trigger_skill(4, 0.5, 14.0)
+    VJ.reset()
+    VJ.sync_skill_slot(4, { enabled = true, skill_name = "blade_throw", cooldown = 14.0, cooldown_remaining = 0 })
+    assert(VJ.can_trigger_skill(4, 0.5) == true, "reset() must allow immediate cast at t=0.5s")
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

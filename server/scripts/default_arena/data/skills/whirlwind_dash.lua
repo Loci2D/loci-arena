@@ -22,7 +22,7 @@ return {
     range = 40.0,                   -- unidades do mundo (~0,5 s de caminhada)
     dash_duration_ticks = 6,        -- 0.2s a 30Hz (velocidade ~2x a de andar, em vez de 3x com 4 ticks)
     dash_speed = 40.0 / 6,          -- ~6.67 unidades/tick (desloca 40.0 unidades em 6 ticks)
-    damage = 450,
+    damage = 700,
     damage_type = CombatSystem.DamageType.PHYSICAL,
     aoe_radius = 10.0,              -- unidades do mundo
 

@@ -15,6 +15,7 @@ local SkillRanges = {}
 
 SkillRanges.DEFAULTS = {
     slash          = { range = 16.0, aoe = 7.0 },
+    heavy_strike   = { range = 16.0, aoe = 7.0 },
     fury_reward    = { range = 24.0, aoe = 9.0 },
     whirlwind_dash = { range = 40.0, aoe = 10.0 },
     blade_throw    = { range = 56.0, aoe = 8.0 },
@@ -41,6 +42,7 @@ SkillRanges.DEFAULTS = {
 -- Metadados de habilidades (cooldown em segundos a 30 Hz e custo de mana, alinhados a data/skills/*.lua)
 SkillRanges.SKILL_META = {
     slash          = { label = "Slash",     cooldown = 0.5,  mana_cost = 0  },
+    heavy_strike   = { label = "Golpe",     cooldown = 0.6,  mana_cost = 0  },
     fireball       = { label = "Fireball",  cooldown = 5.0,  mana_cost = 35 },
     fury_reward    = { label = "Fúria",     cooldown = 5.0,  mana_cost = 0  },
     whirlwind_dash = { label = "Dash",      cooldown = 6.0,  mana_cost = 25 },
@@ -65,11 +67,87 @@ SkillRanges.SKILL_META = {
     bastion_overload = { label = "Bastião", cooldown = 15.0, mana_cost = 55 },
 }
 
+-- Modos de mira por habilidade:
+--   "ground_aoe"  : drag-to-aim com direção + distância variável (0..1 do alcance)
+--   "directional" : drag-to-aim apenas com direção (alcance fixo)
+--   "self"        : instantânea / AoE centrada no próprio personagem (sem arrasto manual)
+--   "basic"       : ataque básico (hold-to-cast no slot 1 com auto-aim)
+SkillRanges.AIM_MODES = {
+    -- Área no chão (direção + distância)
+    arrow_rain        = "ground_aoe",
+    meteor_strike     = "ground_aoe",
+    sacred_ground     = "ground_aoe",
+    gravity_surge     = "ground_aoe",
+    earthquake_slam   = "ground_aoe",
+
+    -- Direcional / Projétil / Dash / Suporte direcionado (apenas direção)
+    piercing_arrow    = "directional",
+    fireball          = "directional",
+    blade_throw       = "directional",
+    tactical_roll     = "directional",
+    whirlwind_dash    = "directional",
+    shield_bash       = "directional",
+    fury_reward       = "directional",
+    healing_light     = "directional",
+    aegis_barrier     = "directional",
+
+    -- Instantânea / AoE no próprio personagem (sem mira manual)
+    frost_nova        = "self",
+    shield            = "self",
+    divine_resurgence = "self",
+    bastion_overload  = "self",
+
+    -- Ataques básicos (slot 1, hold-to-cast)
+    slash             = "basic",
+    heavy_strike      = "basic",
+    quick_shot        = "basic",
+    magic_missile     = "basic",
+    smite             = "basic",
+    kinetic_pulse     = "basic",
+}
+
+-- Política de alvo para auto-aim (quick-tap no mobile e teclado no PC):
+--   "enemy_nearest"  : inimigo vivo mais próximo dentro do alcance
+--   "ally_lowest_hp" : aliado vivo com menor fração de HP dentro do alcance
+--   "ally_nearest"   : aliado vivo mais próximo dentro do alcance
+--   "none"           : sem auto-aim (skills self-cast ou evasivas que respeitam movimento/facing)
+SkillRanges.TARGET_POLICIES = {
+    -- Suporte / Aliados
+    healing_light     = "ally_lowest_hp",
+    sacred_ground     = "ally_lowest_hp",
+    aegis_barrier     = "ally_nearest",
+
+    -- Sem auto-aim (self-cast ou rolamento evasivo na direção do movimento)
+    tactical_roll     = "none",
+    frost_nova        = "none",
+    shield            = "none",
+    divine_resurgence = "none",
+    bastion_overload  = "none",
+
+    -- Ofensivas / Inimigo mais próximo
+    slash             = "enemy_nearest",
+    heavy_strike      = "enemy_nearest",
+    quick_shot        = "enemy_nearest",
+    magic_missile     = "enemy_nearest",
+    smite             = "enemy_nearest",
+    kinetic_pulse     = "enemy_nearest",
+    fury_reward       = "enemy_nearest",
+    whirlwind_dash    = "enemy_nearest",
+    blade_throw       = "enemy_nearest",
+    shield_bash       = "enemy_nearest",
+    earthquake_slam   = "enemy_nearest",
+    piercing_arrow    = "enemy_nearest",
+    arrow_rain        = "enemy_nearest",
+    fireball          = "enemy_nearest",
+    meteor_strike     = "enemy_nearest",
+    gravity_surge     = "enemy_nearest",
+}
+
 -- Fallback de skills por personagem apenas quando a propriedade `skills_list` ainda não chegou da rede
 SkillRanges.CHARACTER_DEFAULT_SKILLS = {
     arya      = { "slash", "fury_reward", "whirlwind_dash", "blade_throw" },
     default   = { "slash" },
-    warrior   = { "slash", "shield_bash", "shield", "earthquake_slam" },
+    warrior   = { "heavy_strike", "shield_bash", "shield", "earthquake_slam" },
     archer    = { "quick_shot", "piercing_arrow", "tactical_roll", "arrow_rain" },
     mage      = { "magic_missile", "fireball", "frost_nova", "meteor_strike" },
     cleric    = { "smite", "healing_light", "sacred_ground", "divine_resurgence" },
@@ -117,6 +195,32 @@ end
 function SkillRanges.meta(skill_name)
     if not skill_name then return nil end
     return SkillRanges.SKILL_META[string.lower(tostring(skill_name))]
+end
+
+--- Retorna o modo de mira de uma habilidade ("ground_aoe", "directional", "self", "basic").
+--- Habilidades desconhecidas assumem "directional" como fallback seguro.
+function SkillRanges.aim_mode(skill_name)
+    if not skill_name then return nil end
+    local key = string.lower(tostring(skill_name))
+    return SkillRanges.AIM_MODES[key] or "directional"
+end
+
+--- Indica se a habilidade suporta drag-to-aim no touch.
+function SkillRanges.supports_drag_aim(skill_name)
+    local mode = SkillRanges.aim_mode(skill_name)
+    return mode == "ground_aoe" or mode == "directional"
+end
+
+--- Indica se a habilidade suporta controle de distância além de direção.
+function SkillRanges.supports_distance_aim(skill_name)
+    return SkillRanges.aim_mode(skill_name) == "ground_aoe"
+end
+
+--- Retorna a política de alvo para auto-aim ("enemy_nearest", "ally_lowest_hp", "ally_nearest", "none").
+function SkillRanges.target_policy(skill_name)
+    if not skill_name then return "none" end
+    local key = string.lower(tostring(skill_name))
+    return SkillRanges.TARGET_POLICIES[key] or "enemy_nearest"
 end
 
 local published = {}

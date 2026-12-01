@@ -25,6 +25,24 @@ function TeamUtils.normalize_aim(aim_x, aim_y)
     return 1, 0
 end
 
+--- Resolve direção normalizada e distância efetiva (com clamp autoritativo em [0, max_range]).
+--- Vetores com magnitude em (0, 1) escalam proporcionalmente `max_range`; vetores >= 1 ou nulos usam 100%.
+function TeamUtils.resolve_aim_and_range(aim_x, aim_y, max_range)
+    local ax = tonumber(aim_x) or 0
+    local ay = tonumber(aim_y) or 0
+    local len = math.sqrt(ax * ax + ay * ay)
+    local ux, uy, dist_ratio
+    if len > 1e-6 then
+        ux, uy = ax / len, ay / len
+        dist_ratio = math.min(1.0, math.max(0.0, len))
+    else
+        ux, uy = 1, 0
+        dist_ratio = 1.0
+    end
+    local range = (tonumber(max_range) or 0) * dist_ratio
+    return ux, uy, range, dist_ratio
+end
+
 function TeamUtils.get_entity_xy(entity_id)
     if not (Loci and Loci.get_entity_position and entity_id) then
         return nil, nil

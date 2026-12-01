@@ -15,21 +15,22 @@ return {
     cast_lock_ticks = 18,  -- 0.6s a 30Hz
     range = 32.0,          -- distância do enchanter até o centro do vórtice
     aoe_radius = 10.0,     -- raio de efeito do vórtice
-    damage = 150,
+    damage = 240,
     damage_type = CombatSystem.DamageType.MAGICAL,
     stun_duration_ticks = 18, -- 0.6s a 30Hz
     pull_speed = 4.0,      -- velocidade máxima de puxão (unidades/tick)
     max_pull_ticks = 18,   -- o puxão nunca excede a duração do stun
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data)
-        aim_x, aim_y = TeamUtils.normalize_aim(aim_x, aim_y)
+        local effective_range
+        aim_x, aim_y, effective_range = TeamUtils.resolve_aim_and_range(aim_x, aim_y, skill_data.range)
 
         local cx, cy = TeamUtils.get_entity_xy(entity_id)
         if not cx then return false, "Caster position unavailable" end
 
         local zx, zy = ArenaBounds.clamp_xy(
-            cx + aim_x * skill_data.range,
-            cy + aim_y * skill_data.range)
+            cx + aim_x * effective_range,
+            cy + aim_y * effective_range)
 
         local current_tick = CharacterFactory.get_current_tick()
         local enemies = TeamUtils.get_enemies(entity_id, zx, zy, skill_data.aoe_radius)

@@ -341,6 +341,7 @@ function VfxSystem.spawn_skill_fx(params)
         y = tonumber(params.y) or 0,
         dir_x = tonumber(params.dir_x) or 1,
         dir_y = tonumber(params.dir_y) or 0,
+        dist_ratio = tonumber(params.dist_ratio) or 1.0,
         ability_id = ability_id,
         skill_name = skill_name,
         character_name = character_name,
@@ -503,7 +504,7 @@ function VfxSystem.draw_procedural_skill_fx(fx)
             love.graphics.setLineWidth(3)
             love.graphics.circle("line", fireball_x, fireball_y, blast_r)
         end
-    elseif skill_name == "slash" then
+    elseif skill_name == "slash" or skill_name == "heavy_strike" then
         local angle = math.atan2(fx.dir_y, fx.dir_x)
         local radius = range_px * (0.6 + 0.4 * inv_prog)
         love.graphics.setColor(0.9, 0.95, 1.0, progress * 0.9)
@@ -596,7 +597,7 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         love.graphics.arc("line", "open", curr_x, curr_y, radius * 0.8, angle - 0.7, angle + 0.7)
     elseif skill_name == "earthquake_slam" then
         -- Rachadura sísmica no ponto interpolado do salto + anel de impacto
-        local leap_world_dist = SkillRanges.range("earthquake_slam", 0) * inv_prog
+        local leap_world_dist = SkillRanges.range("earthquake_slam", 0) * (fx.dist_ratio or 1.0) * inv_prog
         local raw_wx = (fx.x or 0) + (fx.dir_x or 0) * leap_world_dist
         local raw_wy = (fx.y or 0) + (fx.dir_y or 0) * leap_world_dist
         local clamped_wx, clamped_wy = clamp_coords(raw_wx, raw_wy)
@@ -626,8 +627,9 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         love.graphics.circle("line", fx_start_x, fx_start_y, r * 0.75)
     elseif skill_name == "meteor_strike" then
         -- Aviso visual: círculo de alvo pulsante no ponto de impacto durante 0.8s
-        local target_wx = (fx.x or 0) + (fx.dir_x or 0) * SkillRanges.range("meteor_strike", 0)
-        local target_wy = (fx.y or 0) + (fx.dir_y or 0) * SkillRanges.range("meteor_strike", 0)
+        local meteor_dist = SkillRanges.range("meteor_strike", 0) * (fx.dist_ratio or 1.0)
+        local target_wx = (fx.x or 0) + (fx.dir_x or 0) * meteor_dist
+        local target_wy = (fx.y or 0) + (fx.dir_y or 0) * meteor_dist
         local clamped_wx, clamped_wy = clamp_coords(target_wx, target_wy)
         local target_px = clamped_wx * scale
         local target_py = (clamped_wy * scale) - body_offset_y
@@ -657,8 +659,9 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         love.graphics.setColor(0.75, 1.0, 0.82, progress * 0.85)
         love.graphics.circle("line", end_x, end_y, 12 * (1.2 - progress))
     elseif skill_name == "arrow_rain" then
-        local target_wx = (fx.x or 0) + (fx.dir_x or 0) * SkillRanges.range("arrow_rain", 48.0)
-        local target_wy = (fx.y or 0) + (fx.dir_y or 0) * SkillRanges.range("arrow_rain", 48.0)
+        local rain_dist = SkillRanges.range("arrow_rain", 48.0) * (fx.dist_ratio or 1.0)
+        local target_wx = (fx.x or 0) + (fx.dir_x or 0) * rain_dist
+        local target_wy = (fx.y or 0) + (fx.dir_y or 0) * rain_dist
         local clamped_wx, clamped_wy = clamp_coords(target_wx, target_wy)
         local target_px = clamped_wx * scale
         local target_py = (clamped_wy * scale) - body_offset_y

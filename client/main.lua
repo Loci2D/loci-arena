@@ -599,6 +599,8 @@ local function sync_virtual_joystick_slots(my_entity, current_time)
             enabled = (skill_name ~= nil),
             skill_name = skill_name,
             label = (meta and meta.label) or skill_name,
+            aim_mode = skill_name and SkillRanges.aim_mode(skill_name) or nil,
+            support_aiming = (slot >= 2) and (skill_name ~= nil) and SkillRanges.supports_drag_aim(skill_name) or false,
             cooldown = cd_total,
             cooldown_remaining = cd_remaining,
             cooldown_duration = (cooldown_slots[slot].duration > 0 and cooldown_slots[slot].duration) or cd_total,
@@ -974,11 +976,13 @@ function love.load(arg)
             return
         end
 
-        -- Alinha direção padrão (1, 0) com o servidor quando a mira for nula
+        -- Alinha direção padrão (1, 0) com o servidor quando a mira for nula e preserva dist_ratio
         local dx = tonumber(dir_x) or 0
         local dy = tonumber(dir_y) or 0
         local len = math.sqrt(dx * dx + dy * dy)
-        if len > 0 then
+        local dist_ratio = 1.0
+        if len > 1e-6 then
+            dist_ratio = math.min(1.0, len)
             dx = dx / len
             dy = dy / len
         else
@@ -1020,6 +1024,7 @@ function love.load(arg)
                 y = entity and entity.y or 0,
                 dir_x = dx,
                 dir_y = dy,
+                dist_ratio = dist_ratio,
                 ability_id = ability_id,
                 skill_name = skill_name,
                 character_name = character_name,
@@ -1097,7 +1102,7 @@ end
 -- Para as demais habilidades (slots 2-4), utiliza o alcance autoritativo da skill
 -- com fallback para o alcance padrão.
 local function auto_aim_range_for_slot(my_entity, slot)
-    local skill_name = get_entity_skill_by_slot(my_entity, slot)
+    local skill_name = SkillRanges.resolve_entity_skill(my_entity, slot) or get_entity_skill_by_slot(my_entity, slot)
     local range = skill_name and SkillRanges.range(skill_name) or nil
     if slot == 1 then
         return math.max(range or 0, AutoAim.DEFAULT_MAX_RANGE)
@@ -1105,14 +1110,62 @@ local function auto_aim_range_for_slot(my_entity, slot)
     return (range and range > 0) and range or AutoAim.DEFAULT_MAX_RANGE
 end
 
--- Resolve a direção de mira para casts rápidos (sem aim manual explícita):
--- 1) inimigo vivo mais próximo de outro time dentro do alcance da habilidade do slot;
+-- Envia ação de habilidade para o servidor preservando `dist_ratio` (0..1) quando < 1.0
+-- para skills de área no chão via API pública `loci.send_action_scaled` do SDK v0.6.8.
+local function send_skill_action(slot, dx, dy, dist_ratio)
+    local ratio = tonumber(dist_ratio) or 1.0
+    if ratio >= 0.9999 then
+        loci.send_action(slot, dx, dy)
+        return
+    end
+
+    local clamped = math.max(0.01, math.min(1.0, ratio))
+    local ax = tonumber(dx) or 0
+    local ay = tonumber(dy) or 0
+    local len = math.sqrt(ax * ax + ay * ay)
+    local ux, uy = 1, 0
+    if len > 1e-6 then
+        ux, uy = ax / len, ay / len
+    end
+    loci.send_action_scaled(slot, ux * clamped, uy * clamped)
+end
+
+-- Resolve a direção e fração de distância de mira para casts sem arrasto manual
+-- (quick-tap no mobile e teclado no PC):
+-- 1) alvo válido mais próximo (inimigo ou aliado conforme a política da skill) dentro do alcance;
 -- 2) direção de movimento atual (joystick/teclado);
 -- 3) última direção/facing do personagem (fallback dinâmico, evitando norte fixo).
-local function resolve_quick_cast_aim(my_entity, slot)
-    local aaim_dx, aaim_dy = AutoAim.aim_at_nearest_enemy(my_entity, loci.get_entities(), auto_aim_range_for_slot(my_entity, slot))
+-- Quando `preview_only` é true, não muta o facing durante o render do preview.
+local function resolve_quick_cast_aim(my_entity, slot, preview_only)
+    local skill_name = SkillRanges.resolve_entity_skill(my_entity, slot) or get_entity_skill_by_slot(my_entity, slot)
+    local policy = skill_name and SkillRanges.target_policy(skill_name) or "enemy_nearest"
+    local range = auto_aim_range_for_slot(my_entity, slot)
+    local aaim_dx, aaim_dy, target, _, target_dist_ratio =
+        AutoAim.aim_for_policy(my_entity, loci.get_entities(), range, policy)
     local move_dx, move_dy = read_move_input()
-    return procedural_anim.resolve_cast_direction(my_entity and my_entity.id, move_dx, move_dy, aaim_dx, aaim_dy)
+
+    local dx, dy
+    if preview_only then
+        if aaim_dx and aaim_dy then
+            dx, dy = aaim_dx, aaim_dy
+        else
+            local mdx, mdy = tonumber(move_dx) or 0, tonumber(move_dy) or 0
+            local mlen = math.sqrt(mdx * mdx + mdy * mdy)
+            if mlen >= 0.1 then
+                dx, dy = mdx / mlen, mdy / mlen
+            else
+                dx, dy = procedural_anim.get_facing_vector(my_entity and my_entity.id)
+            end
+        end
+    else
+        dx, dy = procedural_anim.resolve_cast_direction(my_entity and my_entity.id, move_dx, move_dy, aaim_dx, aaim_dy)
+    end
+
+    local dist_ratio = 1.0
+    if target ~= nil and skill_name and SkillRanges.supports_distance_aim(skill_name) then
+        dist_ratio = target_dist_ratio or 1.0
+    end
+    return dx, dy, dist_ratio, target
 end
 
 -- Ataque básico (slot 1) compartilhado entre touch (botão 1 segurado) e
@@ -1221,24 +1274,29 @@ function love.update(dt)
                 cast_basic_attack(my_entity, now, true)
             end
 
-            -- Botão 2: quick cast com mira automática no inimigo mais próximo no alcance da skill (fallback: movimento/facing)
-            local s2_name = SkillRanges.resolve_entity_skill(my_entity, 2)
-            if s2_name and virtual_joystick.is_skill_active(2) and virtual_joystick.can_trigger_skill(2, now) then
-                local meta = SKILL_HUD_META[s2_name] or SkillRanges.meta(s2_name)
-                local cd_dur = (meta and meta.cooldown) or 0.5
-                start_slot_cooldown(2, cd_dur, now)
-                sync_virtual_joystick_slots(my_entity, now)
-                virtual_joystick.trigger_skill(2, now)
-                local action_dx, action_dy = resolve_quick_cast_aim(my_entity, 2)
-                loci.send_action(2, action_dx, action_dy)
+            -- Slots 2..4 sem drag-to-aim (ex.: skills instantâneas/self como shield, frost_nova):
+            -- disparam imediatamente ao tocar no botão.
+            for slot = 2, 4 do
+                local s_name = SkillRanges.resolve_entity_skill(my_entity, slot)
+                if s_name and not SkillRanges.supports_drag_aim(s_name)
+                    and virtual_joystick.is_skill_active(slot)
+                    and virtual_joystick.can_trigger_skill(slot, now) then
+                    local meta = SKILL_HUD_META[s_name] or SkillRanges.meta(s_name)
+                    local cd_dur = (meta and meta.cooldown) or 0.5
+                    start_slot_cooldown(slot, cd_dur, now)
+                    sync_virtual_joystick_slots(my_entity, now)
+                    virtual_joystick.trigger_skill(slot, now)
+                    local action_dx, action_dy = resolve_quick_cast_aim(my_entity, slot)
+                    send_skill_action(slot, action_dx, action_dy, 1.0)
+                end
             end
 
-            -- Botões 3 e 4: sempre disparam no release (drag-to-aim ou quick-tap com fallback de facing)
+            -- Slots 2..4 com drag-to-aim: disparam no release (drag-to-aim ou quick-tap com auto-aim)
             local release_events = virtual_joystick.pop_release_events()
             for _, event in ipairs(release_events) do
                 local slot = event.skill_id
                 local skill_name = SkillRanges.resolve_entity_skill(my_entity, slot)
-                if skill_name and slot >= 3 and slot <= 4 and virtual_joystick.can_trigger_skill(slot, now) then
+                if skill_name and slot >= 2 and slot <= 4 and virtual_joystick.can_trigger_skill(slot, now) then
                     -- Não disparar se foi cancelado (arrastou de volta para a zona de cancelamento)
                     if not event.is_cancelled then
                         local meta = SKILL_HUD_META[skill_name] or SkillRanges.meta(skill_name)
@@ -1246,18 +1304,22 @@ function love.update(dt)
                         start_slot_cooldown(slot, cd_dur, now)
                         sync_virtual_joystick_slots(my_entity, now)
 
-                        -- Determinar direção de mira
+                        -- Determinar direção e distância de mira
                         local action_dx, action_dy
+                        local dist_ratio = 1.0
                         if event.was_aiming then
-                            -- Release-to-cast: usar direção do arrasto e atualizar facing
+                            -- Release-to-cast: usar direção/distância do arrasto e atualizar facing
                             action_dx, action_dy = event.aim_dx, event.aim_dy
+                            if SkillRanges.supports_distance_aim(skill_name) then
+                                dist_ratio = event.aim_distance or 1.0
+                            end
                             procedural_anim.set_facing_vector(my_entity.id, action_dx, action_dy)
                         else
-                            -- Quick tap: mira automática no inimigo mais próximo no alcance da skill (fallback: movimento/facing)
-                            action_dx, action_dy = resolve_quick_cast_aim(my_entity, slot)
+                            -- Quick tap: mira automática no alvo válido mais próximo (inimigo ou aliado, com distância para ground_aoe)
+                            action_dx, action_dy, dist_ratio = resolve_quick_cast_aim(my_entity, slot)
                         end
 
-                        loci.send_action(slot, action_dx, action_dy)
+                        send_skill_action(slot, action_dx, action_dy, dist_ratio)
                     end
                 end
             end
@@ -1358,7 +1420,7 @@ local function cast_ability_in_facing_direction(slot)
     local skill_name = SkillRanges.resolve_entity_skill(me, slot) or get_entity_skill_by_slot(me, slot)
     if not skill_name then return end
 
-    local aim_dx, aim_dy = resolve_facing_aim_direction(me)
+    local aim_dx, aim_dy, dist_ratio = resolve_quick_cast_aim(me, slot)
     local now = get_client_time()
     local meta = SKILL_HUD_META[skill_name] or SkillRanges.meta(skill_name)
     local cd_dur = (meta and meta.cooldown) or 0.5
@@ -1369,7 +1431,7 @@ local function cast_ability_in_facing_direction(slot)
         sync_virtual_joystick_slots(me, now)
     end
 
-    loci.send_action(slot, aim_dx, aim_dy)
+    send_skill_action(slot, aim_dx, aim_dy, dist_ratio)
 end
 
 local LATENCY_PRESETS = { 0, 0.050, 0.100 }
@@ -1482,7 +1544,7 @@ function love.touchreleased(id, x, y, dx, dy, pressure)
     return virtual_joystick.handle_touchrelease(id)
 end
 
--- Mouse habilitado apenas na tela de conexão (combate no PC é 100% teclado: WASD + Espaço/J/K/L)
+-- Mouse habilitado na tela de conexão, na barra HUD superior e nos botões virtuais de skill (sem joystick de movimento/mira na arena)
 function love.mousepressed(x, y, button, istouch, presses)
     if istouch then return end
     if client_state ~= "in_game" then
@@ -1492,15 +1554,20 @@ function love.mousepressed(x, y, button, istouch, presses)
         end
         return false
     end
+    if show_touch_controls then
+        return virtual_joystick.handle_ui_mousepressed(x, y, button)
+    end
     return false
 end
 
 function love.mousemoved(x, y, dx, dy, istouch)
-    return false
+    if istouch or client_state ~= "in_game" or not show_touch_controls then return false end
+    return virtual_joystick.handle_ui_mousemoved(x, y)
 end
 
 function love.mousereleased(x, y, button, istouch, presses)
-    return false
+    if istouch or client_state ~= "in_game" or not show_touch_controls then return false end
+    return virtual_joystick.handle_ui_mousereleased(x, y, button)
 end
 
 function love.focus(focused)
@@ -1814,18 +1881,30 @@ function love.draw()
 
             if aim_skill and skill_range_world and (touch_aiming or kb_aiming) then
                 local aim_dx, aim_dy
+                local kb_dist_ratio = 1.0
                 local is_cancelled = false
                 if touch_aiming then
                     aim_dx, aim_dy = virtual_joystick.get_aim_vector(slot)
                     is_cancelled = virtual_joystick.is_skill_cancelled(slot)
                 else
-                    aim_dx, aim_dy = resolve_facing_aim_direction(my_entity)
+                    aim_dx, aim_dy, kb_dist_ratio = resolve_quick_cast_aim(my_entity, slot, true)
                 end
 
                 if math.abs(aim_dx) > 0.01 or math.abs(aim_dy) > 0.01 then
                     local player_x = my_entity.x * VISUAL_SCALE
                     local player_y = (my_entity.y * VISUAL_SCALE) - (SPRITE_BASE_SIZE * SPRITE_SCALE) / 2 -- Centro do corpo a partir dos pés do modelo escalado
-                    local aim_length = skill_range_world * VISUAL_SCALE
+                    local max_aim_length = skill_range_world * VISUAL_SCALE
+                    local dist_ratio = 1.0
+                    if SkillRanges.supports_distance_aim(aim_skill) then
+                        dist_ratio = touch_aiming and virtual_joystick.get_aim_distance(slot) or (kb_dist_ratio or 1.0)
+                        -- Anel sutil de alcance máximo ao redor do personagem para skills de área no chão
+                        if max_aim_length > 0 then
+                            love.graphics.setColor(1.0, 1.0, 0.4, is_cancelled and 0.12 or 0.20)
+                            love.graphics.setLineWidth(1.5)
+                            love.graphics.circle("line", player_x, player_y, max_aim_length)
+                        end
+                    end
+                    local aim_length = max_aim_length * dist_ratio
                     local end_x = player_x + aim_dx * aim_length
                     local end_y = player_y + aim_dy * aim_length
 

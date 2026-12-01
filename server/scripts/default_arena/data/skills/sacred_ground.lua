@@ -21,14 +21,15 @@ return {
     buff_refresh_ticks = 30,
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data)
-        aim_x, aim_y = TeamUtils.normalize_aim(aim_x, aim_y)
+        local effective_range
+        aim_x, aim_y, effective_range = TeamUtils.resolve_aim_and_range(aim_x, aim_y, skill_data.range)
 
         local cx, cy = TeamUtils.get_entity_xy(entity_id)
         if not cx then return false, "Caster position unavailable" end
 
         local zx, zy = ArenaBounds.clamp_xy(
-            cx + aim_x * skill_data.range,
-            cy + aim_y * skill_data.range)
+            cx + aim_x * effective_range,
+            cy + aim_y * effective_range)
 
         local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
 

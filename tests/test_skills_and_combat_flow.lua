@@ -339,8 +339,8 @@ run_test("slash deals physical damage once to enemies in front, sparing allies a
         assert(ok == true)
     end)
 
-    -- Default has phys_def=80 -> mitigation = 80/180; slash dmg=350 -> 350 * (100/180) = 194.444...
-    local expected_dmg = 350 * (100 / 180)
+    -- Default has phys_def=80 -> mitigation = 80/180; slash dmg=570 -> 570 * (100/180)
+    local expected_dmg = 570 * (100 / 180)
     assert_near(tonumber(enemy_front.props.hp), initial_hp - expected_dmg, 1e-4, "enemy hit once by slash")
     assert(ally_front.props.hp == "5000", "ally must not take friendly fire from slash")
     assert(enemy_behind.props.hp == "5000", "enemy behind caster must not be hit")
@@ -377,8 +377,8 @@ run_test("fireball spawns authoritative Projectile entity, travels across ticks,
         env.step_ticks(6, 13)
     end)
 
-    -- Warrior mag_def=40 -> mitigation = 40/140; fireball dmg=480 -> 480 * (100/140)
-    local expected_dmg = 480 * (100 / 140)
+    -- Warrior mag_def=60 -> mitigation = 60/160; fireball dmg=850 -> 850 * (100/160)
+    local expected_dmg = 850 * (100 / 160)
     assert_near(tonumber(enemy_in.props.hp), 6000 - expected_dmg, 1e-4, "enemy in blast takes magical damage")
     assert_near(enemy_in.x, 46.0, 1e-4, "sensor projectile must not physically push target")
     assert(ally_in.props.hp == "5000", "ally in flight path and blast spared")
@@ -422,8 +422,8 @@ run_test("blade_throw stops at first enemy, stuns AoE targets without pushing th
         env.step_ticks(103, 103)
     end)
 
-    -- Both enemy_hit and enemy_splash take 400 phys damage, 36-tick stun (103 + 36 = 139), and velocity reset
-    local expected_dmg = 400 * (100 / 180)
+    -- Both enemy_hit and enemy_splash take 700 phys damage, 36-tick stun (103 + 36 = 139), and velocity reset
+    local expected_dmg = 700 * (100 / 180)
     assert_near(tonumber(enemy_hit.props.hp), 5000 - expected_dmg, 1e-4)
     assert_near(tonumber(enemy_splash.props.hp), 5000 - expected_dmg, 1e-4)
     assert(enemy_hit.props.stunned_until == "139" and enemy_splash.props.stunned_until == "139")
@@ -483,13 +483,13 @@ run_test("fury_reward enforces ally lock in team games, unlocks in 1v1, and forc
     assert(ok == false and err:find("bloqueada"))
     assert(enemy.props.hp == "5000")
 
-    -- Activate fury -> succeeds, forces crit (500 * 2.25 * 100/180), and clears fury_active
+    -- Activate fury -> succeeds, forces crit (750 * 2.25 * 100/180), and clears fury_active
     env.entities[1].props.fury_active = "true"
     with_fixed_random(0.99, function()
         ok = CF.execute_skill(1, "fury_reward", 1, 0)
         assert(ok == true)
     end)
-    local expected_crit_dmg = 500 * (100 / 180) * 2.25
+    local expected_crit_dmg = 750 * (100 / 180) * 2.25
     assert_near(tonumber(enemy.props.hp), 5000 - expected_crit_dmg, 1e-4)
     assert(env.entities[1].props.fury_active == "false", "fury_active must reset after use")
 
@@ -520,7 +520,7 @@ run_test("shield and whirlwind_dash apply defensive shield and AoE physical dama
         assert(CF.execute_skill(1, "whirlwind_dash", 1, 0) == true)
     end)
     assert(caster.props.dashing_until == "56", "dash lasts 6 ticks (50 + 6)")
-    local expected_dmg = 450 * (100 / 180)
+    local expected_dmg = 700 * (100 / 180)
     assert_near(tonumber(enemy.props.hp), 5000 - expected_dmg, 1e-4)
 end)
 
@@ -680,7 +680,7 @@ run_test("server publishes skill_ranges from data/skills and the client defaults
     local expected_by_char = {
         arya = { "slash", "fury_reward", "whirlwind_dash", "blade_throw" },
         mage = { "magic_missile", "fireball", "frost_nova", "meteor_strike" },
-        warrior = { "slash", "shield_bash", "shield", "earthquake_slam" },
+        warrior = { "heavy_strike", "shield_bash", "shield", "earthquake_slam" },
         archer = { "quick_shot" },
         cleric = { "smite" },
         enchanter = { "kinetic_pulse" },
@@ -1026,8 +1026,8 @@ run_test("mage kit: magic_missile direct hit, frost_nova 360 stun, meteor_strike
     assert(enemy_front.props.hp == "5000", "missile must travel before hitting")
 
     env.step_ticks(51, 56)
-    -- 260 mágico vs mag_def=60 -> 260 * (100/160) = 162.5; sem stun
-    assert_near(tonumber(enemy_front.props.hp), 5000 - 260 * (100 / 160), 1e-4)
+    -- 440 mágico vs mag_def=60 -> 440 * (100/160) = 275; sem stun
+    assert_near(tonumber(enemy_front.props.hp), 5000 - 440 * (100 / 160), 1e-4)
     assert(enemy_front.props.stunned_until == "0", "magic_missile applies no stun")
     assert(enemy_back.props.hp == "5000", "enemy behind caster must be ignored")
     assert(env.ProjectileSystem.get_active_count() == 0, "missile destroyed on impact")
@@ -1038,9 +1038,9 @@ run_test("mage kit: magic_missile direct hit, frost_nova 360 stun, meteor_strike
         assert(CF.execute_skill(1, "frost_nova", 1, 0) == true)
     end)
     -- enemy_back em (-8,0) está dentro do raio 14; enemy_front em (20,0) está fora
-    assert_near(tonumber(enemy_back.props.hp), 5000 - 220 * (100 / 160), 1e-4)
+    assert_near(tonumber(enemy_back.props.hp), 5000 - 380 * (100 / 160), 1e-4)
     assert(enemy_back.props.stunned_until == "308", "frost_nova stun = 290 + 18")
-    assert_near(tonumber(enemy_front.props.hp), 5000 - 260 * (100 / 160), 1e-4,
+    assert_near(tonumber(enemy_front.props.hp), 5000 - 440 * (100 / 160), 1e-4,
         "enemy_front fora do raio da nova não sofre dano adicional")
 
     -- Slot 4: meteor_strike — dano agendado para daqui a 24 ticks no ponto mirado (56,0)
@@ -1053,9 +1053,9 @@ run_test("mage kit: magic_missile direct hit, frost_nova 360 stun, meteor_strike
     assert(enemy_impact.props.hp == "5000", "meteor must not deal damage during the warning window")
 
     env.step_ticks(771, 794)
-    assert_near(tonumber(enemy_impact.props.hp), 5000 - 750 * (100 / 160), 1e-4)
+    assert_near(tonumber(enemy_impact.props.hp), 5000 - 1300 * (100 / 160), 1e-4)
     -- Inimigos fora do raio 18 do impacto não são atingidos
-    assert_near(tonumber(enemy_back.props.hp), 5000 - 220 * (100 / 160), 1e-4)
+    assert_near(tonumber(enemy_back.props.hp), 5000 - 380 * (100 / 160), 1e-4)
 end)
 
 run_test("slot 1 target-lock: ranged basic attack homes onto the locked enemy and melee slash hits it consistently", function()
@@ -1285,7 +1285,7 @@ run_test("archer kit: piercing_arrow pierces multiple enemies with fragile, tact
     with_fixed_random(0.99, function()
         env.step_ticks(101, 112)
     end)
-    local expected_pierce = 420 * (100 / 180)
+    local expected_pierce = 720 * (100 / 180)
     assert_near(tonumber(enemy1.props.hp), 5000 - expected_pierce, 1e-4, "piercing_arrow must hit first enemy")
     assert_near(tonumber(enemy2.props.hp), 5000 - expected_pierce, 1e-4, "piercing_arrow must pierce and hit second enemy")
     assert(ally.props.hp == "5000", "piercing_arrow must spare allies in line")
@@ -1331,7 +1331,7 @@ run_test("archer kit: piercing_arrow pierces multiple enemies with fragile, tact
     with_fixed_random(0.99, function()
         env.step_ticks(310, 310)
     end)
-    local expected_pulse = 130 * (100 / 180)
+    local expected_pulse = 220 * (100 / 180)
     assert_near(tonumber(enemy_rain.props.hp), 5000 - expected_pulse, 1e-4, "arrow_rain 1st pulse at +10 ticks")
     assert_near(tonumber(enemy_rain.props.slow_multiplier), 0.65, 1e-4, "arrow_rain must apply slow CC")
 
@@ -1341,6 +1341,103 @@ run_test("archer kit: piercing_arrow pierces multiple enemies with fragile, tact
     end)
     assert_near(tonumber(enemy_rain.props.hp), 5000 - (5 * expected_pulse), 1e-3, "arrow_rain must deal exactly 5 pulses")
     assert(ally_rain.props.hp == "5000", "arrow_rain must spare allies inside AoE")
+end)
+
+run_test("TeamUtils.resolve_aim_and_range and ground_aoe skills support partial distance and authoritative clamp", function()
+    local env = make_server_env(false)
+    local TeamUtils = require("core.team_utils")
+    local CF = require("systems.character_factory")
+
+    -- 1. Teste direto de TeamUtils.resolve_aim_and_range
+    local ux, uy, r, ratio = TeamUtils.resolve_aim_and_range(0.5, 0, 48.0)
+    assert_near(ux, 1.0, 1e-4, "ux=1")
+    assert_near(uy, 0.0, 1e-4, "uy=0")
+    assert_near(r, 24.0, 1e-4, "half range=24")
+    assert_near(ratio, 0.5, 1e-4, "ratio=0.5")
+
+    local ux2, uy2, r2, ratio2 = TeamUtils.resolve_aim_and_range(2.0, 0, 48.0)
+    assert_near(ux2, 1.0, 1e-4, "clamped ux=1")
+    assert_near(r2, 48.0, 1e-4, "clamped max range=48")
+    assert_near(ratio2, 1.0, 1e-4, "clamped ratio=1.0")
+
+    local ux0, uy0, r0, ratio0 = TeamUtils.resolve_aim_and_range(0, 0, 48.0)
+    assert_near(ux0, 1.0, 1e-4, "nil vector fallback ux=1")
+    assert_near(r0, 48.0, 1e-4, "nil vector fallback max range=48")
+    assert_near(ratio0, 1.0, 1e-4, "nil vector fallback ratio=1.0")
+
+    -- 2. arrow_rain com meia distância (0.5 => x=24) vs alvo no alcance máximo (x=48)
+    local archer = env.spawn_entity(1, "archer", "1", 0, 0)
+    local enemy_mid = env.spawn_entity(2, "default", "2", 24, 0)
+    local enemy_far = env.spawn_entity(3, "default", "2", 48, 0)
+    enemy_mid.props.hp_regen = "0"
+    enemy_far.props.hp_regen = "0"
+    archer.props.mana = "200"
+
+    CF.update_tick(100)
+    assert(CF.execute_skill(1, "arrow_rain", 0.5, 0) == true)
+    with_fixed_random(0.99, function() env.step_ticks(101, 112) end)
+    assert(tonumber(enemy_mid.props.hp) < 5000, "arrow_rain at 0.5x range must hit enemy at 24u")
+    assert(enemy_far.props.hp == "5000", "arrow_rain at 0.5x range must NOT hit enemy at 48u")
+
+    -- 3. meteor_strike com meia distância (0.5 => x=28) e clamp autoritativo (2.0 => x=56)
+    local mage = env.spawn_entity(4, "mage", "1", 0, 100)
+    local m_mid = env.spawn_entity(5, "default", "2", 28, 100)
+    local m_far = env.spawn_entity(6, "default", "2", 56, 100)
+    local m_too_far = env.spawn_entity(7, "default", "2", 112, 100)
+    m_mid.props.hp_regen = "0"
+    m_far.props.hp_regen = "0"
+    m_too_far.props.hp_regen = "0"
+    mage.props.mana = "200"
+
+    CF.update_tick(200)
+    assert(CF.execute_skill(4, "meteor_strike", 0.5, 0) == true)
+    with_fixed_random(0.99, function() env.step_ticks(201, 226) end)
+    assert(tonumber(m_mid.props.hp) < 5000, "meteor_strike at 0.5x range must hit enemy at 28u")
+    assert(m_far.props.hp == "5000", "meteor_strike at 0.5x range must NOT hit enemy at 56u")
+
+    -- Reset cooldown e testa clamp de 2.0 -> 1.0 (56u, não 112u)
+    CF.update_tick(800)
+    mage.props.mana = "200"
+    assert(CF.execute_skill(4, "meteor_strike", 2.0, 0) == true)
+    with_fixed_random(0.99, function() env.step_ticks(801, 826) end)
+    assert(tonumber(m_far.props.hp) < 5000, "meteor_strike with len=2.0 must clamp to 56u and hit")
+    assert(m_too_far.props.hp == "5000", "meteor_strike with len=2.0 must NOT exceed max range")
+
+    -- 4. sacred_ground com meia distância (0.5 => x=12)
+    local cleric = env.spawn_entity(8, "cleric", "1", 0, -100)
+    local ally_mid = env.spawn_entity(9, "default", "1", 12, -100)
+    ally_mid.props.hp = "1000"
+    ally_mid.props.hp_regen = "0"
+    cleric.props.mana = "200"
+    CF.update_tick(900)
+    assert(CF.execute_skill(8, "sacred_ground", 0.5, 0) == true)
+    env.step_ticks(901, 935)
+    assert(tonumber(ally_mid.props.hp) > 1000, "sacred_ground at 0.5x range must heal ally at 12u")
+
+    -- 5. gravity_surge com meia distância (0.5 => x=16)
+    local enchanter = env.spawn_entity(10, "enchanter", "1", 0, -200)
+    local g_mid = env.spawn_entity(11, "default", "2", 16, -200)
+    local g_far = env.spawn_entity(12, "default", "2", 34, -200)
+    g_mid.props.hp_regen = "0"
+    g_far.props.hp_regen = "0"
+    enchanter.props.mana = "200"
+    CF.update_tick(1000)
+    assert(CF.execute_skill(10, "gravity_surge", 0.5, 0) == true)
+    assert(tonumber(g_mid.props.hp) < 5000, "gravity_surge at 0.5x range must hit enemy at 16u")
+    assert(g_far.props.hp == "5000", "gravity_surge at 0.5x range must NOT hit enemy at 34u")
+
+    -- 6. earthquake_slam com meia distância (0.5 => x=14)
+    local warrior = env.spawn_entity(13, "warrior", "1", 0, 200)
+    local w_mid = env.spawn_entity(14, "default", "2", 14, 200)
+    local w_far = env.spawn_entity(15, "default", "2", 32, 200)
+    w_mid.props.hp_regen = "0"
+    w_far.props.hp_regen = "0"
+    warrior.props.mana = "200"
+    CF.update_tick(1100)
+    assert(CF.execute_skill(13, "earthquake_slam", 0.5, 0) == true)
+    with_fixed_random(0.99, function() env.step_ticks(1101, 1110) end)
+    assert(tonumber(w_mid.props.hp) < 5000, "earthquake_slam at 0.5x range must hit enemy at 14u")
+    assert(w_far.props.hp == "5000", "earthquake_slam at 0.5x range must NOT hit enemy at 32u")
 end)
 
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

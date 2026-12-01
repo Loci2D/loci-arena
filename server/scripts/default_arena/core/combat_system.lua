@@ -63,7 +63,7 @@ end
 -- Constantes baseadas na documentação (Single Source of Truth)
 CombatSystem.CONST = {
     DEFENSE_K = 100,               -- Constante para calcular redução de dano (K)
-    CRIT_CHANCE_BASE = 0.10,       -- 10% de chance base de crítico
+    CRIT_CHANCE_BASE = 0.0,        -- Crítico aleatório base zerado (reservado para futuros itens/skills)
     CRIT_MULTIPLIER = 2.25,        -- Dano x 2.25 quando crita
     FRAGILITY_MULT = 1.30,         -- 30% a mais de dano se o alvo for "Frágil"
     VISUAL_SCALE = 8               -- Escala do cliente (8 pixels = 1 unidade/metro no mundo)
@@ -264,8 +264,9 @@ function CombatSystem.process_hit(attacker_id, target_id, base_damage, dmg_type,
     local mitigation = CombatSystem.calculate_mitigation(def)
     local final_damage = base_damage * (1 - mitigation)
 
-    -- 4. Processar Crítico (RNG)
-    local is_crit = force_crit or (math.random() <= CombatSystem.CONST.CRIT_CHANCE_BASE)
+    -- 4. Processar Crítico (determinístico via force_crit ou RNG quando CRIT_CHANCE_BASE > 0)
+    local crit_chance = CombatSystem.CONST.CRIT_CHANCE_BASE or 0
+    local is_crit = force_crit or (crit_chance > 0 and math.random() <= crit_chance)
     if is_crit then
         final_damage = final_damage * CombatSystem.CONST.CRIT_MULTIPLIER
         

@@ -17,8 +17,8 @@ return {
     cast_lock_ticks = 18,       -- 0.6s a 30Hz
     range = 48.0,               -- distância até o centro da área
     aoe_radius = 16.0,          -- raio da saraivada
-    damage = 650,               -- dano total (5 pulsos de 130)
-    pulse_damage = 130,         -- dano físico por pulso
+    damage = 1100,              -- dano total (5 pulsos de 220)
+    pulse_damage = 220,         -- dano físico por pulso
     damage_type = CombatSystem.DamageType.PHYSICAL,
     warning_delay_ticks = 10,   -- 0.33s de aviso antes do 1º pulso
     duration_ticks = 60,        -- 2.0s de duração ativa da área
@@ -27,14 +27,15 @@ return {
     slow_duration_ticks = 30,   -- 1.0s de lentidão (renovada a cada pulso)
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data)
-        aim_x, aim_y = TeamUtils.normalize_aim(aim_x, aim_y)
+        local effective_range
+        aim_x, aim_y, effective_range = TeamUtils.resolve_aim_and_range(aim_x, aim_y, skill_data.range)
 
         local caster_x, caster_y = TeamUtils.get_entity_xy(entity_id)
         if not caster_x then return false, "Caster position unavailable" end
 
         local zx, zy = ArenaBounds.clamp_xy(
-            caster_x + aim_x * skill_data.range,
-            caster_y + aim_y * skill_data.range)
+            caster_x + aim_x * effective_range,
+            caster_y + aim_y * effective_range)
 
         local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
         local current_tick = CharacterFactory.get_current_tick()
