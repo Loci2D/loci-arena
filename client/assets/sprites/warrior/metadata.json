@@ -1,0 +1,876 @@
+{
+ "group_id": "8cbe251e-96b8-4694-a109-a8b99e11191a",
+ "states": [
+  {
+   "character": {
+    "id": "fd3867de-1c86-43cf-90f4-43cd3e73f9ab",
+    "name": "Rotacao",
+    "prompt": ".",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T19:09:11.730512+00:00"
+   },
+   "folder": "Rotacao",
+   "frames": {
+    "rotations": {
+     "south": "Rotacao/rotations/south.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "east": "Rotacao/rotations/east.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north": "Rotacao/rotations/north.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "west": "Rotacao/rotations/west.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {}
+   }
+  },
+  {
+   "character": {
+    "id": "137cb367-2f88-48c9-a6f9-8020c548536f",
+    "name": "Habilidade_1",
+    "prompt": ".",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T19:13:40.229680+00:00"
+   },
+   "folder": "Habilidade_1",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_1/rotations/south.png",
+     "south-east": "Habilidade_1/rotations/south-east.png",
+     "east": "Habilidade_1/rotations/east.png",
+     "north-east": "Habilidade_1/rotations/north-east.png",
+     "north": "Habilidade_1/rotations/north.png",
+     "north-west": "Habilidade_1/rotations/north-west.png",
+     "west": "Habilidade_1/rotations/west.png",
+     "south-west": "Habilidade_1/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al": {
+      "north-east": [
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-east/frame_000.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-east/frame_001.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-east/frame_002.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-east/frame_003.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-east/frame_004.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-east/frame_005.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-east/frame_006.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-east/frame_007.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-east/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-west/frame_000.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-west/frame_001.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-west/frame_002.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-west/frame_003.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-west/frame_004.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-west/frame_005.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-west/frame_006.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-west/frame_007.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north-west/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south/frame_000.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south/frame_001.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south/frame_002.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south/frame_003.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south/frame_004.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south/frame_005.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south/frame_006.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south/frame_007.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/east/frame_000.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/east/frame_001.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/east/frame_002.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/east/frame_003.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/east/frame_004.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/east/frame_005.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/east/frame_006.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/east/frame_007.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/east/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/west/frame_000.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/west/frame_001.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/west/frame_002.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/west/frame_003.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/west/frame_004.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/west/frame_005.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/west/frame_006.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/west/frame_007.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/west/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-east/frame_000.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-east/frame_001.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-east/frame_002.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-east/frame_003.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-east/frame_004.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-east/frame_005.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-east/frame_006.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-east/frame_007.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-west/frame_000.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-west/frame_001.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-west/frame_002.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-west/frame_003.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-west/frame_004.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-west/frame_005.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-west/frame_006.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-west/frame_007.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/south-west/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north/frame_000.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north/frame_001.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north/frame_002.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north/frame_003.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north/frame_004.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north/frame_005.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north/frame_006.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north/frame_007.png",
+       "Habilidade_1/animations/Slot_1_slash_Ataque_Basico_Tipo_Fisico_Dano_350_Al/north/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "f6ee69a6-3c79-40ee-83dd-afedf2f411ce",
+    "name": "Habilidade_2",
+    "prompt": ".",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T19:13:44.430862+00:00"
+   },
+   "folder": "Habilidade_2",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_2/rotations/south.png",
+     "south-east": "Habilidade_2/rotations/south-east.png",
+     "east": "Habilidade_2/rotations/east.png",
+     "north-east": "Habilidade_2/rotations/north-east.png",
+     "north": "Habilidade_2/rotations/north.png",
+     "north-west": "Habilidade_2/rotations/north-west.png",
+     "west": "Habilidade_2/rotations/west.png",
+     "south-west": "Habilidade_2/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D": {
+      "east": [
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/east/frame_000.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/east/frame_001.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/east/frame_002.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/east/frame_003.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/east/frame_004.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/east/frame_005.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/east/frame_006.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/east/frame_007.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-west/frame_000.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-west/frame_001.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-west/frame_002.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-west/frame_003.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-west/frame_004.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-west/frame_005.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-west/frame_006.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-west/frame_007.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-west/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-east/frame_000.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-east/frame_001.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-east/frame_002.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-east/frame_003.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-east/frame_004.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-east/frame_005.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-east/frame_006.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-east/frame_007.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south-east/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-west/frame_000.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-west/frame_001.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-west/frame_002.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-west/frame_003.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-west/frame_004.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-west/frame_005.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-west/frame_006.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-west/frame_007.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-west/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south/frame_000.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south/frame_001.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south/frame_002.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south/frame_003.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south/frame_004.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south/frame_005.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south/frame_006.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south/frame_007.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/south/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-east/frame_000.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-east/frame_001.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-east/frame_002.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-east/frame_003.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-east/frame_004.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-east/frame_005.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-east/frame_006.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-east/frame_007.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north-east/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north/frame_000.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north/frame_001.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north/frame_002.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north/frame_003.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north/frame_004.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north/frame_005.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north/frame_006.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north/frame_007.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/north/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/west/frame_000.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/west/frame_001.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/west/frame_002.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/west/frame_003.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/west/frame_004.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/west/frame_005.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/west/frame_006.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/west/frame_007.png",
+       "Habilidade_2/animations/Slot_2_shield_bash_Habilidade_Tatica_Tipo_Fisico_D/west/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "6df9b15a-59aa-4cf0-a1a5-e0226ebafce0",
+    "name": "Habilidade_3",
+    "prompt": ".",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T19:13:51.953623+00:00"
+   },
+   "folder": "Habilidade_3",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_3/rotations/south.png",
+     "south-east": "Habilidade_3/rotations/south-east.png",
+     "east": "Habilidade_3/rotations/east.png",
+     "north-east": "Habilidade_3/rotations/north-east.png",
+     "north": "Habilidade_3/rotations/north.png",
+     "north-west": "Habilidade_3/rotations/north-west.png",
+     "west": "Habilidade_3/rotations/west.png",
+     "south-west": "Habilidade_3/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A": {
+      "east": [
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/east/frame_000.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/east/frame_001.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/east/frame_002.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/east/frame_003.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/east/frame_004.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/east/frame_005.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/east/frame_006.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/east/frame_007.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/east/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-east/frame_000.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-east/frame_001.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-east/frame_002.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-east/frame_003.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-east/frame_004.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-east/frame_005.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-east/frame_006.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-east/frame_007.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-east/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/west/frame_000.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/west/frame_001.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/west/frame_002.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/west/frame_003.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/west/frame_004.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/west/frame_005.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/west/frame_006.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/west/frame_007.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/west/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-west/frame_000.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-west/frame_001.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-west/frame_002.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-west/frame_003.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-west/frame_004.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-west/frame_005.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-west/frame_006.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-west/frame_007.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north-west/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north/frame_000.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north/frame_001.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north/frame_002.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north/frame_003.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north/frame_004.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north/frame_005.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north/frame_006.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north/frame_007.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/north/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-east/frame_000.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-east/frame_001.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-east/frame_002.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-east/frame_003.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-east/frame_004.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-east/frame_005.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-east/frame_006.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-east/frame_007.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-west/frame_000.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-west/frame_001.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-west/frame_002.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-west/frame_003.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-west/frame_004.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-west/frame_005.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-west/frame_006.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-west/frame_007.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south-west/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south/frame_000.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south/frame_001.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south/frame_002.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south/frame_003.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south/frame_004.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south/frame_005.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south/frame_006.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south/frame_007.png",
+       "Habilidade_3/animations/Slot_3_shield_Defensivo_Auto-Buff_Tipo_Escudo_de_A/south/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "162145ba-af6b-46c1-9278-bffb2663f6e0",
+    "name": "Habilidade_4",
+    "prompt": ".",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T19:14:03.320097+00:00"
+   },
+   "folder": "Habilidade_4",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_4/rotations/south.png",
+     "south-east": "Habilidade_4/rotations/south-east.png",
+     "east": "Habilidade_4/rotations/east.png",
+     "north-east": "Habilidade_4/rotations/north-east.png",
+     "north": "Habilidade_4/rotations/north.png",
+     "north-west": "Habilidade_4/rotations/north-west.png",
+     "west": "Habilidade_4/rotations/west.png",
+     "south-west": "Habilidade_4/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5": {
+      "north-west": [
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-west/frame_000.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-west/frame_001.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-west/frame_002.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-west/frame_003.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-west/frame_004.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-west/frame_005.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-west/frame_006.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-west/frame_007.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-west/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/west/frame_000.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/west/frame_001.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/west/frame_002.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/west/frame_003.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/west/frame_004.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/west/frame_005.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/west/frame_006.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/west/frame_007.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/west/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south/frame_000.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south/frame_001.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south/frame_002.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south/frame_003.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south/frame_004.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south/frame_005.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south/frame_006.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south/frame_007.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-west/frame_000.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-west/frame_001.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-west/frame_002.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-west/frame_003.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-west/frame_004.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-west/frame_005.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-west/frame_006.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-west/frame_007.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-west/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-east/frame_000.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-east/frame_001.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-east/frame_002.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-east/frame_003.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-east/frame_004.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-east/frame_005.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-east/frame_006.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-east/frame_007.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north-east/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north/frame_000.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north/frame_001.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north/frame_002.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north/frame_003.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north/frame_004.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north/frame_005.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north/frame_006.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north/frame_007.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/north/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-east/frame_000.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-east/frame_001.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-east/frame_002.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-east/frame_003.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-east/frame_004.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-east/frame_005.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-east/frame_006.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-east/frame_007.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/south-east/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/east/frame_000.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/east/frame_001.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/east/frame_002.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/east/frame_003.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/east/frame_004.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/east/frame_005.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/east/frame_006.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/east/frame_007.png",
+       "Habilidade_4/animations/Slot_4_earthquake_slam_Ultimate_Tipo_Fisico_Dano_5/east/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "8849044a-bc72-4dfc-83f8-f7d65ce1a3ba",
+    "name": "andando",
+    "prompt": ".",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T19:14:18.168354+00:00"
+   },
+   "folder": "andando",
+   "frames": {
+    "rotations": {
+     "south": "andando/rotations/south.png",
+     "south-east": "andando/rotations/south-east.png",
+     "east": "andando/rotations/east.png",
+     "north-east": "andando/rotations/north-east.png",
+     "north": "andando/rotations/north.png",
+     "north-west": "andando/rotations/north-west.png",
+     "west": "andando/rotations/west.png",
+     "south-west": "andando/rotations/south-west.png"
+    },
+    "animations": {
+     "she_walking": {
+      "east": [
+       "andando/animations/she_walking/east/frame_000.png",
+       "andando/animations/she_walking/east/frame_001.png",
+       "andando/animations/she_walking/east/frame_002.png",
+       "andando/animations/she_walking/east/frame_003.png",
+       "andando/animations/she_walking/east/frame_004.png",
+       "andando/animations/she_walking/east/frame_005.png",
+       "andando/animations/she_walking/east/frame_006.png",
+       "andando/animations/she_walking/east/frame_007.png",
+       "andando/animations/she_walking/east/frame_008.png"
+      ],
+      "north": [
+       "andando/animations/she_walking/north/frame_000.png",
+       "andando/animations/she_walking/north/frame_001.png",
+       "andando/animations/she_walking/north/frame_002.png",
+       "andando/animations/she_walking/north/frame_003.png",
+       "andando/animations/she_walking/north/frame_004.png",
+       "andando/animations/she_walking/north/frame_005.png",
+       "andando/animations/she_walking/north/frame_006.png",
+       "andando/animations/she_walking/north/frame_007.png",
+       "andando/animations/she_walking/north/frame_008.png"
+      ],
+      "south-east": [
+       "andando/animations/she_walking/south-east/frame_000.png",
+       "andando/animations/she_walking/south-east/frame_001.png",
+       "andando/animations/she_walking/south-east/frame_002.png",
+       "andando/animations/she_walking/south-east/frame_003.png",
+       "andando/animations/she_walking/south-east/frame_004.png",
+       "andando/animations/she_walking/south-east/frame_005.png",
+       "andando/animations/she_walking/south-east/frame_006.png",
+       "andando/animations/she_walking/south-east/frame_007.png",
+       "andando/animations/she_walking/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "andando/animations/she_walking/south-west/frame_000.png",
+       "andando/animations/she_walking/south-west/frame_001.png",
+       "andando/animations/she_walking/south-west/frame_002.png",
+       "andando/animations/she_walking/south-west/frame_003.png",
+       "andando/animations/she_walking/south-west/frame_004.png",
+       "andando/animations/she_walking/south-west/frame_005.png",
+       "andando/animations/she_walking/south-west/frame_006.png",
+       "andando/animations/she_walking/south-west/frame_007.png",
+       "andando/animations/she_walking/south-west/frame_008.png"
+      ],
+      "north-west": [
+       "andando/animations/she_walking/north-west/frame_000.png",
+       "andando/animations/she_walking/north-west/frame_001.png",
+       "andando/animations/she_walking/north-west/frame_002.png",
+       "andando/animations/she_walking/north-west/frame_003.png",
+       "andando/animations/she_walking/north-west/frame_004.png",
+       "andando/animations/she_walking/north-west/frame_005.png",
+       "andando/animations/she_walking/north-west/frame_006.png",
+       "andando/animations/she_walking/north-west/frame_007.png",
+       "andando/animations/she_walking/north-west/frame_008.png"
+      ],
+      "south": [
+       "andando/animations/she_walking/south/frame_000.png",
+       "andando/animations/she_walking/south/frame_001.png",
+       "andando/animations/she_walking/south/frame_002.png",
+       "andando/animations/she_walking/south/frame_003.png",
+       "andando/animations/she_walking/south/frame_004.png",
+       "andando/animations/she_walking/south/frame_005.png",
+       "andando/animations/she_walking/south/frame_006.png",
+       "andando/animations/she_walking/south/frame_007.png",
+       "andando/animations/she_walking/south/frame_008.png"
+      ],
+      "west": [
+       "andando/animations/she_walking/west/frame_000.png",
+       "andando/animations/she_walking/west/frame_001.png",
+       "andando/animations/she_walking/west/frame_002.png",
+       "andando/animations/she_walking/west/frame_003.png",
+       "andando/animations/she_walking/west/frame_004.png",
+       "andando/animations/she_walking/west/frame_005.png",
+       "andando/animations/she_walking/west/frame_006.png",
+       "andando/animations/she_walking/west/frame_007.png",
+       "andando/animations/she_walking/west/frame_008.png"
+      ],
+      "north-east": [
+       "andando/animations/she_walking/north-east/frame_000.png",
+       "andando/animations/she_walking/north-east/frame_001.png",
+       "andando/animations/she_walking/north-east/frame_002.png",
+       "andando/animations/she_walking/north-east/frame_003.png",
+       "andando/animations/she_walking/north-east/frame_004.png",
+       "andando/animations/she_walking/north-east/frame_005.png",
+       "andando/animations/she_walking/north-east/frame_006.png",
+       "andando/animations/she_walking/north-east/frame_007.png",
+       "andando/animations/she_walking/north-east/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "d5dc99f6-9356-4c53-9021-896b316bafc7",
+    "name": "correndo",
+    "prompt": ".",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T19:49:58.625893+00:00"
+   },
+   "folder": "correndo",
+   "frames": {
+    "rotations": {
+     "south": "correndo/rotations/south.png",
+     "south-east": "correndo/rotations/south-east.png",
+     "east": "correndo/rotations/east.png",
+     "north-east": "correndo/rotations/north-east.png",
+     "north": "correndo/rotations/north.png",
+     "north-west": "correndo/rotations/north-west.png",
+     "west": "correndo/rotations/west.png",
+     "south-west": "correndo/rotations/south-west.png"
+    },
+    "animations": {
+     "running": {
+      "east": [
+       "correndo/animations/running/east/frame_000.png",
+       "correndo/animations/running/east/frame_001.png",
+       "correndo/animations/running/east/frame_002.png",
+       "correndo/animations/running/east/frame_003.png",
+       "correndo/animations/running/east/frame_004.png",
+       "correndo/animations/running/east/frame_005.png",
+       "correndo/animations/running/east/frame_006.png",
+       "correndo/animations/running/east/frame_007.png",
+       "correndo/animations/running/east/frame_008.png"
+      ],
+      "south-west": [
+       "correndo/animations/running/south-west/frame_000.png",
+       "correndo/animations/running/south-west/frame_001.png",
+       "correndo/animations/running/south-west/frame_002.png",
+       "correndo/animations/running/south-west/frame_003.png",
+       "correndo/animations/running/south-west/frame_004.png",
+       "correndo/animations/running/south-west/frame_005.png",
+       "correndo/animations/running/south-west/frame_006.png",
+       "correndo/animations/running/south-west/frame_007.png",
+       "correndo/animations/running/south-west/frame_008.png"
+      ],
+      "south": [
+       "correndo/animations/running/south/frame_000.png",
+       "correndo/animations/running/south/frame_001.png",
+       "correndo/animations/running/south/frame_002.png",
+       "correndo/animations/running/south/frame_003.png",
+       "correndo/animations/running/south/frame_004.png",
+       "correndo/animations/running/south/frame_005.png",
+       "correndo/animations/running/south/frame_006.png",
+       "correndo/animations/running/south/frame_007.png",
+       "correndo/animations/running/south/frame_008.png"
+      ],
+      "south-east": [
+       "correndo/animations/running/south-east/frame_000.png",
+       "correndo/animations/running/south-east/frame_001.png",
+       "correndo/animations/running/south-east/frame_002.png",
+       "correndo/animations/running/south-east/frame_003.png",
+       "correndo/animations/running/south-east/frame_004.png",
+       "correndo/animations/running/south-east/frame_005.png",
+       "correndo/animations/running/south-east/frame_006.png",
+       "correndo/animations/running/south-east/frame_007.png",
+       "correndo/animations/running/south-east/frame_008.png"
+      ],
+      "west": [
+       "correndo/animations/running/west/frame_000.png",
+       "correndo/animations/running/west/frame_001.png",
+       "correndo/animations/running/west/frame_002.png",
+       "correndo/animations/running/west/frame_003.png",
+       "correndo/animations/running/west/frame_004.png",
+       "correndo/animations/running/west/frame_005.png",
+       "correndo/animations/running/west/frame_006.png",
+       "correndo/animations/running/west/frame_007.png",
+       "correndo/animations/running/west/frame_008.png"
+      ],
+      "north-east": [
+       "correndo/animations/running/north-east/frame_000.png",
+       "correndo/animations/running/north-east/frame_001.png",
+       "correndo/animations/running/north-east/frame_002.png",
+       "correndo/animations/running/north-east/frame_003.png",
+       "correndo/animations/running/north-east/frame_004.png",
+       "correndo/animations/running/north-east/frame_005.png",
+       "correndo/animations/running/north-east/frame_006.png",
+       "correndo/animations/running/north-east/frame_007.png",
+       "correndo/animations/running/north-east/frame_008.png"
+      ],
+      "north-west": [
+       "correndo/animations/running/north-west/frame_000.png",
+       "correndo/animations/running/north-west/frame_001.png",
+       "correndo/animations/running/north-west/frame_002.png",
+       "correndo/animations/running/north-west/frame_003.png",
+       "correndo/animations/running/north-west/frame_004.png",
+       "correndo/animations/running/north-west/frame_005.png",
+       "correndo/animations/running/north-west/frame_006.png",
+       "correndo/animations/running/north-west/frame_007.png",
+       "correndo/animations/running/north-west/frame_008.png"
+      ],
+      "north": [
+       "correndo/animations/running/north/frame_000.png",
+       "correndo/animations/running/north/frame_001.png",
+       "correndo/animations/running/north/frame_002.png",
+       "correndo/animations/running/north/frame_003.png",
+       "correndo/animations/running/north/frame_004.png",
+       "correndo/animations/running/north/frame_005.png",
+       "correndo/animations/running/north/frame_006.png",
+       "correndo/animations/running/north/frame_007.png",
+       "correndo/animations/running/north/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "98e79fc8-546a-4395-89cc-272c0ea43274",
+    "name": "morte",
+    "prompt": "Same character, drained of color: desaturated grey tones, pale and lifeless-looking, with dark bloodstains and faded highlights.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T20:22:06.705092+00:00"
+   },
+   "folder": "morte",
+   "frames": {
+    "rotations": {
+     "south": "morte/rotations/south.png",
+     "south-east": "morte/rotations/south-east.png",
+     "east": "morte/rotations/east.png",
+     "north-east": "morte/rotations/north-east.png",
+     "north": "morte/rotations/north.png",
+     "north-west": "morte/rotations/north-west.png",
+     "west": "morte/rotations/west.png",
+     "south-west": "morte/rotations/south-west.png"
+    },
+    "animations": {
+     "caindo_e_morrendo": {
+      "north-west": [
+       "morte/animations/caindo_e_morrendo/north-west/frame_000.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_001.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_002.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_003.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_004.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_005.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_006.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_007.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_008.png"
+      ],
+      "south-east": [
+       "morte/animations/caindo_e_morrendo/south-east/frame_000.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_001.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_002.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_003.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_004.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_005.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_006.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_007.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_008.png"
+      ],
+      "south": [
+       "morte/animations/caindo_e_morrendo/south/frame_000.png",
+       "morte/animations/caindo_e_morrendo/south/frame_001.png",
+       "morte/animations/caindo_e_morrendo/south/frame_002.png",
+       "morte/animations/caindo_e_morrendo/south/frame_003.png",
+       "morte/animations/caindo_e_morrendo/south/frame_004.png",
+       "morte/animations/caindo_e_morrendo/south/frame_005.png",
+       "morte/animations/caindo_e_morrendo/south/frame_006.png",
+       "morte/animations/caindo_e_morrendo/south/frame_007.png",
+       "morte/animations/caindo_e_morrendo/south/frame_008.png"
+      ],
+      "south-west": [
+       "morte/animations/caindo_e_morrendo/south-west/frame_000.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_001.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_002.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_003.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_004.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_005.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_006.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_007.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_008.png"
+      ],
+      "north": [
+       "morte/animations/caindo_e_morrendo/north/frame_000.png",
+       "morte/animations/caindo_e_morrendo/north/frame_001.png",
+       "morte/animations/caindo_e_morrendo/north/frame_002.png",
+       "morte/animations/caindo_e_morrendo/north/frame_003.png",
+       "morte/animations/caindo_e_morrendo/north/frame_004.png",
+       "morte/animations/caindo_e_morrendo/north/frame_005.png",
+       "morte/animations/caindo_e_morrendo/north/frame_006.png",
+       "morte/animations/caindo_e_morrendo/north/frame_007.png",
+       "morte/animations/caindo_e_morrendo/north/frame_008.png"
+      ],
+      "north-east": [
+       "morte/animations/caindo_e_morrendo/north-east/frame_000.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_001.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_002.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_003.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_004.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_005.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_006.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_007.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_008.png"
+      ],
+      "east": [
+       "morte/animations/caindo_e_morrendo/east/frame_000.png",
+       "morte/animations/caindo_e_morrendo/east/frame_001.png",
+       "morte/animations/caindo_e_morrendo/east/frame_002.png",
+       "morte/animations/caindo_e_morrendo/east/frame_003.png",
+       "morte/animations/caindo_e_morrendo/east/frame_004.png",
+       "morte/animations/caindo_e_morrendo/east/frame_005.png",
+       "morte/animations/caindo_e_morrendo/east/frame_006.png",
+       "morte/animations/caindo_e_morrendo/east/frame_007.png",
+       "morte/animations/caindo_e_morrendo/east/frame_008.png"
+      ],
+      "west": [
+       "morte/animations/caindo_e_morrendo/west/frame_000.png",
+       "morte/animations/caindo_e_morrendo/west/frame_001.png",
+       "morte/animations/caindo_e_morrendo/west/frame_002.png",
+       "morte/animations/caindo_e_morrendo/west/frame_003.png",
+       "morte/animations/caindo_e_morrendo/west/frame_004.png",
+       "morte/animations/caindo_e_morrendo/west/frame_005.png",
+       "morte/animations/caindo_e_morrendo/west/frame_006.png",
+       "morte/animations/caindo_e_morrendo/west/frame_007.png",
+       "morte/animations/caindo_e_morrendo/west/frame_008.png"
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "export_version": "3.1",
+ "export_date": "2026-12-02T18:04:42.695964"
+}
