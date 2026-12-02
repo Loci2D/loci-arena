@@ -12,6 +12,7 @@ on:
       - 'scripts/test_*.lua'
       - 'scripts/run_tests.sh'
       - '.loci2d-sdk-version'
+      - 'VERSION'
       - '.github/workflows/tests.yml'
   push:
     branches:
@@ -23,6 +24,7 @@ on:
       - 'scripts/test_*.lua'
       - 'scripts/run_tests.sh'
       - '.loci2d-sdk-version'
+      - 'VERSION'
       - '.github/workflows/tests.yml'
   workflow_dispatch:
 

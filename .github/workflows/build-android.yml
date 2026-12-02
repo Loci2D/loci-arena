@@ -95,16 +95,22 @@ jobs:
           fi
 
       - name: Package game.love
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.version_name }}
         run: |
           chmod +x scripts/package_love.sh
-          ./scripts/package_love.sh dist/game.love
+          ./scripts/package_love.sh dist/game.love "${{ steps.meta.outputs.version_name }}"
 
       - name: Checkout love2d/love-android (11.5a)
         run: |
           git clone --depth 1 --branch 11.5a --recurse-submodules --shallow-submodules \
             https://github.com/love2d/love-android.git love-android
 
-      - name: Inject game.love, libpb module and app metadata
+      - name: Checkout love2d/lua-https for Android HTTPS support
+        run: |
+          git clone --depth 1 https://github.com/love2d/lua-https.git build-lua-https
+
+      - name: Inject game.love, libpb, libhttps and app metadata
         run: |
           # 1. Embed game.love
           mkdir -p love-android/app/src/embed/assets
@@ -115,7 +121,13 @@ jobs:
           cp android/lua-modules/libpb/Android.mk love-android/love/src/jni/lua-modules/libpb/
           cp build-pb-src/pb.c build-pb-src/pb.h love-android/love/src/jni/lua-modules/libpb/
 
-          # 3. Configure gradle.properties (replace app.name_byte_array with app.name)
+          # 3. Inject lua-https (libhttps.so + org.love2d.luahttps.LuaHTTPS) for native TLS/HTTPS Auto-Updater
+          mkdir -p love-android/love/src/jni/lua-modules/libhttps
+          cp -R build-lua-https/src build-lua-https/java.txt love-android/love/src/jni/lua-modules/libhttps/
+          cp android/lua-modules/libhttps/Android.mk love-android/love/src/jni/lua-modules/libhttps/Android.mk
+          printf '\n-keep class org.love2d.luahttps.** { *; }\n' >> love-android/love/proguard-rules.pro
+
+          # 4. Configure gradle.properties (replace app.name_byte_array with app.name)
           sed -i '/^app\.name_byte_array=/d' love-android/gradle.properties
           sed -i '/^app\.name=/d' love-android/gradle.properties
           sed -i 's|^app\.application_id=.*|app.application_id=org.loci2d.arena|' love-android/gradle.properties
@@ -179,7 +191,22 @@ jobs:
             "$BUILD_TOOLS_DIR/apksigner" verify "$OUT_APK"
           fi
 
-          (cd release-assets && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          cp dist/game.love release-assets/game.love
+          APK_FILENAME="$(basename "$OUT_APK")"
+          RELEASE_BASE_URL="https://github.com/${{ github.repository }}/releases/download/${{ steps.meta.outputs.tag }}"
+          LOVE_SHA256="$(sha256sum release-assets/game.love | awk '{print $1}')"
+          LOVE_SIZE="$(wc -c < release-assets/game.love | tr -d '[:space:]')"
+          APK_SHA256="$(sha256sum "$OUT_APK" | awk '{print $1}')"
+
+          VERSION_NAME="$VERSION_NAME" \
+          RELEASE_BASE_URL="$RELEASE_BASE_URL" \
+          APK_FILENAME="$APK_FILENAME" \
+          LOVE_SHA256="$LOVE_SHA256" \
+          LOVE_SIZE="$LOVE_SIZE" \
+          APK_SHA256="$APK_SHA256" \
+          python3 -c 'import json, os; open("release-assets/version.json", "w").write(json.dumps({"version": os.environ["VERSION_NAME"], "url": os.environ["RELEASE_BASE_URL"] + "/game.love", "sha256": os.environ["LOVE_SHA256"], "size": int(os.environ["LOVE_SIZE"]), "min_native_abi": 1, "apk_url": os.environ["RELEASE_BASE_URL"] + "/" + os.environ["APK_FILENAME"], "apk_sha256": os.environ["APK_SHA256"], "notes": "Loci Arena v" + os.environ["VERSION_NAME"]}, indent=2) + "\n")'
+
+          (cd release-assets && sha256sum *.apk *.love > SHA256SUMS.txt && cat SHA256SUMS.txt)
           echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK Artifact

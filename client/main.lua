@@ -4,6 +4,12 @@
 package.path = package.path .. ";./loci2d/?.lua;./loci2d/lib/?.lua;./client/loci2d/?.lua;./client/loci2d/lib/?.lua;./src/?.lua;./client/src/?.lua;./?.lua;./lib/?.lua"
 package.cpath = package.cpath .. ";./loci2d/lib/?.so;./loci2d/?.so;./client/loci2d/lib/?.so;./client/loci2d/?.so;./?.so;./lib/?.so"
 
+local Version = require("src.version")
+local OtaBootstrap = require("src.ota_bootstrap")
+if OtaBootstrap.try_boot(Version.EMBEDDED_VERSION, _G.arg) then
+    return
+end
+
 local ok, loci = pcall(require, "loci_client")
 if not ok then
     ok, loci = pcall(require, "loci2d.loci_client")
@@ -24,6 +30,8 @@ local SkillRanges = require("src.skill_ranges")
 local AutoAim = require("src.auto_aim")
 local SessionStore = require("src.session_store")
 local ConnectScreen = require("src.ui.connect_screen")
+local AutoUpdater = require("src.auto_updater")
+local UpdaterScreen = require("src.ui.updater_screen")
 local VfxSystem = require("src.vfx_system")
 local BASE_GAME_WIDTH, BASE_GAME_HEIGHT = 1280, 720
 local GAME_WIDTH, GAME_HEIGHT = BASE_GAME_WIDTH, BASE_GAME_HEIGHT
@@ -38,8 +46,12 @@ local SERVER_PORT = tonumber(os.getenv("LOCI_SERVER_PORT")) or 8080
 local CONNECT_TIMEOUT_SEC = 6.0
 
 -- UI & State variables
-local client_state = "in_game" -- "connect_screen" | "connecting" | "in_game"
+local client_state = "in_game" -- "updating" | "connect_screen" | "connecting" | "in_game"
 local is_mobile_os = false
+local auto_updater = nil
+local startup_force_connect_ui = false
+local startup_default_name = "Player"
+local server_version_verified = false
 local current_server_ip = SERVER_IP
 local current_server_port = SERVER_PORT
 local current_player_name = nil
@@ -687,6 +699,7 @@ local function update_viewport_layout(win_w, win_h)
     virtual_joystick.update_with_game_dimensions(GAME_WIDTH, GAME_HEIGHT, safe_insets)
     virtual_joystick.set_hud_state({ safe_top = get_safe_top_virtual() })
     ConnectScreen.set_viewport(GAME_WIDTH, GAME_HEIGHT)
+    UpdaterScreen.set_viewport(GAME_WIDTH, GAME_HEIGHT)
 end
 
 local function start_network_connection(ip, port, player_name, resume_token, use_ui_flow)
@@ -694,6 +707,7 @@ local function start_network_connection(ip, port, player_name, resume_token, use
     current_server_port = tonumber(port) or 8080
     current_player_name = player_name
     last_saved_session_token = nil
+    server_version_verified = false
 
     SessionStore.save_connection(current_server_ip, current_server_port, current_player_name)
 
@@ -741,6 +755,7 @@ local function return_to_connect_screen(status_msg, is_error)
     end
     SessionStore.clear_session_token()
     last_saved_session_token = nil
+    server_version_verified = false
     AudioSystem.stop_bgm()
     virtual_joystick.reset()
     clear_keyboard_aim()
@@ -750,6 +765,32 @@ local function return_to_connect_screen(status_msg, is_error)
     client_state = "connect_screen"
     ConnectScreen.set_can_resume(false)
     ConnectScreen.set_status(status_msg or "", is_error == true, false)
+end
+
+local function proceed_after_updater(open_ui_override, status_msg, is_error)
+    ConnectScreen.set_version_label(Version.get_display_label())
+    if is_mobile_os or startup_force_connect_ui or open_ui_override then
+        client_state = "connect_screen"
+        if status_msg and status_msg ~= "" then
+            ConnectScreen.set_status(status_msg, is_error == true, false)
+        end
+    else
+        start_network_connection(SERVER_IP, SERVER_PORT, startup_default_name, nil, false)
+    end
+end
+
+local function trigger_manual_update_check()
+    if not auto_updater then return end
+    ConnectScreen.set_update_recommended(false)
+    client_state = "updating"
+    auto_updater.on_complete = function(reason)
+        local msg = nil
+        if reason == "up_to_date" then
+            msg = "Cliente ja esta na versao mais recente (" .. Version.get_display_label() .. ")."
+        end
+        proceed_after_updater(true, msg, false)
+    end
+    auto_updater:start_check({ allow_auto_fallback = false })
 end
 
 local function request_swap_hero()
@@ -807,14 +848,18 @@ function love.load(arg)
     local default_name = "Player_" .. random_suffix
 
     local force_connect_ui = (os.getenv("LOCI_CONNECT_UI") == "1")
+    local disable_auto_update = (os.getenv("LOCI_AUTO_UPDATE") == "0")
     if type(arg) == "table" then
         for _, v in ipairs(arg) do
             if v == "--connect-ui" then
                 force_connect_ui = true
-                break
+            elseif v == "--no-update" then
+                disable_auto_update = true
             end
         end
     end
+    startup_force_connect_ui = force_connect_ui
+    startup_default_name = default_name
 
     local saved_cfg = SessionStore.load()
     local can_resume_saved = SessionStore.has_valid_token(saved_cfg, 30)
@@ -823,25 +868,53 @@ function love.load(arg)
         initial_port = tonumber(os.getenv("LOCI_SERVER_PORT")) or saved_cfg.last_port or SERVER_PORT,
         initial_name = saved_cfg.player_name or default_name,
         can_resume = can_resume_saved,
+        version_label = Version.get_display_label(),
         on_connect = function(ip, port, name)
             SessionStore.clear_session_token()
             ConnectScreen.set_can_resume(false)
+            ConnectScreen.set_update_recommended(false)
             start_network_connection(ip, port, name, nil, true)
         end,
         on_resume = function(ip, port, name)
             local cfg = SessionStore.load()
             local token = (cfg.session_host == ip and cfg.session_port == tonumber(port)) and cfg.session_token or nil
+            ConnectScreen.set_update_recommended(false)
             start_network_connection(ip, port, name, token, true)
+        end,
+        on_check_update = function()
+            trigger_manual_update_check()
         end,
     })
 
-    if is_mobile_os or force_connect_ui then
+    local has_threads = (love and love.thread and type(love.thread.newThread) == "function")
+    local just_applied_ota = (type(_G.__LOCI_OTA_ACTIVE) == "table" and _G.__LOCI_OTA_ACTIVE.just_applied == true)
+    auto_updater = AutoUpdater.new({
+        current_version = Version.get_active_version(),
+        allow_auto_fallback = true,
+        on_complete = function(reason)
+            local banner = nil
+            if reason == "offline_fallback" then
+                banner = "Sem conexao com servidor de atualizacoes. Rodando " .. Version.get_display_label() .. "."
+            end
+            proceed_after_updater(false, banner, false)
+        end,
+    })
+
+    if just_applied_ota then
+        _G.__LOCI_OTA_ACTIVE.just_applied = false
+        proceed_after_updater(
+            is_mobile_os or force_connect_ui,
+            "Atualizado automaticamente para " .. Version.get_display_label() .. "!",
+            false
+        )
+    elseif has_threads and not disable_auto_update then
+        client_state = "updating"
+        auto_updater:start_check({ allow_auto_fallback = true })
+    elseif is_mobile_os or force_connect_ui then
         client_state = "connect_screen"
     else
         -- Fast-path desktop: conecta imediatamente sem abrir tela de IP
-        if not start_network_connection(SERVER_IP, SERVER_PORT, default_name, nil, false) then
-            return
-        end
+        start_network_connection(SERVER_IP, SERVER_PORT, default_name, nil, false)
     end
 
     if loci.netcode then
@@ -1191,12 +1264,44 @@ local function cast_basic_attack(my_entity, now, use_button_gate)
 end
 
 function love.update(dt)
+    if client_state == "updating" then
+        UpdaterScreen.update(dt)
+        if auto_updater then
+            auto_updater:update(dt)
+        end
+        return
+    end
+
     if client_state == "connect_screen" then
         return
     end
 
     -- Process incoming network packets and smooth entity interpolation
     loci.update(dt)
+
+    local my_entity = loci.get_my_entity()
+
+    -- Gate de compatibilidade de versao cliente <-> servidor antes de permitir entrada/permanencia na partida
+    if not server_version_verified and loci._last_state_tick ~= nil then
+        local globals = (loci.get_globals and loci.get_globals()) or loci.globals
+        local ent_srv_ver = my_entity and ((my_entity.get and my_entity:get("server_version"))
+            or my_entity.server_version
+            or (my_entity.properties and my_entity.properties["server_version"]))
+        local compat_ok, req_ver, compat_err = AutoUpdater.check_server_compatibility(
+            Version.get_active_version(),
+            globals,
+            ent_srv_ver
+        )
+        if not compat_ok then
+            print("[Client] " .. tostring(compat_err))
+            ConnectScreen.set_update_recommended(true)
+            return_to_connect_screen(compat_err, true)
+            return
+        elseif req_ver ~= nil then
+            server_version_verified = true
+            print("[Client] Versao compativel com o servidor (v" .. tostring(req_ver) .. ").")
+        end
+    end
 
     if loci.get_session_token then
         local token = loci.get_session_token()
@@ -1207,7 +1312,6 @@ function love.update(dt)
         end
     end
 
-    local my_entity = loci.get_my_entity()
     if client_state == "connecting" then
         if my_entity then
             client_state = "in_game"
@@ -1453,6 +1557,10 @@ local function cycle_netcode_preset(field, presets)
 end
 
 function love.keypressed(key)
+    if client_state == "updating" then
+        UpdaterScreen.keypressed(key, auto_updater)
+        return
+    end
     if client_state ~= "in_game" then
         ConnectScreen.keypressed(key)
         return
@@ -1505,7 +1613,7 @@ function love.keypressed(key)
 end
 
 function love.textinput(text)
-    if client_state ~= "in_game" then
+    if client_state == "connect_screen" or client_state == "connecting" then
         ConnectScreen.textinput(text)
     end
 end
@@ -1526,6 +1634,10 @@ end
 -- Touch handlers para joysticks virtuais e tela de conexão
 -- No Love2D 11.x, love.touchpressed/touchmoved já recebem x, y em coordenadas da janela (0..W, 0..H).
 function love.touchpressed(id, x, y, dx, dy, pressure)
+    if client_state == "updating" then
+        local gx, gy = push:toGame(x, y)
+        return UpdaterScreen.handle_press(gx, gy, auto_updater)
+    end
     if client_state ~= "in_game" then
         local gx, gy = push:toGame(x, y)
         return ConnectScreen.handle_press(gx, gy)
@@ -1547,6 +1659,13 @@ end
 -- Mouse habilitado na tela de conexão, na barra HUD superior e nos botões virtuais de skill (sem joystick de movimento/mira na arena)
 function love.mousepressed(x, y, button, istouch, presses)
     if istouch then return end
+    if client_state == "updating" then
+        if button == 1 then
+            local gx, gy = push:toGame(x, y)
+            return UpdaterScreen.handle_press(gx, gy, auto_updater)
+        end
+        return false
+    end
     if client_state ~= "in_game" then
         if button == 1 then
             local gx, gy = push:toGame(x, y)
@@ -1644,7 +1763,7 @@ local function draw_combat_hud(my_entity)
         love.graphics.setColor(0, 0, 0, 0.55)
         love.graphics.rectangle("fill", info_x, info_y, 680, 52, 6, 6)
         love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.print("Loci Arena", info_x + 10, info_y + 7)
+        love.graphics.print("Loci Arena " .. Version.get_display_label(), info_x + 10, info_y + 7)
         love.graphics.setColor(0.7, 0.7, 0.85, 1)
         love.graphics.print(connection_status, info_x + 10, info_y + 24)
         love.graphics.setColor(1, 1, 1, 0.75)
@@ -1840,6 +1959,11 @@ function love.draw()
     push:start()
 
     local sw, sh = GAME_WIDTH, GAME_HEIGHT
+    if client_state == "updating" then
+        UpdaterScreen.draw(sw, sh, auto_updater and auto_updater:get_snapshot() or nil)
+        push:finish()
+        return
+    end
     if client_state ~= "in_game" then
         ConnectScreen.draw(sw, sh)
         push:finish()
@@ -2494,6 +2618,9 @@ end
 
 function love.quit()
     print("[Client] Closing connection...")
+    if auto_updater and auto_updater._wait_worker then
+        auto_updater:_wait_worker()
+    end
     AudioSystem.stop_bgm()
     if loci.quit then
         loci.quit()

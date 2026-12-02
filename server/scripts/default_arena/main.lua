@@ -63,6 +63,7 @@ local ZoneSystem = require("systems.zone_system")
 local SlowZone = require("systems.slow_zone")
 local RespawnSystem = require("respawn_system")
 local ArenaObstacles = require("data.arena_obstacles")
+local GameVersion = require("core.game_version")
 
 -- Multiplicador de velocidade ativo (ex.: ultimate Bastion Overload do Enchanter)
 local function get_speed_boost_mult(entity_id, current_tick)
@@ -474,11 +475,15 @@ function on_tick(current_tick)
 end
 
 function on_init()
+    -- Publica versao exigida pelo servidor nos globals do snapshot autoritativo
+    GameVersion.publish_globals()
     -- Inicializa obstáculos da arena
     ArenaObstacles.initialize()
 end
 
 function on_player_join(entity_id)
+    GameVersion.publish_globals()
+    GameVersion.stamp_player(entity_id)
     -- Proteção contra chamadas duplicadas ([Join] inicial seguido por [Session] re-joined)
     local existing_record = connected_players[entity_id]
     local existing_prop_team = (Loci and Loci.get_entity_property) and Loci.get_entity_property(entity_id, "team") or nil

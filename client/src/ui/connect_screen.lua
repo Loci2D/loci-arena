@@ -18,8 +18,11 @@ local state = {
     is_error = false,
     is_connecting = false,
     can_resume = false,
+    version_label = "",
+    update_recommended = false,
     on_connect = nil,
     on_resume = nil,
+    on_check_update = nil,
 }
 
 local fonts = {
@@ -61,6 +64,7 @@ local function recompute_layout(sw, sh)
         name_input = { x = CARD_X + 36,  y = CARD_Y + 242, w = 668, h = 44 },
         btn_connect = { x = CARD_X + 36,  y = CARD_Y + 362, w = 320, h = 50 },
         btn_resume  = { x = CARD_X + 384, y = CARD_Y + 362, w = 320, h = 50 },
+        btn_update  = { x = CARD_X + CARD_W - 168, y = CARD_Y + 20, w = 132, h = 32 },
     }
 end
 
@@ -91,9 +95,20 @@ function ConnectScreen.init(opts)
     state.is_error = opts.is_error == true
     state.is_connecting = false
     state.can_resume = opts.can_resume == true
+    state.version_label = tostring(opts.version_label or "")
+    state.update_recommended = opts.update_recommended == true
     state.on_connect = opts.on_connect
     state.on_resume = opts.on_resume
+    state.on_check_update = opts.on_check_update
     set_text_input(false)
+end
+
+function ConnectScreen.set_version_label(label)
+    state.version_label = tostring(label or "")
+end
+
+function ConnectScreen.set_update_recommended(recommended)
+    state.update_recommended = recommended == true
 end
 
 function ConnectScreen.set_status(msg, is_error, is_connecting)
@@ -154,6 +169,13 @@ end
 
 function ConnectScreen.handle_press(gx, gy)
     if not gx or not gy then return false end
+
+    if state.on_check_update and RECTS.btn_update and point_in_rect(gx, gy, RECTS.btn_update) then
+        state.active_field = nil
+        set_text_input(false)
+        state.on_check_update()
+        return true
+    end
 
     for i, preset in ipairs(PRESETS) do
         if point_in_rect(gx, gy, RECTS.presets[i]) then
@@ -301,6 +323,30 @@ function ConnectScreen.draw(sw, sh)
     love.graphics.setFont(fonts.title)
     love.graphics.setColor(0.95, 0.95, 1, 1)
     love.graphics.printf("LOCI ARENA", CARD_X, CARD_Y + 22, CARD_W, "center")
+
+    -- Badge de versao ativa (canto superior esquerdo do card)
+    if state.version_label ~= "" then
+        love.graphics.setFont(fonts.small)
+        love.graphics.setColor(0.55, 0.80, 0.95, 0.92)
+        love.graphics.print(state.version_label, CARD_X + 36, CARD_Y + 29)
+    end
+
+    -- Botao compacto Verificar Atualizacao (canto superior direito do card)
+    if state.on_check_update and RECTS.btn_update then
+        local bu = RECTS.btn_update
+        if state.update_recommended then
+            love.graphics.setColor(0.88, 0.48, 0.14, 0.98)
+        else
+            love.graphics.setColor(0.18, 0.25, 0.38, 0.95)
+        end
+        love.graphics.rectangle("fill", bu.x, bu.y, bu.w, bu.h, 6, 6)
+        love.graphics.setColor(state.update_recommended and {1.0, 0.78, 0.30, 1} or {0.38, 0.55, 0.80, 0.9})
+        love.graphics.setLineWidth(1)
+        love.graphics.rectangle("line", bu.x, bu.y, bu.w, bu.h, 6, 6)
+        love.graphics.setFont(fonts.small)
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.printf(state.update_recommended and "ATUALIZAR!" or "Atualizar", bu.x, bu.y + 9, bu.w, "center")
+    end
 
     love.graphics.setFont(fonts.small)
     love.graphics.setColor(0.65, 0.72, 0.85, 1)
