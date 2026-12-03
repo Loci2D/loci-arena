@@ -24,6 +24,7 @@ UNIT_SUITES=(
     "tests/test_skills_and_combat_flow.lua"
     "tests/test_movement_sync.lua"
     "tests/test_client_modules.lua"
+    "tests/test_sprite_anim.lua"
 )
 
 SDK_SUITES=(

@@ -1,0 +1,860 @@
+{
+ "group_id": "29683092-1797-48e0-8213-64d58acfd430",
+ "states": [
+  {
+   "character": {
+    "id": "90ec0d60-3467-45bf-ab38-e3ffc0a289b7",
+    "name": "Rotacao",
+    "prompt": "Uma elfa maga da classe healer, com roupas com tons de verde, com um cajado com um elemento que simbolizasse a cura, seus cabelos são verdes pasteis sem trancas e ela usa uma manta fechada que cobre todo o corpo com mosaicos verdes e seus olhos são verdes só que mais claros, que fique mais parecido com os personagens que estão no projeto.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-11-26T19:43:55.380552+00:00"
+   },
+   "folder": "Rotacao",
+   "frames": {
+    "rotations": {
+     "north": "Rotacao/rotations/north.png",
+     "south": "Rotacao/rotations/south.png",
+     "east": "Rotacao/rotations/east.png",
+     "west": "Rotacao/rotations/west.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {}
+   }
+  },
+  {
+   "character": {
+    "id": "90ec0d60-3467-45bf-ab38-e3ffc0a289b7",
+    "name": "andando",
+    "prompt": "Uma elfa maga da classe healer, com roupas com tons de verde, com um cajado com um elemento que simbolizasse a cura, seus cabelos são verdes pasteis sem trancas e ela usa uma manta fechada que cobre todo o corpo com mosaicos verdes e seus olhos são verdes só que mais claros, que fique mais parecido com os personagens que estão no projeto.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-11-26T19:43:55.380552+00:00"
+   },
+   "folder": "andando",
+   "frames": {
+    "rotations": {
+     "north": "Rotacao/rotations/north.png",
+     "south": "Rotacao/rotations/south.png",
+     "east": "Rotacao/rotations/east.png",
+     "west": "Rotacao/rotations/west.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {
+     "andando": {
+      "north-west": [
+       "andando/animations/andando/north-west/frame_000.png",
+       "andando/animations/andando/north-west/frame_001.png",
+       "andando/animations/andando/north-west/frame_002.png",
+       "andando/animations/andando/north-west/frame_003.png",
+       "andando/animations/andando/north-west/frame_004.png",
+       "andando/animations/andando/north-west/frame_005.png",
+       "andando/animations/andando/north-west/frame_006.png",
+       "andando/animations/andando/north-west/frame_007.png"
+      ],
+      "north-east": [
+       "andando/animations/andando/north-east/frame_000.png",
+       "andando/animations/andando/north-east/frame_001.png",
+       "andando/animations/andando/north-east/frame_002.png",
+       "andando/animations/andando/north-east/frame_003.png",
+       "andando/animations/andando/north-east/frame_004.png",
+       "andando/animations/andando/north-east/frame_005.png",
+       "andando/animations/andando/north-east/frame_006.png",
+       "andando/animations/andando/north-east/frame_007.png"
+      ],
+      "west": [
+       "andando/animations/andando/west/frame_000.png",
+       "andando/animations/andando/west/frame_001.png",
+       "andando/animations/andando/west/frame_002.png",
+       "andando/animations/andando/west/frame_003.png",
+       "andando/animations/andando/west/frame_004.png",
+       "andando/animations/andando/west/frame_005.png",
+       "andando/animations/andando/west/frame_006.png",
+       "andando/animations/andando/west/frame_007.png"
+      ],
+      "east": [
+       "andando/animations/andando/east/frame_000.png",
+       "andando/animations/andando/east/frame_001.png",
+       "andando/animations/andando/east/frame_002.png",
+       "andando/animations/andando/east/frame_003.png",
+       "andando/animations/andando/east/frame_004.png",
+       "andando/animations/andando/east/frame_005.png",
+       "andando/animations/andando/east/frame_006.png",
+       "andando/animations/andando/east/frame_007.png"
+      ],
+      "north": [
+       "andando/animations/andando/north/frame_000.png",
+       "andando/animations/andando/north/frame_001.png",
+       "andando/animations/andando/north/frame_002.png",
+       "andando/animations/andando/north/frame_003.png",
+       "andando/animations/andando/north/frame_004.png",
+       "andando/animations/andando/north/frame_005.png",
+       "andando/animations/andando/north/frame_006.png",
+       "andando/animations/andando/north/frame_007.png"
+      ],
+      "south": [
+       "andando/animations/andando/south/frame_000.png",
+       "andando/animations/andando/south/frame_001.png",
+       "andando/animations/andando/south/frame_002.png",
+       "andando/animations/andando/south/frame_003.png",
+       "andando/animations/andando/south/frame_004.png",
+       "andando/animations/andando/south/frame_005.png",
+       "andando/animations/andando/south/frame_006.png",
+       "andando/animations/andando/south/frame_007.png"
+      ],
+      "south-east": [
+       "andando/animations/andando/south-east/frame_000.png",
+       "andando/animations/andando/south-east/frame_001.png",
+       "andando/animations/andando/south-east/frame_002.png",
+       "andando/animations/andando/south-east/frame_003.png",
+       "andando/animations/andando/south-east/frame_004.png",
+       "andando/animations/andando/south-east/frame_005.png",
+       "andando/animations/andando/south-east/frame_006.png",
+       "andando/animations/andando/south-east/frame_007.png"
+      ],
+      "south-west": [
+       "andando/animations/andando/south-west/frame_000.png",
+       "andando/animations/andando/south-west/frame_001.png",
+       "andando/animations/andando/south-west/frame_002.png",
+       "andando/animations/andando/south-west/frame_003.png",
+       "andando/animations/andando/south-west/frame_004.png",
+       "andando/animations/andando/south-west/frame_005.png",
+       "andando/animations/andando/south-west/frame_006.png",
+       "andando/animations/andando/south-west/frame_007.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "90ec0d60-3467-45bf-ab38-e3ffc0a289b7",
+    "name": "correndo",
+    "prompt": "Uma elfa maga da classe healer, com roupas com tons de verde, com um cajado com um elemento que simbolizasse a cura, seus cabelos são verdes pasteis sem trancas e ela usa uma manta fechada que cobre todo o corpo com mosaicos verdes e seus olhos são verdes só que mais claros, que fique mais parecido com os personagens que estão no projeto.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-11-26T19:43:55.380552+00:00"
+   },
+   "folder": "correndo",
+   "frames": {
+    "rotations": {
+     "north": "Rotacao/rotations/north.png",
+     "south": "Rotacao/rotations/south.png",
+     "east": "Rotacao/rotations/east.png",
+     "west": "Rotacao/rotations/west.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {
+     "correndo": {
+      "north-west": [
+       "correndo/animations/correndo/north-west/frame_000.png",
+       "correndo/animations/correndo/north-west/frame_001.png",
+       "correndo/animations/correndo/north-west/frame_002.png",
+       "correndo/animations/correndo/north-west/frame_003.png",
+       "correndo/animations/correndo/north-west/frame_004.png",
+       "correndo/animations/correndo/north-west/frame_005.png",
+       "correndo/animations/correndo/north-west/frame_006.png",
+       "correndo/animations/correndo/north-west/frame_007.png"
+      ],
+      "north-east": [
+       "correndo/animations/correndo/north-east/frame_000.png",
+       "correndo/animations/correndo/north-east/frame_001.png",
+       "correndo/animations/correndo/north-east/frame_002.png",
+       "correndo/animations/correndo/north-east/frame_003.png",
+       "correndo/animations/correndo/north-east/frame_004.png",
+       "correndo/animations/correndo/north-east/frame_005.png",
+       "correndo/animations/correndo/north-east/frame_006.png",
+       "correndo/animations/correndo/north-east/frame_007.png"
+      ],
+      "west": [
+       "correndo/animations/correndo/west/frame_000.png",
+       "correndo/animations/correndo/west/frame_001.png",
+       "correndo/animations/correndo/west/frame_002.png",
+       "correndo/animations/correndo/west/frame_003.png",
+       "correndo/animations/correndo/west/frame_004.png",
+       "correndo/animations/correndo/west/frame_005.png",
+       "correndo/animations/correndo/west/frame_006.png",
+       "correndo/animations/correndo/west/frame_007.png"
+      ],
+      "east": [
+       "correndo/animations/correndo/east/frame_000.png",
+       "correndo/animations/correndo/east/frame_001.png",
+       "correndo/animations/correndo/east/frame_002.png",
+       "correndo/animations/correndo/east/frame_003.png",
+       "correndo/animations/correndo/east/frame_004.png",
+       "correndo/animations/correndo/east/frame_005.png",
+       "correndo/animations/correndo/east/frame_006.png",
+       "correndo/animations/correndo/east/frame_007.png"
+      ],
+      "north": [
+       "correndo/animations/correndo/north/frame_000.png",
+       "correndo/animations/correndo/north/frame_001.png",
+       "correndo/animations/correndo/north/frame_002.png",
+       "correndo/animations/correndo/north/frame_003.png",
+       "correndo/animations/correndo/north/frame_004.png",
+       "correndo/animations/correndo/north/frame_005.png",
+       "correndo/animations/correndo/north/frame_006.png",
+       "correndo/animations/correndo/north/frame_007.png"
+      ],
+      "south": [
+       "correndo/animations/correndo/south/frame_000.png",
+       "correndo/animations/correndo/south/frame_001.png",
+       "correndo/animations/correndo/south/frame_002.png",
+       "correndo/animations/correndo/south/frame_003.png",
+       "correndo/animations/correndo/south/frame_004.png",
+       "correndo/animations/correndo/south/frame_005.png",
+       "correndo/animations/correndo/south/frame_006.png",
+       "correndo/animations/correndo/south/frame_007.png"
+      ],
+      "south-east": [
+       "correndo/animations/correndo/south-east/frame_000.png",
+       "correndo/animations/correndo/south-east/frame_001.png",
+       "correndo/animations/correndo/south-east/frame_002.png",
+       "correndo/animations/correndo/south-east/frame_003.png",
+       "correndo/animations/correndo/south-east/frame_004.png",
+       "correndo/animations/correndo/south-east/frame_005.png",
+       "correndo/animations/correndo/south-east/frame_006.png",
+       "correndo/animations/correndo/south-east/frame_007.png"
+      ],
+      "south-west": [
+       "correndo/animations/correndo/south-west/frame_000.png",
+       "correndo/animations/correndo/south-west/frame_001.png",
+       "correndo/animations/correndo/south-west/frame_002.png",
+       "correndo/animations/correndo/south-west/frame_003.png",
+       "correndo/animations/correndo/south-west/frame_004.png",
+       "correndo/animations/correndo/south-west/frame_005.png",
+       "correndo/animations/correndo/south-west/frame_006.png",
+       "correndo/animations/correndo/south-west/frame_007.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "90ec0d60-3467-45bf-ab38-e3ffc0a289b7",
+    "name": "Habilidade_1",
+    "prompt": "Uma elfa maga da classe healer, com roupas com tons de verde, com um cajado com um elemento que simbolizasse a cura, seus cabelos são verdes pasteis sem trancas e ela usa uma manta fechada que cobre todo o corpo com mosaicos verdes e seus olhos são verdes só que mais claros, que fique mais parecido com os personagens que estão no projeto.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-11-26T19:43:55.380552+00:00"
+   },
+   "folder": "Habilidade_1",
+   "frames": {
+    "rotations": {
+     "north": "Rotacao/rotations/north.png",
+     "south": "Rotacao/rotations/south.png",
+     "east": "Rotacao/rotations/east.png",
+     "west": "Rotacao/rotations/west.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {
+     "Habilidade_1": {
+      "north-west": [
+       "Habilidade_1/animations/Habilidade_1/north-west/frame_000.png",
+       "Habilidade_1/animations/Habilidade_1/north-west/frame_001.png",
+       "Habilidade_1/animations/Habilidade_1/north-west/frame_002.png",
+       "Habilidade_1/animations/Habilidade_1/north-west/frame_003.png",
+       "Habilidade_1/animations/Habilidade_1/north-west/frame_004.png",
+       "Habilidade_1/animations/Habilidade_1/north-west/frame_005.png",
+       "Habilidade_1/animations/Habilidade_1/north-west/frame_006.png",
+       "Habilidade_1/animations/Habilidade_1/north-west/frame_007.png",
+       "Habilidade_1/animations/Habilidade_1/north-west/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_1/animations/Habilidade_1/north-east/frame_000.png",
+       "Habilidade_1/animations/Habilidade_1/north-east/frame_001.png",
+       "Habilidade_1/animations/Habilidade_1/north-east/frame_002.png",
+       "Habilidade_1/animations/Habilidade_1/north-east/frame_003.png",
+       "Habilidade_1/animations/Habilidade_1/north-east/frame_004.png",
+       "Habilidade_1/animations/Habilidade_1/north-east/frame_005.png",
+       "Habilidade_1/animations/Habilidade_1/north-east/frame_006.png",
+       "Habilidade_1/animations/Habilidade_1/north-east/frame_007.png",
+       "Habilidade_1/animations/Habilidade_1/north-east/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_1/animations/Habilidade_1/west/frame_000.png",
+       "Habilidade_1/animations/Habilidade_1/west/frame_001.png",
+       "Habilidade_1/animations/Habilidade_1/west/frame_002.png",
+       "Habilidade_1/animations/Habilidade_1/west/frame_003.png",
+       "Habilidade_1/animations/Habilidade_1/west/frame_004.png",
+       "Habilidade_1/animations/Habilidade_1/west/frame_005.png",
+       "Habilidade_1/animations/Habilidade_1/west/frame_006.png",
+       "Habilidade_1/animations/Habilidade_1/west/frame_007.png",
+       "Habilidade_1/animations/Habilidade_1/west/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_1/animations/Habilidade_1/east/frame_000.png",
+       "Habilidade_1/animations/Habilidade_1/east/frame_001.png",
+       "Habilidade_1/animations/Habilidade_1/east/frame_002.png",
+       "Habilidade_1/animations/Habilidade_1/east/frame_003.png",
+       "Habilidade_1/animations/Habilidade_1/east/frame_004.png",
+       "Habilidade_1/animations/Habilidade_1/east/frame_005.png",
+       "Habilidade_1/animations/Habilidade_1/east/frame_006.png",
+       "Habilidade_1/animations/Habilidade_1/east/frame_007.png",
+       "Habilidade_1/animations/Habilidade_1/east/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_1/animations/Habilidade_1/north/frame_000.png",
+       "Habilidade_1/animations/Habilidade_1/north/frame_001.png",
+       "Habilidade_1/animations/Habilidade_1/north/frame_002.png",
+       "Habilidade_1/animations/Habilidade_1/north/frame_003.png",
+       "Habilidade_1/animations/Habilidade_1/north/frame_004.png",
+       "Habilidade_1/animations/Habilidade_1/north/frame_005.png",
+       "Habilidade_1/animations/Habilidade_1/north/frame_006.png",
+       "Habilidade_1/animations/Habilidade_1/north/frame_007.png",
+       "Habilidade_1/animations/Habilidade_1/north/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_1/animations/Habilidade_1/south/frame_000.png",
+       "Habilidade_1/animations/Habilidade_1/south/frame_001.png",
+       "Habilidade_1/animations/Habilidade_1/south/frame_002.png",
+       "Habilidade_1/animations/Habilidade_1/south/frame_003.png",
+       "Habilidade_1/animations/Habilidade_1/south/frame_004.png",
+       "Habilidade_1/animations/Habilidade_1/south/frame_005.png",
+       "Habilidade_1/animations/Habilidade_1/south/frame_006.png",
+       "Habilidade_1/animations/Habilidade_1/south/frame_007.png",
+       "Habilidade_1/animations/Habilidade_1/south/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_1/animations/Habilidade_1/south-east/frame_000.png",
+       "Habilidade_1/animations/Habilidade_1/south-east/frame_001.png",
+       "Habilidade_1/animations/Habilidade_1/south-east/frame_002.png",
+       "Habilidade_1/animations/Habilidade_1/south-east/frame_003.png",
+       "Habilidade_1/animations/Habilidade_1/south-east/frame_004.png",
+       "Habilidade_1/animations/Habilidade_1/south-east/frame_005.png",
+       "Habilidade_1/animations/Habilidade_1/south-east/frame_006.png",
+       "Habilidade_1/animations/Habilidade_1/south-east/frame_007.png",
+       "Habilidade_1/animations/Habilidade_1/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_1/animations/Habilidade_1/south-west/frame_000.png",
+       "Habilidade_1/animations/Habilidade_1/south-west/frame_001.png",
+       "Habilidade_1/animations/Habilidade_1/south-west/frame_002.png",
+       "Habilidade_1/animations/Habilidade_1/south-west/frame_003.png",
+       "Habilidade_1/animations/Habilidade_1/south-west/frame_004.png",
+       "Habilidade_1/animations/Habilidade_1/south-west/frame_005.png",
+       "Habilidade_1/animations/Habilidade_1/south-west/frame_006.png",
+       "Habilidade_1/animations/Habilidade_1/south-west/frame_007.png",
+       "Habilidade_1/animations/Habilidade_1/south-west/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "90ec0d60-3467-45bf-ab38-e3ffc0a289b7",
+    "name": "Habilidade_2",
+    "prompt": "Uma elfa maga da classe healer, com roupas com tons de verde, com um cajado com um elemento que simbolizasse a cura, seus cabelos são verdes pasteis sem trancas e ela usa uma manta fechada que cobre todo o corpo com mosaicos verdes e seus olhos são verdes só que mais claros, que fique mais parecido com os personagens que estão no projeto.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-11-26T19:43:55.380552+00:00"
+   },
+   "folder": "Habilidade_2",
+   "frames": {
+    "rotations": {
+     "north": "Rotacao/rotations/north.png",
+     "south": "Rotacao/rotations/south.png",
+     "east": "Rotacao/rotations/east.png",
+     "west": "Rotacao/rotations/west.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {
+     "Habilidade_2": {
+      "north-west": [
+       "Habilidade_2/animations/Habilidade_2/north-west/frame_000.png",
+       "Habilidade_2/animations/Habilidade_2/north-west/frame_001.png",
+       "Habilidade_2/animations/Habilidade_2/north-west/frame_002.png",
+       "Habilidade_2/animations/Habilidade_2/north-west/frame_003.png",
+       "Habilidade_2/animations/Habilidade_2/north-west/frame_004.png",
+       "Habilidade_2/animations/Habilidade_2/north-west/frame_005.png",
+       "Habilidade_2/animations/Habilidade_2/north-west/frame_006.png",
+       "Habilidade_2/animations/Habilidade_2/north-west/frame_007.png",
+       "Habilidade_2/animations/Habilidade_2/north-west/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_2/animations/Habilidade_2/north-east/frame_000.png",
+       "Habilidade_2/animations/Habilidade_2/north-east/frame_001.png",
+       "Habilidade_2/animations/Habilidade_2/north-east/frame_002.png",
+       "Habilidade_2/animations/Habilidade_2/north-east/frame_003.png",
+       "Habilidade_2/animations/Habilidade_2/north-east/frame_004.png",
+       "Habilidade_2/animations/Habilidade_2/north-east/frame_005.png",
+       "Habilidade_2/animations/Habilidade_2/north-east/frame_006.png",
+       "Habilidade_2/animations/Habilidade_2/north-east/frame_007.png",
+       "Habilidade_2/animations/Habilidade_2/north-east/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_2/animations/Habilidade_2/west/frame_000.png",
+       "Habilidade_2/animations/Habilidade_2/west/frame_001.png",
+       "Habilidade_2/animations/Habilidade_2/west/frame_002.png",
+       "Habilidade_2/animations/Habilidade_2/west/frame_003.png",
+       "Habilidade_2/animations/Habilidade_2/west/frame_004.png",
+       "Habilidade_2/animations/Habilidade_2/west/frame_005.png",
+       "Habilidade_2/animations/Habilidade_2/west/frame_006.png",
+       "Habilidade_2/animations/Habilidade_2/west/frame_007.png",
+       "Habilidade_2/animations/Habilidade_2/west/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_2/animations/Habilidade_2/east/frame_000.png",
+       "Habilidade_2/animations/Habilidade_2/east/frame_001.png",
+       "Habilidade_2/animations/Habilidade_2/east/frame_002.png",
+       "Habilidade_2/animations/Habilidade_2/east/frame_003.png",
+       "Habilidade_2/animations/Habilidade_2/east/frame_004.png",
+       "Habilidade_2/animations/Habilidade_2/east/frame_005.png",
+       "Habilidade_2/animations/Habilidade_2/east/frame_006.png",
+       "Habilidade_2/animations/Habilidade_2/east/frame_007.png",
+       "Habilidade_2/animations/Habilidade_2/east/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_2/animations/Habilidade_2/north/frame_000.png",
+       "Habilidade_2/animations/Habilidade_2/north/frame_001.png",
+       "Habilidade_2/animations/Habilidade_2/north/frame_002.png",
+       "Habilidade_2/animations/Habilidade_2/north/frame_003.png",
+       "Habilidade_2/animations/Habilidade_2/north/frame_004.png",
+       "Habilidade_2/animations/Habilidade_2/north/frame_005.png",
+       "Habilidade_2/animations/Habilidade_2/north/frame_006.png",
+       "Habilidade_2/animations/Habilidade_2/north/frame_007.png",
+       "Habilidade_2/animations/Habilidade_2/north/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_2/animations/Habilidade_2/south/frame_000.png",
+       "Habilidade_2/animations/Habilidade_2/south/frame_001.png",
+       "Habilidade_2/animations/Habilidade_2/south/frame_002.png",
+       "Habilidade_2/animations/Habilidade_2/south/frame_003.png",
+       "Habilidade_2/animations/Habilidade_2/south/frame_004.png",
+       "Habilidade_2/animations/Habilidade_2/south/frame_005.png",
+       "Habilidade_2/animations/Habilidade_2/south/frame_006.png",
+       "Habilidade_2/animations/Habilidade_2/south/frame_007.png",
+       "Habilidade_2/animations/Habilidade_2/south/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_2/animations/Habilidade_2/south-east/frame_000.png",
+       "Habilidade_2/animations/Habilidade_2/south-east/frame_001.png",
+       "Habilidade_2/animations/Habilidade_2/south-east/frame_002.png",
+       "Habilidade_2/animations/Habilidade_2/south-east/frame_003.png",
+       "Habilidade_2/animations/Habilidade_2/south-east/frame_004.png",
+       "Habilidade_2/animations/Habilidade_2/south-east/frame_005.png",
+       "Habilidade_2/animations/Habilidade_2/south-east/frame_006.png",
+       "Habilidade_2/animations/Habilidade_2/south-east/frame_007.png",
+       "Habilidade_2/animations/Habilidade_2/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_2/animations/Habilidade_2/south-west/frame_000.png",
+       "Habilidade_2/animations/Habilidade_2/south-west/frame_001.png",
+       "Habilidade_2/animations/Habilidade_2/south-west/frame_002.png",
+       "Habilidade_2/animations/Habilidade_2/south-west/frame_003.png",
+       "Habilidade_2/animations/Habilidade_2/south-west/frame_004.png",
+       "Habilidade_2/animations/Habilidade_2/south-west/frame_005.png",
+       "Habilidade_2/animations/Habilidade_2/south-west/frame_006.png",
+       "Habilidade_2/animations/Habilidade_2/south-west/frame_007.png",
+       "Habilidade_2/animations/Habilidade_2/south-west/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "90ec0d60-3467-45bf-ab38-e3ffc0a289b7",
+    "name": "Habilidade_3",
+    "prompt": "Uma elfa maga da classe healer, com roupas com tons de verde, com um cajado com um elemento que simbolizasse a cura, seus cabelos são verdes pasteis sem trancas e ela usa uma manta fechada que cobre todo o corpo com mosaicos verdes e seus olhos são verdes só que mais claros, que fique mais parecido com os personagens que estão no projeto.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-11-26T19:43:55.380552+00:00"
+   },
+   "folder": "Habilidade_3",
+   "frames": {
+    "rotations": {
+     "north": "Rotacao/rotations/north.png",
+     "south": "Rotacao/rotations/south.png",
+     "east": "Rotacao/rotations/east.png",
+     "west": "Rotacao/rotations/west.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {
+     "Habilidade_3": {
+      "north-west": [
+       "Habilidade_3/animations/Habilidade_3/north-west/frame_000.png",
+       "Habilidade_3/animations/Habilidade_3/north-west/frame_001.png",
+       "Habilidade_3/animations/Habilidade_3/north-west/frame_002.png",
+       "Habilidade_3/animations/Habilidade_3/north-west/frame_003.png",
+       "Habilidade_3/animations/Habilidade_3/north-west/frame_004.png",
+       "Habilidade_3/animations/Habilidade_3/north-west/frame_005.png",
+       "Habilidade_3/animations/Habilidade_3/north-west/frame_006.png",
+       "Habilidade_3/animations/Habilidade_3/north-west/frame_007.png",
+       "Habilidade_3/animations/Habilidade_3/north-west/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_3/animations/Habilidade_3/north-east/frame_000.png",
+       "Habilidade_3/animations/Habilidade_3/north-east/frame_001.png",
+       "Habilidade_3/animations/Habilidade_3/north-east/frame_002.png",
+       "Habilidade_3/animations/Habilidade_3/north-east/frame_003.png",
+       "Habilidade_3/animations/Habilidade_3/north-east/frame_004.png",
+       "Habilidade_3/animations/Habilidade_3/north-east/frame_005.png",
+       "Habilidade_3/animations/Habilidade_3/north-east/frame_006.png",
+       "Habilidade_3/animations/Habilidade_3/north-east/frame_007.png",
+       "Habilidade_3/animations/Habilidade_3/north-east/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_3/animations/Habilidade_3/west/frame_000.png",
+       "Habilidade_3/animations/Habilidade_3/west/frame_001.png",
+       "Habilidade_3/animations/Habilidade_3/west/frame_002.png",
+       "Habilidade_3/animations/Habilidade_3/west/frame_003.png",
+       "Habilidade_3/animations/Habilidade_3/west/frame_004.png",
+       "Habilidade_3/animations/Habilidade_3/west/frame_005.png",
+       "Habilidade_3/animations/Habilidade_3/west/frame_006.png",
+       "Habilidade_3/animations/Habilidade_3/west/frame_007.png",
+       "Habilidade_3/animations/Habilidade_3/west/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_3/animations/Habilidade_3/east/frame_000.png",
+       "Habilidade_3/animations/Habilidade_3/east/frame_001.png",
+       "Habilidade_3/animations/Habilidade_3/east/frame_002.png",
+       "Habilidade_3/animations/Habilidade_3/east/frame_003.png",
+       "Habilidade_3/animations/Habilidade_3/east/frame_004.png",
+       "Habilidade_3/animations/Habilidade_3/east/frame_005.png",
+       "Habilidade_3/animations/Habilidade_3/east/frame_006.png",
+       "Habilidade_3/animations/Habilidade_3/east/frame_007.png",
+       "Habilidade_3/animations/Habilidade_3/east/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_3/animations/Habilidade_3/north/frame_000.png",
+       "Habilidade_3/animations/Habilidade_3/north/frame_001.png",
+       "Habilidade_3/animations/Habilidade_3/north/frame_002.png",
+       "Habilidade_3/animations/Habilidade_3/north/frame_003.png",
+       "Habilidade_3/animations/Habilidade_3/north/frame_004.png",
+       "Habilidade_3/animations/Habilidade_3/north/frame_005.png",
+       "Habilidade_3/animations/Habilidade_3/north/frame_006.png",
+       "Habilidade_3/animations/Habilidade_3/north/frame_007.png",
+       "Habilidade_3/animations/Habilidade_3/north/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_3/animations/Habilidade_3/south/frame_000.png",
+       "Habilidade_3/animations/Habilidade_3/south/frame_001.png",
+       "Habilidade_3/animations/Habilidade_3/south/frame_002.png",
+       "Habilidade_3/animations/Habilidade_3/south/frame_003.png",
+       "Habilidade_3/animations/Habilidade_3/south/frame_004.png",
+       "Habilidade_3/animations/Habilidade_3/south/frame_005.png",
+       "Habilidade_3/animations/Habilidade_3/south/frame_006.png",
+       "Habilidade_3/animations/Habilidade_3/south/frame_007.png",
+       "Habilidade_3/animations/Habilidade_3/south/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_3/animations/Habilidade_3/south-east/frame_000.png",
+       "Habilidade_3/animations/Habilidade_3/south-east/frame_001.png",
+       "Habilidade_3/animations/Habilidade_3/south-east/frame_002.png",
+       "Habilidade_3/animations/Habilidade_3/south-east/frame_003.png",
+       "Habilidade_3/animations/Habilidade_3/south-east/frame_004.png",
+       "Habilidade_3/animations/Habilidade_3/south-east/frame_005.png",
+       "Habilidade_3/animations/Habilidade_3/south-east/frame_006.png",
+       "Habilidade_3/animations/Habilidade_3/south-east/frame_007.png",
+       "Habilidade_3/animations/Habilidade_3/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_3/animations/Habilidade_3/south-west/frame_000.png",
+       "Habilidade_3/animations/Habilidade_3/south-west/frame_001.png",
+       "Habilidade_3/animations/Habilidade_3/south-west/frame_002.png",
+       "Habilidade_3/animations/Habilidade_3/south-west/frame_003.png",
+       "Habilidade_3/animations/Habilidade_3/south-west/frame_004.png",
+       "Habilidade_3/animations/Habilidade_3/south-west/frame_005.png",
+       "Habilidade_3/animations/Habilidade_3/south-west/frame_006.png",
+       "Habilidade_3/animations/Habilidade_3/south-west/frame_007.png",
+       "Habilidade_3/animations/Habilidade_3/south-west/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "90ec0d60-3467-45bf-ab38-e3ffc0a289b7",
+    "name": "Habilidade_4",
+    "prompt": "Uma elfa maga da classe healer, com roupas com tons de verde, com um cajado com um elemento que simbolizasse a cura, seus cabelos são verdes pasteis sem trancas e ela usa uma manta fechada que cobre todo o corpo com mosaicos verdes e seus olhos são verdes só que mais claros, que fique mais parecido com os personagens que estão no projeto.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-11-26T19:43:55.380552+00:00"
+   },
+   "folder": "Habilidade_4",
+   "frames": {
+    "rotations": {
+     "north": "Rotacao/rotations/north.png",
+     "south": "Rotacao/rotations/south.png",
+     "east": "Rotacao/rotations/east.png",
+     "west": "Rotacao/rotations/west.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {
+     "Habilidade_4": {
+      "north-west": [
+       "Habilidade_4/animations/Habilidade_4/north-west/frame_000.png",
+       "Habilidade_4/animations/Habilidade_4/north-west/frame_001.png",
+       "Habilidade_4/animations/Habilidade_4/north-west/frame_002.png",
+       "Habilidade_4/animations/Habilidade_4/north-west/frame_003.png",
+       "Habilidade_4/animations/Habilidade_4/north-west/frame_004.png",
+       "Habilidade_4/animations/Habilidade_4/north-west/frame_005.png",
+       "Habilidade_4/animations/Habilidade_4/north-west/frame_006.png",
+       "Habilidade_4/animations/Habilidade_4/north-west/frame_007.png",
+       "Habilidade_4/animations/Habilidade_4/north-west/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_4/animations/Habilidade_4/north-east/frame_000.png",
+       "Habilidade_4/animations/Habilidade_4/north-east/frame_001.png",
+       "Habilidade_4/animations/Habilidade_4/north-east/frame_002.png",
+       "Habilidade_4/animations/Habilidade_4/north-east/frame_003.png",
+       "Habilidade_4/animations/Habilidade_4/north-east/frame_004.png",
+       "Habilidade_4/animations/Habilidade_4/north-east/frame_005.png",
+       "Habilidade_4/animations/Habilidade_4/north-east/frame_006.png",
+       "Habilidade_4/animations/Habilidade_4/north-east/frame_007.png",
+       "Habilidade_4/animations/Habilidade_4/north-east/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_4/animations/Habilidade_4/west/frame_000.png",
+       "Habilidade_4/animations/Habilidade_4/west/frame_001.png",
+       "Habilidade_4/animations/Habilidade_4/west/frame_002.png",
+       "Habilidade_4/animations/Habilidade_4/west/frame_003.png",
+       "Habilidade_4/animations/Habilidade_4/west/frame_004.png",
+       "Habilidade_4/animations/Habilidade_4/west/frame_005.png",
+       "Habilidade_4/animations/Habilidade_4/west/frame_006.png",
+       "Habilidade_4/animations/Habilidade_4/west/frame_007.png",
+       "Habilidade_4/animations/Habilidade_4/west/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_4/animations/Habilidade_4/east/frame_000.png",
+       "Habilidade_4/animations/Habilidade_4/east/frame_001.png",
+       "Habilidade_4/animations/Habilidade_4/east/frame_002.png",
+       "Habilidade_4/animations/Habilidade_4/east/frame_003.png",
+       "Habilidade_4/animations/Habilidade_4/east/frame_004.png",
+       "Habilidade_4/animations/Habilidade_4/east/frame_005.png",
+       "Habilidade_4/animations/Habilidade_4/east/frame_006.png",
+       "Habilidade_4/animations/Habilidade_4/east/frame_007.png",
+       "Habilidade_4/animations/Habilidade_4/east/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_4/animations/Habilidade_4/north/frame_000.png",
+       "Habilidade_4/animations/Habilidade_4/north/frame_001.png",
+       "Habilidade_4/animations/Habilidade_4/north/frame_002.png",
+       "Habilidade_4/animations/Habilidade_4/north/frame_003.png",
+       "Habilidade_4/animations/Habilidade_4/north/frame_004.png",
+       "Habilidade_4/animations/Habilidade_4/north/frame_005.png",
+       "Habilidade_4/animations/Habilidade_4/north/frame_006.png",
+       "Habilidade_4/animations/Habilidade_4/north/frame_007.png",
+       "Habilidade_4/animations/Habilidade_4/north/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_4/animations/Habilidade_4/south/frame_000.png",
+       "Habilidade_4/animations/Habilidade_4/south/frame_001.png",
+       "Habilidade_4/animations/Habilidade_4/south/frame_002.png",
+       "Habilidade_4/animations/Habilidade_4/south/frame_003.png",
+       "Habilidade_4/animations/Habilidade_4/south/frame_004.png",
+       "Habilidade_4/animations/Habilidade_4/south/frame_005.png",
+       "Habilidade_4/animations/Habilidade_4/south/frame_006.png",
+       "Habilidade_4/animations/Habilidade_4/south/frame_007.png",
+       "Habilidade_4/animations/Habilidade_4/south/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_4/animations/Habilidade_4/south-east/frame_000.png",
+       "Habilidade_4/animations/Habilidade_4/south-east/frame_001.png",
+       "Habilidade_4/animations/Habilidade_4/south-east/frame_002.png",
+       "Habilidade_4/animations/Habilidade_4/south-east/frame_003.png",
+       "Habilidade_4/animations/Habilidade_4/south-east/frame_004.png",
+       "Habilidade_4/animations/Habilidade_4/south-east/frame_005.png",
+       "Habilidade_4/animations/Habilidade_4/south-east/frame_006.png",
+       "Habilidade_4/animations/Habilidade_4/south-east/frame_007.png",
+       "Habilidade_4/animations/Habilidade_4/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_4/animations/Habilidade_4/south-west/frame_000.png",
+       "Habilidade_4/animations/Habilidade_4/south-west/frame_001.png",
+       "Habilidade_4/animations/Habilidade_4/south-west/frame_002.png",
+       "Habilidade_4/animations/Habilidade_4/south-west/frame_003.png",
+       "Habilidade_4/animations/Habilidade_4/south-west/frame_004.png",
+       "Habilidade_4/animations/Habilidade_4/south-west/frame_005.png",
+       "Habilidade_4/animations/Habilidade_4/south-west/frame_006.png",
+       "Habilidade_4/animations/Habilidade_4/south-west/frame_007.png",
+       "Habilidade_4/animations/Habilidade_4/south-west/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "90ec0d60-3467-45bf-ab38-e3ffc0a289b7",
+    "name": "morte",
+    "prompt": "Uma elfa maga da classe healer, com roupas com tons de verde, com um cajado com um elemento que simbolizasse a cura, seus cabelos são verdes pasteis sem trancas e ela usa uma manta fechada que cobre todo o corpo com mosaicos verdes e seus olhos são verdes só que mais claros, que fique mais parecido com os personagens que estão no projeto.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-11-26T19:43:55.380552+00:00"
+   },
+   "folder": "morte",
+   "frames": {
+    "rotations": {
+     "north": "Rotacao/rotations/north.png",
+     "south": "Rotacao/rotations/south.png",
+     "east": "Rotacao/rotations/east.png",
+     "west": "Rotacao/rotations/west.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {
+     "caindo_no_chao_e_morrendo": {
+      "north-west": [
+       "morte/animations/caindo_no_chao_e_morrendo/north-west/frame_000.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-west/frame_001.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-west/frame_002.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-west/frame_003.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-west/frame_004.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-west/frame_005.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-west/frame_006.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-west/frame_007.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-west/frame_008.png"
+      ],
+      "north-east": [
+       "morte/animations/caindo_no_chao_e_morrendo/north-east/frame_000.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-east/frame_001.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-east/frame_002.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-east/frame_003.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-east/frame_004.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-east/frame_005.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-east/frame_006.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-east/frame_007.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north-east/frame_008.png"
+      ],
+      "west": [
+       "morte/animations/caindo_no_chao_e_morrendo/west/frame_000.png",
+       "morte/animations/caindo_no_chao_e_morrendo/west/frame_001.png",
+       "morte/animations/caindo_no_chao_e_morrendo/west/frame_002.png",
+       "morte/animations/caindo_no_chao_e_morrendo/west/frame_003.png",
+       "morte/animations/caindo_no_chao_e_morrendo/west/frame_004.png",
+       "morte/animations/caindo_no_chao_e_morrendo/west/frame_005.png",
+       "morte/animations/caindo_no_chao_e_morrendo/west/frame_006.png",
+       "morte/animations/caindo_no_chao_e_morrendo/west/frame_007.png",
+       "morte/animations/caindo_no_chao_e_morrendo/west/frame_008.png"
+      ],
+      "east": [
+       "morte/animations/caindo_no_chao_e_morrendo/east/frame_000.png",
+       "morte/animations/caindo_no_chao_e_morrendo/east/frame_001.png",
+       "morte/animations/caindo_no_chao_e_morrendo/east/frame_002.png",
+       "morte/animations/caindo_no_chao_e_morrendo/east/frame_003.png",
+       "morte/animations/caindo_no_chao_e_morrendo/east/frame_004.png",
+       "morte/animations/caindo_no_chao_e_morrendo/east/frame_005.png",
+       "morte/animations/caindo_no_chao_e_morrendo/east/frame_006.png",
+       "morte/animations/caindo_no_chao_e_morrendo/east/frame_007.png",
+       "morte/animations/caindo_no_chao_e_morrendo/east/frame_008.png"
+      ],
+      "north": [
+       "morte/animations/caindo_no_chao_e_morrendo/north/frame_000.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north/frame_001.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north/frame_002.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north/frame_003.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north/frame_004.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north/frame_005.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north/frame_006.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north/frame_007.png",
+       "morte/animations/caindo_no_chao_e_morrendo/north/frame_008.png"
+      ],
+      "south": [
+       "morte/animations/caindo_no_chao_e_morrendo/south/frame_000.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south/frame_001.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south/frame_002.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south/frame_003.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south/frame_004.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south/frame_005.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south/frame_006.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south/frame_007.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south/frame_008.png"
+      ],
+      "south-east": [
+       "morte/animations/caindo_no_chao_e_morrendo/south-east/frame_000.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-east/frame_001.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-east/frame_002.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-east/frame_003.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-east/frame_004.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-east/frame_005.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-east/frame_006.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-east/frame_007.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "morte/animations/caindo_no_chao_e_morrendo/south-west/frame_000.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-west/frame_001.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-west/frame_002.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-west/frame_003.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-west/frame_004.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-west/frame_005.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-west/frame_006.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-west/frame_007.png",
+       "morte/animations/caindo_no_chao_e_morrendo/south-west/frame_008.png"
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "export_version": "3.1",
+ "export_date": "2026-12-02T20:06:43.142256"
+}

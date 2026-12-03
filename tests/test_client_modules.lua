@@ -716,6 +716,44 @@ run_test("VfxSystem handles floating damage, screen shake, projectile tracking, 
     assert_near(impact_fx.x, 18.0, 1e-6, "impact VFX X matches server despawn X")
     assert_near(impact_fx.y, -5.0, 1e-6, "impact VFX Y matches server despawn Y")
     assert(#VfxSystem.get_particles() > 0, "despawn must emit impact particles")
+
+    -- 3. World/AoE/support skills require world VFX even when character has sprite animations
+    local world_skills = {
+        "meteor_strike", "arrow_rain", "frost_nova", "earthquake_slam",
+        "shield_bash", "tactical_roll", "sacred_ground", "divine_resurgence",
+        "healing_light", "gravity_surge", "bastion_overload", "aegis_barrier",
+    }
+    for _, sk in ipairs(world_skills) do
+        assert(VfxSystem.requires_world_fx(sk) == true, sk .. " must require world VFX")
+    end
+    local non_world_skills = {
+        "slash", "fury_reward", "whirlwind_dash", "blade_throw",
+        "fireball", "magic_missile", "quick_shot", "piercing_arrow",
+        "smite", "kinetic_pulse", "heavy_strike", "shield",
+    }
+    for _, sk in ipairs(non_world_skills) do
+        assert(VfxSystem.requires_world_fx(sk) == false, sk .. " must not require duplicate world VFX")
+    end
+
+    -- 4. Spawn and draw Cleric/Enchanter support & AoE VFX cleanly
+    VfxSystem.reset()
+    local draw_calls = 0
+    _G.love = {
+        graphics = {
+            setColor = function() end,
+            setLineWidth = function() end,
+            circle = function() draw_calls = draw_calls + 1 end,
+            line = function() draw_calls = draw_calls + 1 end,
+        }
+    }
+    VfxSystem.spawn_skill_fx({ x = 0, y = 0, dir_x = 1, dir_y = 0, dist_ratio = 0.8, skill_name = "sacred_ground", character_name = "cleric" })
+    assert_near(VfxSystem.get_visual_fx()[1].lifetime, 4.0, 1e-6, "sacred_ground lifetime must match 4.0s duration")
+    for _, sk in ipairs({ "divine_resurgence", "healing_light", "gravity_surge", "bastion_overload", "aegis_barrier" }) do
+        VfxSystem.spawn_skill_fx({ x = 2, y = -3, dir_x = 0, dir_y = 1, dist_ratio = 1.0, skill_name = sk })
+    end
+    VfxSystem.draw_world_effects()
+    assert(draw_calls >= 12, "draw_world_effects must render Cleric/Enchanter support VFX primitives")
+    _G.love = nil
 end)
 
 -- ---------------------------------------------------------------------------

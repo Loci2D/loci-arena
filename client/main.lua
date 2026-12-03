@@ -855,7 +855,9 @@ function love.load(arg)
     init_placeholders()
 
     -- Pré-carregar metadados de sprites disponíveis em assets/sprites/
-    sprite_anim.load_character("arya")
+    for _, hero in ipairs({ "arya", "warrior", "archer", "mage", "cleric", "enchanter" }) do
+        sprite_anim.load_character(hero)
+    end
 
     -- Registrar predição local com clamp nos limites da arena antes da reconciliação.
     -- Nota: durante dash ativo (`dashing_until`), o SDK desvia para o ramo próprio e não chama
@@ -991,6 +993,7 @@ function love.load(arg)
 
         local character_name = string.lower(tostring(entity and entity:get("character_name", "default") or "default"))
         local skill_name = get_entity_skill_by_slot(entity, ability_id)
+        local effective_skill = skill_name or SkillRanges.resolve_entity_skill(entity, ability_id)
         local audio_skill = skill_name
         if not audio_skill and ability_id == 1 and character_name == "mage" then
             audio_skill = "fireball"
@@ -1008,8 +1011,7 @@ function love.load(arg)
             procedural_anim.set_facing_vector(entity.id, dx, dy)
             local slot = ability_id
             if slot >= 1 and slot <= 4 then
-                local resolved_skill = skill_name or SkillRanges.resolve_entity_skill(entity, slot)
-                local meta = resolved_skill and (SKILL_HUD_META[resolved_skill] or SkillRanges.meta(resolved_skill))
+                local meta = effective_skill and (SKILL_HUD_META[effective_skill] or SkillRanges.meta(effective_skill))
                 if meta and meta.cooldown and meta.cooldown > 0 then
                     start_slot_cooldown(slot, meta.cooldown, get_client_time())
                 end
@@ -1017,8 +1019,8 @@ function love.load(arg)
             end
         end
 
-        -- Fallback procedural apenas para personagens/habilidades sem animação de sprite
-        if not has_sprite_anim then
+        -- Fallback procedural para personagens sem sprite OU skills com efeito de mundo/área/telegraph
+        if not has_sprite_anim or VfxSystem.requires_world_fx(effective_skill) then
             VfxSystem.spawn_skill_fx({
                 x = entity and entity.x or 0,
                 y = entity and entity.y or 0,
@@ -1026,7 +1028,7 @@ function love.load(arg)
                 dir_y = dy,
                 dist_ratio = dist_ratio,
                 ability_id = ability_id,
-                skill_name = skill_name,
+                skill_name = effective_skill,
                 character_name = character_name,
                 caster_id = entity and entity.id or nil,
             })
