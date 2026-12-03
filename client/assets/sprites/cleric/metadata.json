@@ -1,0 +1,876 @@
+{
+ "group_id": "7053c792-9cf5-40c0-91c1-4ca8fc99a3ee",
+ "states": [
+  {
+   "character": {
+    "id": "209ed414-8654-4faf-974c-3013ba7f60a2",
+    "name": "Rotacao",
+    "prompt": "Arcanjo da cura(Celeste):\nPrimária(Base/Roupa): branco/dourado, auréola\nSecundária (Destaque): Dourado\nSombra: Amarelo maize\nConceito visual: Uma figura celestial e acolhedora, com roupas claras,\ndetalhes dourados e uma auréola que reforça sua natureza angelical.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-02T14:51:44.349078+00:00"
+   },
+   "folder": "Rotacao",
+   "frames": {
+    "rotations": {
+     "south": "Rotacao/rotations/south.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "east": "Rotacao/rotations/east.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north": "Rotacao/rotations/north.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "west": "Rotacao/rotations/west.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {}
+   }
+  },
+  {
+   "character": {
+    "id": "8228efcf-fe70-4953-8eb0-20a800e824f0",
+    "name": "Habilidade_1",
+    "prompt": "Arcanjo da cura(Celeste):\nPrimária(Base/Roupa): branco/dourado, auréola\nSecundária (Destaque): Dourado\nSombra: Amarelo maize\nConceito visual: Uma figura celestial e acolhedora, com roupas claras,\ndetalhes dourados e uma auréola que reforça sua natureza angelical.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-02T14:53:26.978712+00:00"
+   },
+   "folder": "Habilidade_1",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_1/rotations/south.png",
+     "south-east": "Habilidade_1/rotations/south-east.png",
+     "east": "Habilidade_1/rotations/east.png",
+     "north-east": "Habilidade_1/rotations/north-east.png",
+     "north": "Habilidade_1/rotations/north.png",
+     "north-west": "Habilidade_1/rotations/north-west.png",
+     "west": "Habilidade_1/rotations/west.png",
+     "south-west": "Habilidade_1/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al": {
+      "east": [
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/east/frame_000.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/east/frame_001.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/east/frame_002.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/east/frame_003.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/east/frame_004.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/east/frame_005.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/east/frame_006.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/east/frame_007.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/east/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-east/frame_000.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-east/frame_001.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-east/frame_002.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-east/frame_003.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-east/frame_004.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-east/frame_005.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-east/frame_006.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-east/frame_007.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-east/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-east/frame_000.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-east/frame_001.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-east/frame_002.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-east/frame_003.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-east/frame_004.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-east/frame_005.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-east/frame_006.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-east/frame_007.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-east/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north/frame_000.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north/frame_001.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north/frame_002.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north/frame_003.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north/frame_004.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north/frame_005.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north/frame_006.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north/frame_007.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/west/frame_000.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/west/frame_001.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/west/frame_002.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/west/frame_003.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/west/frame_004.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/west/frame_005.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/west/frame_006.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/west/frame_007.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/west/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-west/frame_000.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-west/frame_001.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-west/frame_002.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-west/frame_003.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-west/frame_004.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-west/frame_005.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-west/frame_006.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-west/frame_007.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/north-west/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-west/frame_000.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-west/frame_001.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-west/frame_002.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-west/frame_003.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-west/frame_004.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-west/frame_005.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-west/frame_006.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-west/frame_007.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south-west/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south/frame_000.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south/frame_001.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south/frame_002.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south/frame_003.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south/frame_004.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south/frame_005.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south/frame_006.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south/frame_007.png",
+       "Habilidade_1/animations/Slot_1_smite_Ataque_Basico_Tipo_Magico_Dano_220_Al/south/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "6a8a806e-5fbf-4f11-b278-101671b8d320",
+    "name": "andando",
+    "prompt": "Arcanjo da cura(Celeste):\nPrimária(Base/Roupa): branco/dourado, aureola\nSecundária (Destaque): Dourado\nSombra: Amarelo maize\nConceito visual: Uma figura celestial e acolhedora, com roupas claras,\ndetalhes dourados e uma aureola que reforça sua natureza angelical.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-02T14:53:36.265465+00:00"
+   },
+   "folder": "andando",
+   "frames": {
+    "rotations": {
+     "south": "andando/rotations/south.png",
+     "south-east": "andando/rotations/south-east.png",
+     "east": "andando/rotations/east.png",
+     "north-east": "andando/rotations/north-east.png",
+     "north": "andando/rotations/north.png",
+     "north-west": "andando/rotations/north-west.png",
+     "west": "andando/rotations/west.png",
+     "south-west": "andando/rotations/south-west.png"
+    },
+    "animations": {
+     "walking": {
+      "south-east": [
+       "andando/animations/walking/south-east/frame_000.png",
+       "andando/animations/walking/south-east/frame_001.png",
+       "andando/animations/walking/south-east/frame_002.png",
+       "andando/animations/walking/south-east/frame_003.png",
+       "andando/animations/walking/south-east/frame_004.png",
+       "andando/animations/walking/south-east/frame_005.png",
+       "andando/animations/walking/south-east/frame_006.png",
+       "andando/animations/walking/south-east/frame_007.png",
+       "andando/animations/walking/south-east/frame_008.png"
+      ],
+      "south": [
+       "andando/animations/walking/south/frame_000.png",
+       "andando/animations/walking/south/frame_001.png",
+       "andando/animations/walking/south/frame_002.png",
+       "andando/animations/walking/south/frame_003.png",
+       "andando/animations/walking/south/frame_004.png",
+       "andando/animations/walking/south/frame_005.png",
+       "andando/animations/walking/south/frame_006.png",
+       "andando/animations/walking/south/frame_007.png",
+       "andando/animations/walking/south/frame_008.png"
+      ],
+      "north": [
+       "andando/animations/walking/north/frame_000.png",
+       "andando/animations/walking/north/frame_001.png",
+       "andando/animations/walking/north/frame_002.png",
+       "andando/animations/walking/north/frame_003.png",
+       "andando/animations/walking/north/frame_004.png",
+       "andando/animations/walking/north/frame_005.png",
+       "andando/animations/walking/north/frame_006.png",
+       "andando/animations/walking/north/frame_007.png",
+       "andando/animations/walking/north/frame_008.png"
+      ],
+      "south-west": [
+       "andando/animations/walking/south-west/frame_000.png",
+       "andando/animations/walking/south-west/frame_001.png",
+       "andando/animations/walking/south-west/frame_002.png",
+       "andando/animations/walking/south-west/frame_003.png",
+       "andando/animations/walking/south-west/frame_004.png",
+       "andando/animations/walking/south-west/frame_005.png",
+       "andando/animations/walking/south-west/frame_006.png",
+       "andando/animations/walking/south-west/frame_007.png",
+       "andando/animations/walking/south-west/frame_008.png"
+      ],
+      "north-west": [
+       "andando/animations/walking/north-west/frame_000.png",
+       "andando/animations/walking/north-west/frame_001.png",
+       "andando/animations/walking/north-west/frame_002.png",
+       "andando/animations/walking/north-west/frame_003.png",
+       "andando/animations/walking/north-west/frame_004.png",
+       "andando/animations/walking/north-west/frame_005.png",
+       "andando/animations/walking/north-west/frame_006.png",
+       "andando/animations/walking/north-west/frame_007.png",
+       "andando/animations/walking/north-west/frame_008.png"
+      ],
+      "north-east": [
+       "andando/animations/walking/north-east/frame_000.png",
+       "andando/animations/walking/north-east/frame_001.png",
+       "andando/animations/walking/north-east/frame_002.png",
+       "andando/animations/walking/north-east/frame_003.png",
+       "andando/animations/walking/north-east/frame_004.png",
+       "andando/animations/walking/north-east/frame_005.png",
+       "andando/animations/walking/north-east/frame_006.png",
+       "andando/animations/walking/north-east/frame_007.png",
+       "andando/animations/walking/north-east/frame_008.png"
+      ],
+      "west": [
+       "andando/animations/walking/west/frame_000.png",
+       "andando/animations/walking/west/frame_001.png",
+       "andando/animations/walking/west/frame_002.png",
+       "andando/animations/walking/west/frame_003.png",
+       "andando/animations/walking/west/frame_004.png",
+       "andando/animations/walking/west/frame_005.png",
+       "andando/animations/walking/west/frame_006.png",
+       "andando/animations/walking/west/frame_007.png",
+       "andando/animations/walking/west/frame_008.png"
+      ],
+      "east": [
+       "andando/animations/walking/east/frame_000.png",
+       "andando/animations/walking/east/frame_001.png",
+       "andando/animations/walking/east/frame_002.png",
+       "andando/animations/walking/east/frame_003.png",
+       "andando/animations/walking/east/frame_004.png",
+       "andando/animations/walking/east/frame_005.png",
+       "andando/animations/walking/east/frame_006.png",
+       "andando/animations/walking/east/frame_007.png",
+       "andando/animations/walking/east/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "097a6e9f-aaab-4f93-934c-ae150393f558",
+    "name": "Habilidade_2",
+    "prompt": "Arcanjo da cura(Celeste):\nPrimária(Base/Roupa): branco/dourado, auréola\nSecundária (Destaque): Dourado\nSombra: Amarelo maize\nConceito visual: Uma figura celestial e acolhedora, com roupas claras,\ndetalhes dourados e uma auréola que reforça sua natureza angelical.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-02T14:54:28.572046+00:00"
+   },
+   "folder": "Habilidade_2",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_2/rotations/south.png",
+     "south-east": "Habilidade_2/rotations/south-east.png",
+     "east": "Habilidade_2/rotations/east.png",
+     "north-east": "Habilidade_2/rotations/north-east.png",
+     "north": "Habilidade_2/rotations/north.png",
+     "north-west": "Habilidade_2/rotations/north-west.png",
+     "west": "Habilidade_2/rotations/west.png",
+     "south-west": "Habilidade_2/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur": {
+      "south-east": [
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-east/frame_000.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-east/frame_001.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-east/frame_002.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-east/frame_003.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-east/frame_004.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-east/frame_005.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-east/frame_006.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-east/frame_007.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-east/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-west/frame_000.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-west/frame_001.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-west/frame_002.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-west/frame_003.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-west/frame_004.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-west/frame_005.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-west/frame_006.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-west/frame_007.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-west/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north/frame_000.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north/frame_001.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north/frame_002.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north/frame_003.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north/frame_004.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north/frame_005.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north/frame_006.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north/frame_007.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-west/frame_000.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-west/frame_001.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-west/frame_002.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-west/frame_003.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-west/frame_004.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-west/frame_005.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-west/frame_006.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-west/frame_007.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south-west/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south/frame_000.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south/frame_001.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south/frame_002.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south/frame_003.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south/frame_004.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south/frame_005.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south/frame_006.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south/frame_007.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/south/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/east/frame_000.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/east/frame_001.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/east/frame_002.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/east/frame_003.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/east/frame_004.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/east/frame_005.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/east/frame_006.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/east/frame_007.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/east/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-east/frame_000.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-east/frame_001.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-east/frame_002.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-east/frame_003.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-east/frame_004.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-east/frame_005.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-east/frame_006.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-east/frame_007.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/north-east/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/west/frame_000.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/west/frame_001.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/west/frame_002.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/west/frame_003.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/west/frame_004.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/west/frame_005.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/west/frame_006.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/west/frame_007.png",
+       "Habilidade_2/animations/Slot_2_healing_light_Cura_Direcionada_Tipo_Restaur/west/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "6887d3e9-152e-4706-b7da-d4b620200eaf",
+    "name": "Habilidade_3",
+    "prompt": "Arcanjo da cura(Celeste):\nPrimária(Base/Roupa): branco/dourado, auréola\nSecundária (Destaque): Dourado\nSombra: Amarelo maize\nConceito visual: Uma figura celestial e acolhedora, com roupas claras,\ndetalhes dourados e uma auréola que reforça sua natureza angelical.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-02T14:54:47.446141+00:00"
+   },
+   "folder": "Habilidade_3",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_3/rotations/south.png",
+     "south-east": "Habilidade_3/rotations/south-east.png",
+     "east": "Habilidade_3/rotations/east.png",
+     "north-east": "Habilidade_3/rotations/north-east.png",
+     "north": "Habilidade_3/rotations/north.png",
+     "north-west": "Habilidade_3/rotations/north-west.png",
+     "west": "Habilidade_3/rotations/west.png",
+     "south-west": "Habilidade_3/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg": {
+      "north": [
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north/frame_000.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north/frame_001.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north/frame_002.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north/frame_003.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north/frame_004.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north/frame_005.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north/frame_006.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north/frame_007.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/west/frame_000.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/west/frame_001.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/west/frame_002.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/west/frame_003.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/west/frame_004.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/west/frame_005.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/west/frame_006.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/west/frame_007.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/west/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-west/frame_000.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-west/frame_001.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-west/frame_002.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-west/frame_003.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-west/frame_004.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-west/frame_005.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-west/frame_006.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-west/frame_007.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-west/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-west/frame_000.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-west/frame_001.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-west/frame_002.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-west/frame_003.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-west/frame_004.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-west/frame_005.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-west/frame_006.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-west/frame_007.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-west/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-east/frame_000.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-east/frame_001.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-east/frame_002.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-east/frame_003.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-east/frame_004.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-east/frame_005.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-east/frame_006.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-east/frame_007.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/north-east/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south/frame_000.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south/frame_001.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south/frame_002.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south/frame_003.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south/frame_004.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south/frame_005.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south/frame_006.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south/frame_007.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/east/frame_000.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/east/frame_001.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/east/frame_002.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/east/frame_003.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/east/frame_004.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/east/frame_005.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/east/frame_006.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/east/frame_007.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/east/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-east/frame_000.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-east/frame_001.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-east/frame_002.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-east/frame_003.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-east/frame_004.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-east/frame_005.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-east/frame_006.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-east/frame_007.png",
+       "Habilidade_3/animations/Slot_3_sacred_ground_Zona_Sagrada_Tipo_Area_de_Reg/south-east/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "6e5c2d3e-fdb9-4bbf-a7c9-d3958562479b",
+    "name": "Habilidade_4",
+    "prompt": "Arcanjo da cura(Celeste):\nPrimária(Base/Roupa): branco/dourado, auréola\nSecundária (Destaque): Dourado\nSombra: Amarelo maize\nConceito visual: Uma figura celestial e acolhedora, com roupas claras,\ndetalhes dourados e uma auréola que reforça sua natureza angelical.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-02T14:54:50.293200+00:00"
+   },
+   "folder": "Habilidade_4",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_4/rotations/south.png",
+     "south-east": "Habilidade_4/rotations/south-east.png",
+     "east": "Habilidade_4/rotations/east.png",
+     "north-east": "Habilidade_4/rotations/north-east.png",
+     "north": "Habilidade_4/rotations/north.png",
+     "north-west": "Habilidade_4/rotations/north-west.png",
+     "west": "Habilidade_4/rotations/west.png",
+     "south-west": "Habilidade_4/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are": {
+      "west": [
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/west/frame_000.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/west/frame_001.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/west/frame_002.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/west/frame_003.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/west/frame_004.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/west/frame_005.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/west/frame_006.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/west/frame_007.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/west/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-east/frame_000.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-east/frame_001.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-east/frame_002.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-east/frame_003.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-east/frame_004.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-east/frame_005.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-east/frame_006.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-east/frame_007.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-east/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north/frame_000.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north/frame_001.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north/frame_002.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north/frame_003.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north/frame_004.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north/frame_005.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north/frame_006.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north/frame_007.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south/frame_000.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south/frame_001.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south/frame_002.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south/frame_003.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south/frame_004.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south/frame_005.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south/frame_006.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south/frame_007.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-east/frame_000.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-east/frame_001.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-east/frame_002.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-east/frame_003.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-east/frame_004.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-east/frame_005.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-east/frame_006.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-east/frame_007.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-west/frame_000.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-west/frame_001.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-west/frame_002.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-west/frame_003.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-west/frame_004.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-west/frame_005.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-west/frame_006.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-west/frame_007.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/south-west/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/east/frame_000.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/east/frame_001.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/east/frame_002.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/east/frame_003.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/east/frame_004.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/east/frame_005.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/east/frame_006.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/east/frame_007.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/east/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-west/frame_000.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-west/frame_001.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-west/frame_002.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-west/frame_003.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-west/frame_004.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-west/frame_005.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-west/frame_006.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-west/frame_007.png",
+       "Habilidade_4/animations/Slot_4_divine_resurgence_Ultimate_Tipo_Cura_em_Are/north-west/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "ff5fef10-b6e9-4b5d-a072-f69442bbd351",
+    "name": "correndo",
+    "prompt": "Arcanjo da cura(Celeste):\nPrimária(Base/Roupa): branco/dourado, aureola\nSecundária (Destaque): Dourado\nSombra: Amarelo maize\nConceito visual: Uma figura celestial e acolhedora, com roupas claras,\ndetalhes dourados e uma aureola que reforça sua natureza angelical.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-02T14:56:34.551760+00:00"
+   },
+   "folder": "correndo",
+   "frames": {
+    "rotations": {
+     "south": "correndo/rotations/south.png",
+     "south-east": "correndo/rotations/south-east.png",
+     "east": "correndo/rotations/east.png",
+     "north-east": "correndo/rotations/north-east.png",
+     "north": "correndo/rotations/north.png",
+     "north-west": "correndo/rotations/north-west.png",
+     "west": "correndo/rotations/west.png",
+     "south-west": "correndo/rotations/south-west.png"
+    },
+    "animations": {
+     "running": {
+      "east": [
+       "correndo/animations/running/east/frame_000.png",
+       "correndo/animations/running/east/frame_001.png",
+       "correndo/animations/running/east/frame_002.png",
+       "correndo/animations/running/east/frame_003.png",
+       "correndo/animations/running/east/frame_004.png",
+       "correndo/animations/running/east/frame_005.png",
+       "correndo/animations/running/east/frame_006.png",
+       "correndo/animations/running/east/frame_007.png",
+       "correndo/animations/running/east/frame_008.png"
+      ],
+      "south": [
+       "correndo/animations/running/south/frame_000.png",
+       "correndo/animations/running/south/frame_001.png",
+       "correndo/animations/running/south/frame_002.png",
+       "correndo/animations/running/south/frame_003.png",
+       "correndo/animations/running/south/frame_004.png",
+       "correndo/animations/running/south/frame_005.png",
+       "correndo/animations/running/south/frame_006.png",
+       "correndo/animations/running/south/frame_007.png",
+       "correndo/animations/running/south/frame_008.png"
+      ],
+      "south-east": [
+       "correndo/animations/running/south-east/frame_000.png",
+       "correndo/animations/running/south-east/frame_001.png",
+       "correndo/animations/running/south-east/frame_002.png",
+       "correndo/animations/running/south-east/frame_003.png",
+       "correndo/animations/running/south-east/frame_004.png",
+       "correndo/animations/running/south-east/frame_005.png",
+       "correndo/animations/running/south-east/frame_006.png",
+       "correndo/animations/running/south-east/frame_007.png",
+       "correndo/animations/running/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "correndo/animations/running/south-west/frame_000.png",
+       "correndo/animations/running/south-west/frame_001.png",
+       "correndo/animations/running/south-west/frame_002.png",
+       "correndo/animations/running/south-west/frame_003.png",
+       "correndo/animations/running/south-west/frame_004.png",
+       "correndo/animations/running/south-west/frame_005.png",
+       "correndo/animations/running/south-west/frame_006.png",
+       "correndo/animations/running/south-west/frame_007.png",
+       "correndo/animations/running/south-west/frame_008.png"
+      ],
+      "north": [
+       "correndo/animations/running/north/frame_000.png",
+       "correndo/animations/running/north/frame_001.png",
+       "correndo/animations/running/north/frame_002.png",
+       "correndo/animations/running/north/frame_003.png",
+       "correndo/animations/running/north/frame_004.png",
+       "correndo/animations/running/north/frame_005.png",
+       "correndo/animations/running/north/frame_006.png",
+       "correndo/animations/running/north/frame_007.png",
+       "correndo/animations/running/north/frame_008.png"
+      ],
+      "north-east": [
+       "correndo/animations/running/north-east/frame_000.png",
+       "correndo/animations/running/north-east/frame_001.png",
+       "correndo/animations/running/north-east/frame_002.png",
+       "correndo/animations/running/north-east/frame_003.png",
+       "correndo/animations/running/north-east/frame_004.png",
+       "correndo/animations/running/north-east/frame_005.png",
+       "correndo/animations/running/north-east/frame_006.png",
+       "correndo/animations/running/north-east/frame_007.png",
+       "correndo/animations/running/north-east/frame_008.png"
+      ],
+      "north-west": [
+       "correndo/animations/running/north-west/frame_000.png",
+       "correndo/animations/running/north-west/frame_001.png",
+       "correndo/animations/running/north-west/frame_002.png",
+       "correndo/animations/running/north-west/frame_003.png",
+       "correndo/animations/running/north-west/frame_004.png",
+       "correndo/animations/running/north-west/frame_005.png",
+       "correndo/animations/running/north-west/frame_006.png",
+       "correndo/animations/running/north-west/frame_007.png",
+       "correndo/animations/running/north-west/frame_008.png"
+      ],
+      "west": [
+       "correndo/animations/running/west/frame_000.png",
+       "correndo/animations/running/west/frame_001.png",
+       "correndo/animations/running/west/frame_002.png",
+       "correndo/animations/running/west/frame_003.png",
+       "correndo/animations/running/west/frame_004.png",
+       "correndo/animations/running/west/frame_005.png",
+       "correndo/animations/running/west/frame_006.png",
+       "correndo/animations/running/west/frame_007.png",
+       "correndo/animations/running/west/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "ce246789-0383-4794-9c44-46d20752cce3",
+    "name": "morte",
+    "prompt": "Arcanjo da cura(Celeste):\nPrimária(Base/Roupa): branco/dourado, auréola\nSecundária (Destaque): Dourado\nSombra: Amarelo maize\nConceito visual: Uma figura celestial e acolhedora, com roupas claras,\ndetalhes dourados e uma auréola que reforça sua natureza angelical.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-02T15:45:06.130635+00:00"
+   },
+   "folder": "morte",
+   "frames": {
+    "rotations": {
+     "south": "morte/rotations/south.png",
+     "south-east": "morte/rotations/south-east.png",
+     "east": "morte/rotations/east.png",
+     "north-east": "morte/rotations/north-east.png",
+     "north": "morte/rotations/north.png",
+     "north-west": "morte/rotations/north-west.png",
+     "west": "morte/rotations/west.png",
+     "south-west": "morte/rotations/south-west.png"
+    },
+    "animations": {
+     "ela_caindo_e_morrendo": {
+      "west": [
+       "morte/animations/ela_caindo_e_morrendo/west/frame_000.png",
+       "morte/animations/ela_caindo_e_morrendo/west/frame_001.png",
+       "morte/animations/ela_caindo_e_morrendo/west/frame_002.png",
+       "morte/animations/ela_caindo_e_morrendo/west/frame_003.png",
+       "morte/animations/ela_caindo_e_morrendo/west/frame_004.png",
+       "morte/animations/ela_caindo_e_morrendo/west/frame_005.png",
+       "morte/animations/ela_caindo_e_morrendo/west/frame_006.png",
+       "morte/animations/ela_caindo_e_morrendo/west/frame_007.png",
+       "morte/animations/ela_caindo_e_morrendo/west/frame_008.png"
+      ],
+      "south": [
+       "morte/animations/ela_caindo_e_morrendo/south/frame_000.png",
+       "morte/animations/ela_caindo_e_morrendo/south/frame_001.png",
+       "morte/animations/ela_caindo_e_morrendo/south/frame_002.png",
+       "morte/animations/ela_caindo_e_morrendo/south/frame_003.png",
+       "morte/animations/ela_caindo_e_morrendo/south/frame_004.png",
+       "morte/animations/ela_caindo_e_morrendo/south/frame_005.png",
+       "morte/animations/ela_caindo_e_morrendo/south/frame_006.png",
+       "morte/animations/ela_caindo_e_morrendo/south/frame_007.png",
+       "morte/animations/ela_caindo_e_morrendo/south/frame_008.png"
+      ],
+      "north": [
+       "morte/animations/ela_caindo_e_morrendo/north/frame_000.png",
+       "morte/animations/ela_caindo_e_morrendo/north/frame_001.png",
+       "morte/animations/ela_caindo_e_morrendo/north/frame_002.png",
+       "morte/animations/ela_caindo_e_morrendo/north/frame_003.png",
+       "morte/animations/ela_caindo_e_morrendo/north/frame_004.png",
+       "morte/animations/ela_caindo_e_morrendo/north/frame_005.png",
+       "morte/animations/ela_caindo_e_morrendo/north/frame_006.png",
+       "morte/animations/ela_caindo_e_morrendo/north/frame_007.png",
+       "morte/animations/ela_caindo_e_morrendo/north/frame_008.png"
+      ],
+      "south-east": [
+       "morte/animations/ela_caindo_e_morrendo/south-east/frame_000.png",
+       "morte/animations/ela_caindo_e_morrendo/south-east/frame_001.png",
+       "morte/animations/ela_caindo_e_morrendo/south-east/frame_002.png",
+       "morte/animations/ela_caindo_e_morrendo/south-east/frame_003.png",
+       "morte/animations/ela_caindo_e_morrendo/south-east/frame_004.png",
+       "morte/animations/ela_caindo_e_morrendo/south-east/frame_005.png",
+       "morte/animations/ela_caindo_e_morrendo/south-east/frame_006.png",
+       "morte/animations/ela_caindo_e_morrendo/south-east/frame_007.png",
+       "morte/animations/ela_caindo_e_morrendo/south-east/frame_008.png"
+      ],
+      "north-west": [
+       "morte/animations/ela_caindo_e_morrendo/north-west/frame_000.png",
+       "morte/animations/ela_caindo_e_morrendo/north-west/frame_001.png",
+       "morte/animations/ela_caindo_e_morrendo/north-west/frame_002.png",
+       "morte/animations/ela_caindo_e_morrendo/north-west/frame_003.png",
+       "morte/animations/ela_caindo_e_morrendo/north-west/frame_004.png",
+       "morte/animations/ela_caindo_e_morrendo/north-west/frame_005.png",
+       "morte/animations/ela_caindo_e_morrendo/north-west/frame_006.png",
+       "morte/animations/ela_caindo_e_morrendo/north-west/frame_007.png",
+       "morte/animations/ela_caindo_e_morrendo/north-west/frame_008.png"
+      ],
+      "north-east": [
+       "morte/animations/ela_caindo_e_morrendo/north-east/frame_000.png",
+       "morte/animations/ela_caindo_e_morrendo/north-east/frame_001.png",
+       "morte/animations/ela_caindo_e_morrendo/north-east/frame_002.png",
+       "morte/animations/ela_caindo_e_morrendo/north-east/frame_003.png",
+       "morte/animations/ela_caindo_e_morrendo/north-east/frame_004.png",
+       "morte/animations/ela_caindo_e_morrendo/north-east/frame_005.png",
+       "morte/animations/ela_caindo_e_morrendo/north-east/frame_006.png",
+       "morte/animations/ela_caindo_e_morrendo/north-east/frame_007.png",
+       "morte/animations/ela_caindo_e_morrendo/north-east/frame_008.png"
+      ],
+      "east": [
+       "morte/animations/ela_caindo_e_morrendo/east/frame_000.png",
+       "morte/animations/ela_caindo_e_morrendo/east/frame_001.png",
+       "morte/animations/ela_caindo_e_morrendo/east/frame_002.png",
+       "morte/animations/ela_caindo_e_morrendo/east/frame_003.png",
+       "morte/animations/ela_caindo_e_morrendo/east/frame_004.png",
+       "morte/animations/ela_caindo_e_morrendo/east/frame_005.png",
+       "morte/animations/ela_caindo_e_morrendo/east/frame_006.png",
+       "morte/animations/ela_caindo_e_morrendo/east/frame_007.png",
+       "morte/animations/ela_caindo_e_morrendo/east/frame_008.png"
+      ],
+      "south-west": [
+       "morte/animations/ela_caindo_e_morrendo/south-west/frame_000.png",
+       "morte/animations/ela_caindo_e_morrendo/south-west/frame_001.png",
+       "morte/animations/ela_caindo_e_morrendo/south-west/frame_002.png",
+       "morte/animations/ela_caindo_e_morrendo/south-west/frame_003.png",
+       "morte/animations/ela_caindo_e_morrendo/south-west/frame_004.png",
+       "morte/animations/ela_caindo_e_morrendo/south-west/frame_005.png",
+       "morte/animations/ela_caindo_e_morrendo/south-west/frame_006.png",
+       "morte/animations/ela_caindo_e_morrendo/south-west/frame_007.png",
+       "morte/animations/ela_caindo_e_morrendo/south-west/frame_008.png"
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "export_version": "3.1",
+ "export_date": "2026-12-02T17:43:50.046892"
+}

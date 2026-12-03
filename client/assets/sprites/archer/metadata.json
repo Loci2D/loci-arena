@@ -1,0 +1,876 @@
+{
+ "group_id": "5cba6103-b31f-4755-9fee-0d217ffef83d",
+ "states": [
+  {
+   "character": {
+    "id": "0b964c69-4e74-4ba7-ab20-5b99eff9041b",
+    "name": "Rotacao",
+    "prompt": "Crie uma personagem feminina chamada ARCHER para um jogo medieval fantasy 2D.\n\nA personagem deve ter pele morena, cabelos castanhos escuros cacheados e volumosos, presos em um coque alto com cachos soltos. Roupa verde-musgo com detalhes rosa-claro nos ombros e punhos, corset verde com amarrações e detalhes dourados, calça marrom escura, botas e acessórios de couro.\n\nEla é uma arqueira especializada em combate físico de longo alcance, com alta mobilidade e precisão.\n\nEquipamentos obrigatórios:\n- Arco longo de madeira escura com detalhes dourados.\n- Aljava presa às costas.\n- Flechas com pontas metálicas.\n- Braçadeiras de couro.\n- Cinto de equipamentos.\n\nEstilo visual: pixel art 2D medieval fantasy, personagem com proporções consistentes, contornos bem definidos, paleta de cores verde, marrom, rosa e dourado. Visual de personagem de RPG/Battle Arena 2D.\n\nCriar personagem de corpo inteiro, vista lateral em perspectiva 3/4, preparada para movimentação em um jogo 2D.\n\nManter exatamente a mesma aparência, roupas, cabelo, proporções e equipamentos em todas as animações.\n\nFundo transparente, sem cenário, sem textos, sem interface e sem elementos decorativos.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T18:02:58.872043+00:00"
+   },
+   "folder": "Rotacao",
+   "frames": {
+    "rotations": {
+     "south": "Rotacao/rotations/south.png",
+     "south-east": "Rotacao/rotations/south-east.png",
+     "east": "Rotacao/rotations/east.png",
+     "north-east": "Rotacao/rotations/north-east.png",
+     "north": "Rotacao/rotations/north.png",
+     "north-west": "Rotacao/rotations/north-west.png",
+     "west": "Rotacao/rotations/west.png",
+     "south-west": "Rotacao/rotations/south-west.png"
+    },
+    "animations": {}
+   }
+  },
+  {
+   "character": {
+    "id": "2c062348-0240-4c2b-a2e1-ec0593f85f4b",
+    "name": "Habilidade_1",
+    "prompt": "Crie uma personagem feminina chamada ARCHER para um jogo medieval fantasy 2D.\n\nA personagem deve ter pele morena, cabelos castanhos escuros cacheados e volumosos, presos em um coque alto com cachos soltos. Roupa verde-musgo com detalhes rosa-claro nos ombros e punhos, corset verde com amarrações e detalhes dourados, calça marrom escura, botas e acessórios de couro.\n\nEla é uma arqueira especializada em combate físico de longo alcance, com alta mobilidade e precisão.\n\nEquipamentos obrigatórios:\n- Arco longo de madeira escura com detalhes dourados.\n- Aljava presa às costas.\n- Flechas com pontas metálicas.\n- Braçadeiras de couro.\n- Cinto de equipamentos.\n\nEstilo visual: pixel art 2D medieval fantasy, personagem com proporções consistentes, contornos bem definidos, paleta de cores verde, marrom, rosa e dourado. Visual de personagem de RPG/Battle Arena 2D.\n\nCriar personagem de corpo inteiro, vista lateral em perspectiva 3/4, preparada para movimentação em um jogo 2D.\n\nManter exatamente a mesma aparência, roupas, cabelo, proporções e equipamentos em todas as animações.\n\nFundo transparente, sem cenário, sem textos, sem interface e sem elementos decorativos.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T18:19:42.532445+00:00"
+   },
+   "folder": "Habilidade_1",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_1/rotations/south.png",
+     "south-east": "Habilidade_1/rotations/south-east.png",
+     "east": "Habilidade_1/rotations/east.png",
+     "north-east": "Habilidade_1/rotations/north-east.png",
+     "north": "Habilidade_1/rotations/north.png",
+     "north-west": "Habilidade_1/rotations/north-west.png",
+     "west": "Habilidade_1/rotations/west.png",
+     "south-west": "Habilidade_1/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2": {
+      "north-east": [
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-east/frame_000.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-east/frame_001.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-east/frame_002.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-east/frame_003.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-east/frame_004.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-east/frame_005.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-east/frame_006.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-east/frame_007.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-west/frame_000.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-west/frame_001.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-west/frame_002.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-west/frame_003.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-west/frame_004.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-west/frame_005.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-west/frame_006.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-west/frame_007.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-west/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south/frame_000.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south/frame_001.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south/frame_002.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south/frame_003.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south/frame_004.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south/frame_005.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south/frame_006.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south/frame_007.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-east/frame_000.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-east/frame_001.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-east/frame_002.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-east/frame_003.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-east/frame_004.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-east/frame_005.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-east/frame_006.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-east/frame_007.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/south-east/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/west/frame_000.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/west/frame_001.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/west/frame_002.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/west/frame_003.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/west/frame_004.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/west/frame_005.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/west/frame_006.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/west/frame_007.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/west/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north/frame_000.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north/frame_001.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north/frame_002.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north/frame_003.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north/frame_004.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north/frame_005.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north/frame_006.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north/frame_007.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-west/frame_000.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-west/frame_001.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-west/frame_002.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-west/frame_003.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-west/frame_004.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-west/frame_005.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-west/frame_006.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-west/frame_007.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/north-west/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/east/frame_000.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/east/frame_001.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/east/frame_002.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/east/frame_003.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/east/frame_004.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/east/frame_005.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/east/frame_006.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/east/frame_007.png",
+       "Habilidade_1/animations/Slot_1_quick_shot_Ataque_Basico_Tipo_Fisico_Dano_2/east/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "d46237f9-58db-4969-9045-09d25476c8b9",
+    "name": "Habilidade_2",
+    "prompt": "Crie uma personagem feminina chamada ARCHER para um jogo medieval fantasy 2D.\n\nA personagem deve ter pele morena, cabelos castanhos escuros cacheados e volumosos, presos em um coque alto com cachos soltos. Roupa verde-musgo com detalhes rosa-claro nos ombros e punhos, corset verde com amarrações e detalhes dourados, calça marrom escura, botas e acessórios de couro.\n\nEla é uma arqueira especializada em combate físico de longo alcance, com alta mobilidade e precisão.\n\nEquipamentos obrigatórios:\n- Arco longo de madeira escura com detalhes dourados.\n- Aljava presa às costas.\n- Flechas com pontas metálicas.\n- Braçadeiras de couro.\n- Cinto de equipamentos.\n\nEstilo visual: pixel art 2D medieval fantasy, personagem com proporções consistentes, contornos bem definidos, paleta de cores verde, marrom, rosa e dourado. Visual de personagem de RPG/Battle Arena 2D.\n\nCriar personagem de corpo inteiro, vista lateral em perspectiva 3/4, preparada para movimentação em um jogo 2D.\n\nManter exatamente a mesma aparência, roupas, cabelo, proporções e equipamentos em todas as animações.\n\nFundo transparente, sem cenário, sem textos, sem interface e sem elementos decorativos.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T18:19:49.057496+00:00"
+   },
+   "folder": "Habilidade_2",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_2/rotations/south.png",
+     "south-east": "Habilidade_2/rotations/south-east.png",
+     "east": "Habilidade_2/rotations/east.png",
+     "north-east": "Habilidade_2/rotations/north-east.png",
+     "north": "Habilidade_2/rotations/north.png",
+     "north-west": "Habilidade_2/rotations/north-west.png",
+     "west": "Habilidade_2/rotations/west.png",
+     "south-west": "Habilidade_2/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic": {
+      "north": [
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north/frame_000.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north/frame_001.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north/frame_002.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north/frame_003.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north/frame_004.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north/frame_005.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north/frame_006.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north/frame_007.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/west/frame_000.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/west/frame_001.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/west/frame_002.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/west/frame_003.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/west/frame_004.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/west/frame_005.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/west/frame_006.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/west/frame_007.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/west/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-west/frame_000.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-west/frame_001.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-west/frame_002.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-west/frame_003.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-west/frame_004.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-west/frame_005.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-west/frame_006.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-west/frame_007.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-west/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south/frame_000.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south/frame_001.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south/frame_002.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south/frame_003.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south/frame_004.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south/frame_005.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south/frame_006.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south/frame_007.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south/frame_008.png"
+      ],
+      "south-east": [
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-east/frame_000.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-east/frame_001.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-east/frame_002.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-east/frame_003.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-east/frame_004.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-east/frame_005.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-east/frame_006.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-east/frame_007.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-west/frame_000.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-west/frame_001.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-west/frame_002.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-west/frame_003.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-west/frame_004.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-west/frame_005.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-west/frame_006.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-west/frame_007.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/south-west/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/east/frame_000.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/east/frame_001.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/east/frame_002.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/east/frame_003.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/east/frame_004.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/east/frame_005.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/east/frame_006.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/east/frame_007.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/east/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-east/frame_000.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-east/frame_001.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-east/frame_002.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-east/frame_003.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-east/frame_004.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-east/frame_005.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-east/frame_006.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-east/frame_007.png",
+       "Habilidade_2/animations/Slot_2_piercing_arrow_Habilidade_Tatica_Tipo_Fisic/north-east/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "12093459-b18f-4099-8d22-854ace8bfd2d",
+    "name": "Habilidade_3",
+    "prompt": "Crie uma personagem feminina chamada ARCHER para um jogo medieval fantasy 2D.\n\nA personagem deve ter pele morena, cabelos castanhos escuros cacheados e volumosos, presos em um coque alto com cachos soltos. Roupa verde-musgo com detalhes rosa-claro nos ombros e punhos, corset verde com amarrações e detalhes dourados, calça marrom escura, botas e acessórios de couro.\n\nEla é uma arqueira especializada em combate físico de longo alcance, com alta mobilidade e precisão.\n\nEquipamentos obrigatórios:\n- Arco longo de madeira escura com detalhes dourados.\n- Aljava presa às costas.\n- Flechas com pontas metálicas.\n- Braçadeiras de couro.\n- Cinto de equipamentos.\n\nEstilo visual: pixel art 2D medieval fantasy, personagem com proporções consistentes, contornos bem definidos, paleta de cores verde, marrom, rosa e dourado. Visual de personagem de RPG/Battle Arena 2D.\n\nCriar personagem de corpo inteiro, vista lateral em perspectiva 3/4, preparada para movimentação em um jogo 2D.\n\nManter exatamente a mesma aparência, roupas, cabelo, proporções e equipamentos em todas as animações.\n\nFundo transparente, sem cenário, sem textos, sem interface e sem elementos decorativos.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T18:19:54.126453+00:00"
+   },
+   "folder": "Habilidade_3",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_3/rotations/south.png",
+     "south-east": "Habilidade_3/rotations/south-east.png",
+     "east": "Habilidade_3/rotations/east.png",
+     "north-east": "Habilidade_3/rotations/north-east.png",
+     "north": "Habilidade_3/rotations/north.png",
+     "north-west": "Habilidade_3/rotations/north-west.png",
+     "west": "Habilidade_3/rotations/west.png",
+     "south-west": "Habilidade_3/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc": {
+      "south-east": [
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-east/frame_000.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-east/frame_001.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-east/frame_002.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-east/frame_003.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-east/frame_004.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-east/frame_005.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-east/frame_006.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-east/frame_007.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-east/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/west/frame_000.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/west/frame_001.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/west/frame_002.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/west/frame_003.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/west/frame_004.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/west/frame_005.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/west/frame_006.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/west/frame_007.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/west/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north/frame_000.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north/frame_001.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north/frame_002.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north/frame_003.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north/frame_004.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north/frame_005.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north/frame_006.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north/frame_007.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/east/frame_000.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/east/frame_001.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/east/frame_002.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/east/frame_003.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/east/frame_004.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/east/frame_005.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/east/frame_006.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/east/frame_007.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/east/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south/frame_000.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south/frame_001.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south/frame_002.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south/frame_003.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south/frame_004.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south/frame_005.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south/frame_006.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south/frame_007.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-west/frame_000.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-west/frame_001.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-west/frame_002.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-west/frame_003.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-west/frame_004.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-west/frame_005.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-west/frame_006.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-west/frame_007.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-west/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-west/frame_000.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-west/frame_001.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-west/frame_002.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-west/frame_003.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-west/frame_004.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-west/frame_005.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-west/frame_006.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-west/frame_007.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/south-west/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-east/frame_000.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-east/frame_001.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-east/frame_002.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-east/frame_003.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-east/frame_004.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-east/frame_005.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-east/frame_006.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-east/frame_007.png",
+       "Habilidade_3/animations/Slot_3_tactical_roll_Mobilidade_Evasao_Tipo_Desloc/north-east/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "7dab0030-2616-4c3d-bac7-1a742ac76357",
+    "name": "Habilidade_4",
+    "prompt": "Crie uma personagem feminina chamada ARCHER para um jogo medieval fantasy 2D.\n\nA personagem deve ter pele morena, cabelos castanhos escuros cacheados e volumosos, presos em um coque alto com cachos soltos. Roupa verde-musgo com detalhes rosa-claro nos ombros e punhos, corset verde com amarrações e detalhes dourados, calça marrom escura, botas e acessórios de couro.\n\nEla é uma arqueira especializada em combate físico de longo alcance, com alta mobilidade e precisão.\n\nEquipamentos obrigatórios:\n- Arco longo de madeira escura com detalhes dourados.\n- Aljava presa às costas.\n- Flechas com pontas metálicas.\n- Braçadeiras de couro.\n- Cinto de equipamentos.\n\nEstilo visual: pixel art 2D medieval fantasy, personagem com proporções consistentes, contornos bem definidos, paleta de cores verde, marrom, rosa e dourado. Visual de personagem de RPG/Battle Arena 2D.\n\nCriar personagem de corpo inteiro, vista lateral em perspectiva 3/4, preparada para movimentação em um jogo 2D.\n\nManter exatamente a mesma aparência, roupas, cabelo, proporções e equipamentos em todas as animações.\n\nFundo transparente, sem cenário, sem textos, sem interface e sem elementos decorativos.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T18:19:57.796165+00:00"
+   },
+   "folder": "Habilidade_4",
+   "frames": {
+    "rotations": {
+     "south": "Habilidade_4/rotations/south.png",
+     "south-east": "Habilidade_4/rotations/south-east.png",
+     "east": "Habilidade_4/rotations/east.png",
+     "north-east": "Habilidade_4/rotations/north-east.png",
+     "north": "Habilidade_4/rotations/north.png",
+     "north-west": "Habilidade_4/rotations/north-west.png",
+     "west": "Habilidade_4/rotations/west.png",
+     "south-west": "Habilidade_4/rotations/south-west.png"
+    },
+    "animations": {
+     "Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan": {
+      "south-east": [
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-east/frame_000.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-east/frame_001.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-east/frame_002.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-east/frame_003.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-east/frame_004.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-east/frame_005.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-east/frame_006.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-east/frame_007.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-east/frame_008.png"
+      ],
+      "south": [
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south/frame_000.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south/frame_001.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south/frame_002.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south/frame_003.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south/frame_004.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south/frame_005.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south/frame_006.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south/frame_007.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south/frame_008.png"
+      ],
+      "west": [
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/west/frame_000.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/west/frame_001.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/west/frame_002.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/west/frame_003.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/west/frame_004.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/west/frame_005.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/west/frame_006.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/west/frame_007.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/west/frame_008.png"
+      ],
+      "east": [
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/east/frame_000.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/east/frame_001.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/east/frame_002.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/east/frame_003.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/east/frame_004.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/east/frame_005.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/east/frame_006.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/east/frame_007.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/east/frame_008.png"
+      ],
+      "north-east": [
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-east/frame_000.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-east/frame_001.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-east/frame_002.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-east/frame_003.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-east/frame_004.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-east/frame_005.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-east/frame_006.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-east/frame_007.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-east/frame_008.png"
+      ],
+      "south-west": [
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-west/frame_000.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-west/frame_001.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-west/frame_002.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-west/frame_003.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-west/frame_004.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-west/frame_005.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-west/frame_006.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-west/frame_007.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/south-west/frame_008.png"
+      ],
+      "north": [
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north/frame_000.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north/frame_001.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north/frame_002.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north/frame_003.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north/frame_004.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north/frame_005.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north/frame_006.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north/frame_007.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north/frame_008.png"
+      ],
+      "north-west": [
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-west/frame_000.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-west/frame_001.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-west/frame_002.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-west/frame_003.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-west/frame_004.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-west/frame_005.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-west/frame_006.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-west/frame_007.png",
+       "Habilidade_4/animations/Slot_4_arrow_rain_Ultimate_Tipo_Fisico_em_Area_Dan/north-west/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "8ef6ecae-f06b-4590-afe5-15f5edf8f6cb",
+    "name": "andando",
+    "prompt": "Crie uma personagem feminina chamada ARCHER para um jogo medieval fantasy 2D.\n\nA personagem deve ter pele morena, cabelos castanhos escuros cacheados e volumosos, presos em um coque alto com cachos soltos. Roupa verde-musgo com detalhes rosa-claro nos ombros e punhos, corset verde com amarrações e detalhes dourados, calça marrom escura, botas e acessórios de couro.\n\nEla é uma arqueira especializada em combate físico de longo alcance, com alta mobilidade e precisão.\n\nEquipamentos obrigatórios:\n- Arco longo de madeira escura com detalhes dourados.\n- Aljava presa às costas.\n- Flechas com pontas metálicas.\n- Braçadeiras de couro.\n- Cinto de equipamentos.\n\nEstilo visual: pixel art 2D medieval fantasy, personagem com proporções consistentes, contornos bem definidos, paleta de cores verde, marrom, rosa e dourado. Visual de personagem de RPG/Battle Arena 2D.\n\nCriar personagem de corpo inteiro, vista lateral em perspectiva 3/4, preparada para movimentação em um jogo 2D.\n\nManter exatamente a mesma aparência, roupas, cabelo, proporções e equipamentos em todas as animações.\n\nFundo transparente, sem cenário, sem textos, sem interface e sem elementos decorativos.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T18:39:58.232887+00:00"
+   },
+   "folder": "andando",
+   "frames": {
+    "rotations": {
+     "south": "andando/rotations/south.png",
+     "south-east": "andando/rotations/south-east.png",
+     "east": "andando/rotations/east.png",
+     "north-east": "andando/rotations/north-east.png",
+     "north": "andando/rotations/north.png",
+     "north-west": "andando/rotations/north-west.png",
+     "west": "andando/rotations/west.png",
+     "south-west": "andando/rotations/south-west.png"
+    },
+    "animations": {
+     "she_walking": {
+      "north-east": [
+       "andando/animations/she_walking/north-east/frame_000.png",
+       "andando/animations/she_walking/north-east/frame_001.png",
+       "andando/animations/she_walking/north-east/frame_002.png",
+       "andando/animations/she_walking/north-east/frame_003.png",
+       "andando/animations/she_walking/north-east/frame_004.png",
+       "andando/animations/she_walking/north-east/frame_005.png",
+       "andando/animations/she_walking/north-east/frame_006.png",
+       "andando/animations/she_walking/north-east/frame_007.png",
+       "andando/animations/she_walking/north-east/frame_008.png"
+      ],
+      "south-west": [
+       "andando/animations/she_walking/south-west/frame_000.png",
+       "andando/animations/she_walking/south-west/frame_001.png",
+       "andando/animations/she_walking/south-west/frame_002.png",
+       "andando/animations/she_walking/south-west/frame_003.png",
+       "andando/animations/she_walking/south-west/frame_004.png",
+       "andando/animations/she_walking/south-west/frame_005.png",
+       "andando/animations/she_walking/south-west/frame_006.png",
+       "andando/animations/she_walking/south-west/frame_007.png",
+       "andando/animations/she_walking/south-west/frame_008.png"
+      ],
+      "north-west": [
+       "andando/animations/she_walking/north-west/frame_000.png",
+       "andando/animations/she_walking/north-west/frame_001.png",
+       "andando/animations/she_walking/north-west/frame_002.png",
+       "andando/animations/she_walking/north-west/frame_003.png",
+       "andando/animations/she_walking/north-west/frame_004.png",
+       "andando/animations/she_walking/north-west/frame_005.png",
+       "andando/animations/she_walking/north-west/frame_006.png",
+       "andando/animations/she_walking/north-west/frame_007.png",
+       "andando/animations/she_walking/north-west/frame_008.png"
+      ],
+      "south": [
+       "andando/animations/she_walking/south/frame_000.png",
+       "andando/animations/she_walking/south/frame_001.png",
+       "andando/animations/she_walking/south/frame_002.png",
+       "andando/animations/she_walking/south/frame_003.png",
+       "andando/animations/she_walking/south/frame_004.png",
+       "andando/animations/she_walking/south/frame_005.png",
+       "andando/animations/she_walking/south/frame_006.png",
+       "andando/animations/she_walking/south/frame_007.png",
+       "andando/animations/she_walking/south/frame_008.png"
+      ],
+      "south-east": [
+       "andando/animations/she_walking/south-east/frame_000.png",
+       "andando/animations/she_walking/south-east/frame_001.png",
+       "andando/animations/she_walking/south-east/frame_002.png",
+       "andando/animations/she_walking/south-east/frame_003.png",
+       "andando/animations/she_walking/south-east/frame_004.png",
+       "andando/animations/she_walking/south-east/frame_005.png",
+       "andando/animations/she_walking/south-east/frame_006.png",
+       "andando/animations/she_walking/south-east/frame_007.png",
+       "andando/animations/she_walking/south-east/frame_008.png"
+      ],
+      "west": [
+       "andando/animations/she_walking/west/frame_000.png",
+       "andando/animations/she_walking/west/frame_001.png",
+       "andando/animations/she_walking/west/frame_002.png",
+       "andando/animations/she_walking/west/frame_003.png",
+       "andando/animations/she_walking/west/frame_004.png",
+       "andando/animations/she_walking/west/frame_005.png",
+       "andando/animations/she_walking/west/frame_006.png",
+       "andando/animations/she_walking/west/frame_007.png",
+       "andando/animations/she_walking/west/frame_008.png"
+      ],
+      "north": [
+       "andando/animations/she_walking/north/frame_000.png",
+       "andando/animations/she_walking/north/frame_001.png",
+       "andando/animations/she_walking/north/frame_002.png",
+       "andando/animations/she_walking/north/frame_003.png",
+       "andando/animations/she_walking/north/frame_004.png",
+       "andando/animations/she_walking/north/frame_005.png",
+       "andando/animations/she_walking/north/frame_006.png",
+       "andando/animations/she_walking/north/frame_007.png",
+       "andando/animations/she_walking/north/frame_008.png"
+      ],
+      "east": [
+       "andando/animations/she_walking/east/frame_000.png",
+       "andando/animations/she_walking/east/frame_001.png",
+       "andando/animations/she_walking/east/frame_002.png",
+       "andando/animations/she_walking/east/frame_003.png",
+       "andando/animations/she_walking/east/frame_004.png",
+       "andando/animations/she_walking/east/frame_005.png",
+       "andando/animations/she_walking/east/frame_006.png",
+       "andando/animations/she_walking/east/frame_007.png",
+       "andando/animations/she_walking/east/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "1ef3cbca-1c5c-408c-8f8d-0010a1e9ed19",
+    "name": "correndo",
+    "prompt": "Crie uma personagem feminina chamada ARCHER para um jogo medieval fantasy 2D.\n\nA personagem deve ter pele morena, cabelos castanhos escuros cacheados e volumosos, presos em um coque alto com cachos soltos. Roupa verde-musgo com detalhes rosa-claro nos ombros e punhos, corset verde com amarrações e detalhes dourados, calça marrom escura, botas e acessórios de couro.\n\nEla é uma arqueira especializada em combate físico de longo alcance, com alta mobilidade e precisão.\n\nEquipamentos obrigatórios:\n- Arco longo de madeira escura com detalhes dourados.\n- Aljava presa às costas.\n- Flechas com pontas metálicas.\n- Braçadeiras de couro.\n- Cinto de equipamentos.\n\nEstilo visual: pixel art 2D medieval fantasy, personagem com proporções consistentes, contornos bem definidos, paleta de cores verde, marrom, rosa e dourado. Visual de personagem de RPG/Battle Arena 2D.\n\nCriar personagem de corpo inteiro, vista lateral em perspectiva 3/4, preparada para movimentação em um jogo 2D.\n\nManter exatamente a mesma aparência, roupas, cabelo, proporções e equipamentos em todas as animações.\n\nFundo transparente, sem cenário, sem textos, sem interface e sem elementos decorativos.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T19:48:44.592405+00:00"
+   },
+   "folder": "correndo",
+   "frames": {
+    "rotations": {
+     "south": "correndo/rotations/south.png",
+     "south-east": "correndo/rotations/south-east.png",
+     "east": "correndo/rotations/east.png",
+     "north-east": "correndo/rotations/north-east.png",
+     "north": "correndo/rotations/north.png",
+     "north-west": "correndo/rotations/north-west.png",
+     "west": "correndo/rotations/west.png",
+     "south-west": "correndo/rotations/south-west.png"
+    },
+    "animations": {
+     "running": {
+      "east": [
+       "correndo/animations/running/east/frame_000.png",
+       "correndo/animations/running/east/frame_001.png",
+       "correndo/animations/running/east/frame_002.png",
+       "correndo/animations/running/east/frame_003.png",
+       "correndo/animations/running/east/frame_004.png",
+       "correndo/animations/running/east/frame_005.png",
+       "correndo/animations/running/east/frame_006.png",
+       "correndo/animations/running/east/frame_007.png",
+       "correndo/animations/running/east/frame_008.png"
+      ],
+      "south-west": [
+       "correndo/animations/running/south-west/frame_000.png",
+       "correndo/animations/running/south-west/frame_001.png",
+       "correndo/animations/running/south-west/frame_002.png",
+       "correndo/animations/running/south-west/frame_003.png",
+       "correndo/animations/running/south-west/frame_004.png",
+       "correndo/animations/running/south-west/frame_005.png",
+       "correndo/animations/running/south-west/frame_006.png",
+       "correndo/animations/running/south-west/frame_007.png",
+       "correndo/animations/running/south-west/frame_008.png"
+      ],
+      "south-east": [
+       "correndo/animations/running/south-east/frame_000.png",
+       "correndo/animations/running/south-east/frame_001.png",
+       "correndo/animations/running/south-east/frame_002.png",
+       "correndo/animations/running/south-east/frame_003.png",
+       "correndo/animations/running/south-east/frame_004.png",
+       "correndo/animations/running/south-east/frame_005.png",
+       "correndo/animations/running/south-east/frame_006.png",
+       "correndo/animations/running/south-east/frame_007.png",
+       "correndo/animations/running/south-east/frame_008.png"
+      ],
+      "north": [
+       "correndo/animations/running/north/frame_000.png",
+       "correndo/animations/running/north/frame_001.png",
+       "correndo/animations/running/north/frame_002.png",
+       "correndo/animations/running/north/frame_003.png",
+       "correndo/animations/running/north/frame_004.png",
+       "correndo/animations/running/north/frame_005.png",
+       "correndo/animations/running/north/frame_006.png",
+       "correndo/animations/running/north/frame_007.png",
+       "correndo/animations/running/north/frame_008.png"
+      ],
+      "west": [
+       "correndo/animations/running/west/frame_000.png",
+       "correndo/animations/running/west/frame_001.png",
+       "correndo/animations/running/west/frame_002.png",
+       "correndo/animations/running/west/frame_003.png",
+       "correndo/animations/running/west/frame_004.png",
+       "correndo/animations/running/west/frame_005.png",
+       "correndo/animations/running/west/frame_006.png",
+       "correndo/animations/running/west/frame_007.png",
+       "correndo/animations/running/west/frame_008.png"
+      ],
+      "south": [
+       "correndo/animations/running/south/frame_000.png",
+       "correndo/animations/running/south/frame_001.png",
+       "correndo/animations/running/south/frame_002.png",
+       "correndo/animations/running/south/frame_003.png",
+       "correndo/animations/running/south/frame_004.png",
+       "correndo/animations/running/south/frame_005.png",
+       "correndo/animations/running/south/frame_006.png",
+       "correndo/animations/running/south/frame_007.png",
+       "correndo/animations/running/south/frame_008.png"
+      ],
+      "north-west": [
+       "correndo/animations/running/north-west/frame_000.png",
+       "correndo/animations/running/north-west/frame_001.png",
+       "correndo/animations/running/north-west/frame_002.png",
+       "correndo/animations/running/north-west/frame_003.png",
+       "correndo/animations/running/north-west/frame_004.png",
+       "correndo/animations/running/north-west/frame_005.png",
+       "correndo/animations/running/north-west/frame_006.png",
+       "correndo/animations/running/north-west/frame_007.png",
+       "correndo/animations/running/north-west/frame_008.png"
+      ],
+      "north-east": [
+       "correndo/animations/running/north-east/frame_000.png",
+       "correndo/animations/running/north-east/frame_001.png",
+       "correndo/animations/running/north-east/frame_002.png",
+       "correndo/animations/running/north-east/frame_003.png",
+       "correndo/animations/running/north-east/frame_004.png",
+       "correndo/animations/running/north-east/frame_005.png",
+       "correndo/animations/running/north-east/frame_006.png",
+       "correndo/animations/running/north-east/frame_007.png",
+       "correndo/animations/running/north-east/frame_008.png"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "character": {
+    "id": "11f00a7e-4eb7-44e8-9596-22a0bb168cdf",
+    "name": "morte",
+    "prompt": "Crie uma personagem feminina chamada ARCHER para um jogo medieval fantasy 2D.\n\nA personagem deve ter pele morena pálida e acinzentada, sem brilho de vida, cabelos castanhos escuros cacheados e volumosos, desgrenhados, com cachos soltos do coque alto. Roupa verde-musgo rasgada e suja de manchas de sangue escuro, com detalhes rosa-claro nos ombros e punhos, corset verde com amarrações e detalhes dourados, calça marrom escura, botas e acessórios de couro.\n\nEla é uma arqueira especializada em combate físico de longo alcance, com alta mobilidade e precisão.\n\nEquipamentos obrigatórios:\n- Arco longo de madeira escura com detalhes dourados.\n- Aljava presa às costas.\n- Flechas com pontas metálicas.\n- Braçadeiras de couro.\n- Cinto de equipamentos.\n\nEstilo visual: pixel art 2D medieval fantasy, personagem com proporções consistentes, contornos bem definidos, paleta de cores verde, marrom, rosa e dourado. Visual de personagem de RPG/Battle Arena 2D.\n\nCriar personagem de corpo inteiro, vista lateral em perspectiva 3/4, preparada para movimentação em um jogo 2D.\n\nManter exatamente a mesma aparência, roupas, cabelo, proporções e equipamentos em todas as animações.\n\nFundo transparente, sem cenário, sem textos, sem interface e sem elementos decorativos.",
+    "size": {
+     "width": 48,
+     "height": 48
+    },
+    "template_id": "mannequin",
+    "directions": 8,
+    "view": "low top-down",
+    "created_at": "2026-12-01T20:19:50.145593+00:00"
+   },
+   "folder": "morte",
+   "frames": {
+    "rotations": {
+     "south": "morte/rotations/south.png",
+     "south-east": "morte/rotations/south-east.png",
+     "east": "morte/rotations/east.png",
+     "north-east": "morte/rotations/north-east.png",
+     "north": "morte/rotations/north.png",
+     "north-west": "morte/rotations/north-west.png",
+     "west": "morte/rotations/west.png",
+     "south-west": "morte/rotations/south-west.png"
+    },
+    "animations": {
+     "caindo_e_morrendo": {
+      "east": [
+       "morte/animations/caindo_e_morrendo/east/frame_000.png",
+       "morte/animations/caindo_e_morrendo/east/frame_001.png",
+       "morte/animations/caindo_e_morrendo/east/frame_002.png",
+       "morte/animations/caindo_e_morrendo/east/frame_003.png",
+       "morte/animations/caindo_e_morrendo/east/frame_004.png",
+       "morte/animations/caindo_e_morrendo/east/frame_005.png",
+       "morte/animations/caindo_e_morrendo/east/frame_006.png",
+       "morte/animations/caindo_e_morrendo/east/frame_007.png",
+       "morte/animations/caindo_e_morrendo/east/frame_008.png"
+      ],
+      "north-west": [
+       "morte/animations/caindo_e_morrendo/north-west/frame_000.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_001.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_002.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_003.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_004.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_005.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_006.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_007.png",
+       "morte/animations/caindo_e_morrendo/north-west/frame_008.png"
+      ],
+      "west": [
+       "morte/animations/caindo_e_morrendo/west/frame_000.png",
+       "morte/animations/caindo_e_morrendo/west/frame_001.png",
+       "morte/animations/caindo_e_morrendo/west/frame_002.png",
+       "morte/animations/caindo_e_morrendo/west/frame_003.png",
+       "morte/animations/caindo_e_morrendo/west/frame_004.png",
+       "morte/animations/caindo_e_morrendo/west/frame_005.png",
+       "morte/animations/caindo_e_morrendo/west/frame_006.png",
+       "morte/animations/caindo_e_morrendo/west/frame_007.png",
+       "morte/animations/caindo_e_morrendo/west/frame_008.png"
+      ],
+      "north-east": [
+       "morte/animations/caindo_e_morrendo/north-east/frame_000.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_001.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_002.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_003.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_004.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_005.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_006.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_007.png",
+       "morte/animations/caindo_e_morrendo/north-east/frame_008.png"
+      ],
+      "south-east": [
+       "morte/animations/caindo_e_morrendo/south-east/frame_000.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_001.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_002.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_003.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_004.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_005.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_006.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_007.png",
+       "morte/animations/caindo_e_morrendo/south-east/frame_008.png"
+      ],
+      "south": [
+       "morte/animations/caindo_e_morrendo/south/frame_000.png",
+       "morte/animations/caindo_e_morrendo/south/frame_001.png",
+       "morte/animations/caindo_e_morrendo/south/frame_002.png",
+       "morte/animations/caindo_e_morrendo/south/frame_003.png",
+       "morte/animations/caindo_e_morrendo/south/frame_004.png",
+       "morte/animations/caindo_e_morrendo/south/frame_005.png",
+       "morte/animations/caindo_e_morrendo/south/frame_006.png",
+       "morte/animations/caindo_e_morrendo/south/frame_007.png",
+       "morte/animations/caindo_e_morrendo/south/frame_008.png"
+      ],
+      "south-west": [
+       "morte/animations/caindo_e_morrendo/south-west/frame_000.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_001.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_002.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_003.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_004.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_005.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_006.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_007.png",
+       "morte/animations/caindo_e_morrendo/south-west/frame_008.png"
+      ],
+      "north": [
+       "morte/animations/caindo_e_morrendo/north/frame_000.png",
+       "morte/animations/caindo_e_morrendo/north/frame_001.png",
+       "morte/animations/caindo_e_morrendo/north/frame_002.png",
+       "morte/animations/caindo_e_morrendo/north/frame_003.png",
+       "morte/animations/caindo_e_morrendo/north/frame_004.png",
+       "morte/animations/caindo_e_morrendo/north/frame_005.png",
+       "morte/animations/caindo_e_morrendo/north/frame_006.png",
+       "morte/animations/caindo_e_morrendo/north/frame_007.png",
+       "morte/animations/caindo_e_morrendo/north/frame_008.png"
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "export_version": "3.1",
+ "export_date": "2026-12-02T17:39:46.843508"
+}
