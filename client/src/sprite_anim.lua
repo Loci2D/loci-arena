@@ -51,19 +51,42 @@ for i, dir in ipairs(DIRECTIONS_8) do
 end
 
 local DEFAULT_FPS = 11
-local MAX_IMAGE_CACHE = 512
+local MAX_IMAGE_CACHE = 1536
 local SPRITE_BASE_SIZE = 32
 
 -- Skills cuja animação de ataque pode ser cancelada por input de movimento
 -- (animation canceling). Quando o cast lock do servidor é mais curto que a
 -- animação — ou é cancelado por uma skill de mobilidade (ex.: whirlwind_dash
 -- no meio de fury_reward) — andar interrompe o recovery em vez de deslizar
--- reproduzindo o golpe. whirlwind_dash não é cancelável: o próprio dash é
--- a mobilidade da habilidade.
+-- reproduzindo o golpe. Skills de dash/mobilidade (whirlwind_dash, tactical_roll,
+-- shield_bash, earthquake_slam) não são canceláveis.
 local CANCELABLE_ATTACK_SKILLS = {
+    -- Arya
     slash = true,
     fury_reward = true,
     blade_throw = true,
+    -- Warrior
+    heavy_strike = true,
+    shield = true,
+    -- Archer
+    quick_shot = true,
+    piercing_arrow = true,
+    arrow_rain = true,
+    -- Mage
+    magic_missile = true,
+    fireball = true,
+    frost_nova = true,
+    meteor_strike = true,
+    -- Cleric
+    smite = true,
+    healing_light = true,
+    sacred_ground = true,
+    divine_resurgence = true,
+    -- Enchanter
+    kinetic_pulse = true,
+    aegis_barrier = true,
+    gravity_surge = true,
+    bastion_overload = true,
 }
 
 -- Frames mínimos da animação antes de aceitar cancelamento por movimento.
@@ -78,6 +101,10 @@ local loaded_characters = {}
 local image_cache = {}
 local cache_count = 0
 local cache_lru_counter = 0
+
+-- Cache persistente de métricas de pivô (foot_y, visual_h) por path para evitar
+-- re-varredura de ImageData caso o frame seja despejado do LRU e recarregado.
+local alpha_bounds_cache = {}
 
 -- Estados visuais/animação por entidade (máquina de estados)
 local entity_states = {}
@@ -236,9 +263,11 @@ local function load_image(path)
     end
 
     local img = nil
-    local foot_y, visual_h = nil, nil
+    local cached_bounds = alpha_bounds_cache[path]
+    local foot_y = cached_bounds and cached_bounds.foot_y or nil
+    local visual_h = cached_bounds and cached_bounds.visual_h or nil
 
-    if love.image and love.image.newImageData then
+    if not cached_bounds and love.image and love.image.newImageData then
         local ok_id, img_data = pcall(love.image.newImageData, path)
         if ok_id and img_data then
             local ok_img, loaded_img = pcall(love.graphics.newImage, img_data)
@@ -247,6 +276,10 @@ local function load_image(path)
                 local iw = img:getWidth()
                 local ih = img:getHeight()
                 foot_y, visual_h = compute_alpha_bounds(img_data, iw, ih)
+                alpha_bounds_cache[path] = {
+                    foot_y = foot_y,
+                    visual_h = visual_h
+                }
             end
         end
     end
@@ -536,6 +569,7 @@ function SpriteAnim.load_character(char_name)
             preferred_anims = {},
             sequences = {},
             state_durations = {},
+            cancelable_skills = {},
             fps = DEFAULT_FPS
         }
     }
@@ -574,6 +608,11 @@ function SpriteAnim.load_character(char_name)
                     if custom_map.state_durations then
                         for k, v in pairs(custom_map.state_durations) do
                             sprite_set.anim_map.state_durations[k] = v
+                        end
+                    end
+                    if custom_map.cancelable_skills then
+                        for k, v in pairs(custom_map.cancelable_skills) do
+                            sprite_set.anim_map.cancelable_skills[string.lower(tostring(k))] = v
                         end
                     end
                     if custom_map.fps then
@@ -867,6 +906,7 @@ function SpriteAnim.clear_cache()
     image_cache = {}
     cache_count = 0
     cache_lru_counter = 0
+    alpha_bounds_cache = {}
     entity_states = {}
 end
 
@@ -922,8 +962,13 @@ function SpriteAnim.trigger_action(entity_id, skill_name, ability_id, dir_x, dir
         state.frame_index = 1
         state.timer = 0
         state.is_locked = true
-        state.cancelable_action = (skill_name ~= nil
-            and CANCELABLE_ATTACK_SKILLS[string.lower(tostring(skill_name))] == true) or false
+        local sn = skill_name and string.lower(tostring(skill_name)) or nil
+        local override = sn and anim_map.cancelable_skills and anim_map.cancelable_skills[sn]
+        if override ~= nil then
+            state.cancelable_action = (override == true)
+        else
+            state.cancelable_action = (sn ~= nil and CANCELABLE_ATTACK_SKILLS[sn] == true) or false
+        end
 
         if dir_x and dir_y and (dir_x ~= 0 or dir_y ~= 0) then
             state.direction = calc_direction_8way(dir_x, dir_y, state.direction)

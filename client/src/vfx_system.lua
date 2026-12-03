@@ -310,6 +310,31 @@ function VfxSystem.add_floating_damage(entity_or_pos, damage, opts)
     })
 end
 
+-- Habilidades com efeito de mundo/área/telegraph ou suporte que devem renderizar VFX
+-- mesmo quando o personagem possui animação de sprite própria.
+local WORLD_FX_SKILLS = {
+    meteor_strike     = true,
+    arrow_rain        = true,
+    frost_nova        = true,
+    earthquake_slam   = true,
+    shield_bash       = true,
+    tactical_roll     = true,
+    sacred_ground     = true,
+    divine_resurgence = true,
+    healing_light     = true,
+    gravity_surge     = true,
+    bastion_overload  = true,
+    aegis_barrier     = true,
+}
+
+--- Indica se a habilidade exige VFX de mundo mesmo com sprite animado no conjurador.
+function VfxSystem.requires_world_fx(skill_name)
+    if type(skill_name) ~= "string" or skill_name == "" then
+        return false
+    end
+    return WORLD_FX_SKILLS[string.lower(skill_name)] == true
+end
+
 function VfxSystem.spawn_skill_fx(params)
     if type(params) ~= "table" then return end
     local skill_name = params.skill_name
@@ -333,6 +358,14 @@ function VfxSystem.spawn_skill_fx(params)
             lifetime = 0.25
         elseif skill_name == "earthquake_slam" or skill_name == "frost_nova" or skill_name == "shield_bash" then
             lifetime = 0.45
+        elseif skill_name == "sacred_ground" then
+            lifetime = 4.0 -- duration_ticks = 120 a 30Hz
+        elseif skill_name == "gravity_surge" then
+            lifetime = 0.6 -- stun_duration_ticks = 18 a 30Hz
+        elseif skill_name == "divine_resurgence" then
+            lifetime = 0.6
+        elseif skill_name == "bastion_overload" then
+            lifetime = 0.7
         end
     end
 
@@ -678,6 +711,87 @@ function VfxSystem.draw_procedural_skill_fx(fx)
             local ry = target_py + math.sin(ang) * aoe_px * 0.55
             love.graphics.line(rx - 4, ry - 14, rx, ry)
         end
+    elseif skill_name == "sacred_ground" then
+        local ground_dist = SkillRanges.range("sacred_ground", 24.0) * (fx.dist_ratio or 1.0)
+        local target_wx = (fx.x or 0) + (fx.dir_x or 0) * ground_dist
+        local target_wy = (fx.y or 0) + (fx.dir_y or 0) * ground_dist
+        local clamped_wx, clamped_wy = clamp_coords(target_wx, target_wy)
+        local target_px = clamped_wx * scale
+        local target_py = (clamped_wy * scale) - body_offset_y
+        local fade = math.min(1.0, progress * 4.0)
+        local pulse = 0.75 + 0.25 * math.sin(inv_prog * math.pi * 8)
+        love.graphics.setColor(0.35, 0.90, 0.45, fade * 0.16)
+        love.graphics.circle("fill", target_px, target_py, aoe_px)
+        love.graphics.setColor(1.0, 0.88, 0.35, fade * pulse * 0.85)
+        love.graphics.setLineWidth(2.5)
+        love.graphics.circle("line", target_px, target_py, aoe_px)
+        love.graphics.setColor(0.65, 1.0, 0.65, fade * 0.55)
+        love.graphics.setLineWidth(1.5)
+        love.graphics.circle("line", target_px, target_py, aoe_px * 0.65)
+    elseif skill_name == "divine_resurgence" then
+        local r = math.max(12, aoe_px) * (0.25 + 0.75 * inv_prog)
+        love.graphics.setColor(1.0, 0.92, 0.45, progress * 0.25)
+        love.graphics.circle("fill", fx_start_x, fx_start_y, r)
+        love.graphics.setColor(1.0, 0.95, 0.65, progress * 0.95)
+        love.graphics.setLineWidth(3)
+        love.graphics.circle("line", fx_start_x, fx_start_y, r)
+        love.graphics.setColor(1.0, 1.0, 1.0, progress * 0.6)
+        love.graphics.setLineWidth(2)
+        love.graphics.circle("line", fx_start_x, fx_start_y, r * 0.6)
+    elseif skill_name == "healing_light" then
+        local beam_dist = math.max(24, range_px) * math.min(1.0, inv_prog * 2.0)
+        local end_x = fx_start_x + (fx.dir_x or 1) * beam_dist
+        local end_y = fx_start_y + (fx.dir_y or 0) * beam_dist
+        love.graphics.setColor(0.35, 0.95, 0.55, progress * 0.75)
+        love.graphics.setLineWidth(4)
+        love.graphics.line(fx_start_x, fx_start_y, end_x, end_y)
+        love.graphics.setColor(0.85, 1.0, 0.55, progress * 0.9)
+        love.graphics.circle("fill", end_x, end_y, 10 * (0.5 + 0.5 * progress))
+    elseif skill_name == "gravity_surge" then
+        local vortex_dist = SkillRanges.range("gravity_surge", 32.0) * (fx.dist_ratio or 1.0)
+        local target_wx = (fx.x or 0) + (fx.dir_x or 0) * vortex_dist
+        local target_wy = (fx.y or 0) + (fx.dir_y or 0) * vortex_dist
+        local clamped_wx, clamped_wy = clamp_coords(target_wx, target_wy)
+        local target_px = clamped_wx * scale
+        local target_py = (clamped_wy * scale) - body_offset_y
+        local outer_r = math.max(12, aoe_px)
+        local inner_r = outer_r * math.max(0.15, progress)
+        love.graphics.setColor(0.45, 0.20, 0.85, progress * 0.25)
+        love.graphics.circle("fill", target_px, target_py, outer_r)
+        love.graphics.setColor(0.70, 0.45, 1.0, progress * 0.9)
+        love.graphics.setLineWidth(2.5)
+        love.graphics.circle("line", target_px, target_py, outer_r)
+        love.graphics.setColor(0.90, 0.75, 1.0, progress * 0.85)
+        love.graphics.setLineWidth(2)
+        love.graphics.circle("line", target_px, target_py, inner_r)
+        for i = 0, 3 do
+            local ang = (i * math.pi / 2) + inv_prog * math.pi
+            local sx = target_px + math.cos(ang) * outer_r * 0.9
+            local sy = target_py + math.sin(ang) * outer_r * 0.9
+            local ex = target_px + math.cos(ang) * inner_r * 0.4
+            local ey = target_py + math.sin(ang) * inner_r * 0.4
+            love.graphics.line(sx, sy, ex, ey)
+        end
+    elseif skill_name == "bastion_overload" then
+        local r = math.max(12, aoe_px) * (0.35 + 0.65 * inv_prog)
+        love.graphics.setColor(0.20, 0.72, 1.0, progress * 0.22)
+        love.graphics.circle("fill", fx_start_x, fx_start_y, r)
+        love.graphics.setColor(0.40, 0.88, 1.0, progress * 0.95)
+        love.graphics.setLineWidth(3)
+        love.graphics.circle("line", fx_start_x, fx_start_y, r)
+        love.graphics.setColor(0.75, 0.95, 1.0, progress * 0.65)
+        love.graphics.setLineWidth(2)
+        love.graphics.circle("line", fx_start_x, fx_start_y, r * 0.7)
+    elseif skill_name == "aegis_barrier" then
+        local beam_dist = math.max(24, range_px) * math.min(1.0, inv_prog * 2.0)
+        local end_x = fx_start_x + (fx.dir_x or 1) * beam_dist
+        local end_y = fx_start_y + (fx.dir_y or 0) * beam_dist
+        love.graphics.setColor(0.25, 0.75, 1.0, progress * 0.75)
+        love.graphics.setLineWidth(4)
+        love.graphics.line(fx_start_x, fx_start_y, end_x, end_y)
+        love.graphics.setColor(0.55, 0.92, 1.0, progress * 0.95)
+        love.graphics.setLineWidth(2.5)
+        love.graphics.circle("line", end_x, end_y, 12 * (0.6 + 0.4 * inv_prog))
     else
         local fx_end_x = fx_start_x + fx.dir_x * 50 * scale
         local fx_end_y = fx_start_y + fx.dir_y * 50 * scale

@@ -175,10 +175,10 @@ run_test("SpriteAnim.trigger_action initializes before update and preserves aim 
     -- Cast before any SpriteAnim.update call for entity 10, aiming north while moving south
     assert(SpriteAnim.trigger_action(10, "slash", 1, 0, -1, "arya") == true,
         "trigger_action must return true when sprite animation starts")
-    assert(SpriteAnim.trigger_action(12, "fireball", 1, 1, 0, "mage") == false,
+    assert(SpriteAnim.trigger_action(12, "fireball", 1, 1, 0, "nonexistent_hero") == false,
         "trigger_action must return false when character has no sprite animation")
     assert(SpriteAnim.has_state("arya", "death") == true)
-    assert(SpriteAnim.has_state("mage", "death") == false)
+    assert(SpriteAnim.has_state("nonexistent_hero", "death") == false)
     -- Slash é cancelável por movimento: para manter a animação bloqueada no teste,
     -- a entidade deve estar parada (is_moving = false) durante o golpe.
     SpriteAnim.update(0.05, 10, {
@@ -333,25 +333,143 @@ run_test("SpriteAnim computes foot anchor oy and stable visual_h from ImageData 
     assert(vh == 33, "visual_h must be character height (33), got " .. tostring(vh))
 end)
 
-run_test("SpriteAnim LRU cache enforces MAX_IMAGE_CACHE (512)", function()
-    setup_love_mock()
+run_test("SpriteAnim LRU cache enforces MAX_IMAGE_CACHE (1536) and preserves alpha_bounds_cache", function()
+    local new_image_data_calls = 0
+    local rows = {}
+    for y = 10, 44 do rows[y] = true end
+    setup_love_mock({ enable_image_data = true, img_w = 68, img_h = 68, alpha_rows = rows })
+    local orig_new_image_data = _G.love.image.newImageData
+    _G.love.image.newImageData = function(path)
+        new_image_data_calls = new_image_data_calls + 1
+        return orig_new_image_data(path)
+    end
+
     package.loaded["src.sprite_anim"] = nil
     local SpriteAnim = require("src.sprite_anim")
     SpriteAnim.clear_cache()
 
+    -- First load computes alpha bounds via ImageData
+    local img1, _, oy1, _, vh1 = SpriteAnim.get_frame({ entity_id = 41, character_name = "arya", direction = "south" })
+    assert(img1 ~= nil and oy1 == 45 and vh1 == 35)
+    local calls_after_first = new_image_data_calls
+    assert(calls_after_first == 1, "expected 1 ImageData scan on first load, got " .. tostring(calls_after_first))
+
+    -- Flood cache past MAX_IMAGE_CACHE (1536) across multiple characters so first frame is evicted
     local dirs = { "east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east" }
-    local states = { "andando", "correndo", "Habilidade_1", "Habilidade_2", "Habilidade_3", "Habilidade_4", "morte", "aliado_morre" }
-    for _, st in ipairs(states) do
-        for _, d in ipairs(dirs) do
-            for f = 1, 9 do
-                SpriteAnim.get_frame("arya", st, d, f)
+    local states = { "andando", "correndo", "Habilidade_1", "Habilidade_2", "Habilidade_3", "Habilidade_4", "morte" }
+    for _, ch in ipairs({ "arya", "warrior", "archer", "cleric" }) do
+        for _, st in ipairs(states) do
+            for _, d in ipairs(dirs) do
+                for f = 1, 9 do
+                    SpriteAnim.get_frame(ch, st, d, f)
+                end
             end
         end
     end
 
     local stats = SpriteAnim.get_cache_stats()
-    assert(stats.image_count == stats.max_images and stats.image_count == 512,
-        string.format("expected cache capped at 512, got %d", stats.image_count))
+    assert(stats.image_count == stats.max_images and stats.image_count == 1536,
+        string.format("expected cache capped at 1536, got %d", stats.image_count))
+
+    -- Reloading evicted Arya idle frame must reuse alpha_bounds_cache without calling newImageData again
+    local calls_before_reload = new_image_data_calls
+    local img2, _, oy2, _, vh2 = SpriteAnim.get_frame({ entity_id = 41, character_name = "arya", direction = "south" })
+    assert(img2 ~= nil and oy2 == oy1 and vh2 == vh1, "reloaded frame must preserve exact oy and vh")
+    assert(new_image_data_calls == calls_before_reload,
+        "reloading evicted frame must reuse alpha_bounds_cache without re-scanning ImageData")
+end)
+
+run_test("SpriteAnim loads all 5 generic characters, maps 4 skills, death, and cancelable vs dash lock", function()
+    setup_love_mock()
+    package.loaded["src.sprite_anim"] = nil
+    local SpriteAnim = require("src.sprite_anim")
+    SpriteAnim.clear_cache()
+
+    local chars = {
+        {
+            name = "warrior",
+            skills = { "heavy_strike", "shield_bash", "shield", "earthquake_slam" },
+            cancelable = "heavy_strike",
+            locked_dash = "shield_bash",
+        },
+        {
+            name = "archer",
+            skills = { "quick_shot", "piercing_arrow", "tactical_roll", "arrow_rain" },
+            cancelable = "quick_shot",
+            locked_dash = "tactical_roll",
+        },
+        {
+            name = "mage",
+            skills = { "magic_missile", "fireball", "frost_nova", "meteor_strike" },
+            cancelable = "magic_missile",
+        },
+        {
+            name = "cleric",
+            skills = { "smite", "healing_light", "sacred_ground", "divine_resurgence" },
+            cancelable = "smite",
+        },
+        {
+            name = "enchanter",
+            skills = { "kinetic_pulse", "aegis_barrier", "gravity_surge", "bastion_overload" },
+            cancelable = "kinetic_pulse",
+        },
+    }
+
+    for idx, spec in ipairs(chars) do
+        local set = SpriteAnim.load_character(spec.name)
+        assert(set ~= nil and set.has_animations == true and set.has_rotations == true,
+            "failed to load sprite set for " .. spec.name)
+        assert(SpriteAnim.has_state(spec.name, "death") == true,
+            spec.name .. " must have death state")
+
+        -- Idle, walk, run, death
+        local eid = 100 + idx
+        SpriteAnim.update(0.016, eid, { character_name = spec.name, direction = "south", is_moving = false, speed = 0, is_dead = false })
+        local idle_img = SpriteAnim.get_frame({ entity_id = eid, character_name = spec.name, direction = "south" })
+        assert(idle_img and idle_img.path:find("Rotacao/rotations/south%.png$"), spec.name .. " idle failed")
+
+        SpriteAnim.update(0.10, eid, { character_name = spec.name, direction = "east", is_moving = true, speed = 1.8 })
+        local walk_img = SpriteAnim.get_frame({ entity_id = eid, character_name = spec.name })
+        assert(walk_img and walk_img.path:find("andando/"), spec.name .. " walk failed")
+
+        SpriteAnim.update(0.10, eid, { character_name = spec.name, direction = "east", is_moving = true, speed = 3.0 })
+        local run_img = SpriteAnim.get_frame({ entity_id = eid, character_name = spec.name })
+        assert(run_img and run_img.path:find("correndo/"), spec.name .. " run failed")
+
+        SpriteAnim.update(2.0, eid, { character_name = spec.name, direction = "east", is_dead = true })
+        local dead_img = SpriteAnim.get_frame({ entity_id = eid, character_name = spec.name, is_dead = true })
+        assert(dead_img and dead_img.path:find("morte/"), spec.name .. " death failed")
+
+        -- All 4 server skills map to Habilidade_1..4
+        for slot, sk in ipairs(spec.skills) do
+            local skid = 200 + idx * 10 + slot
+            assert(SpriteAnim.trigger_action(skid, sk, slot, 1, 0, spec.name) == true,
+                string.format("%s skill %s failed to trigger", spec.name, sk))
+            local simg = SpriteAnim.get_frame({ entity_id = skid, character_name = spec.name })
+            assert(simg and simg.path:find("Habilidade_" .. slot .. "/"),
+                string.format("%s skill %s did not resolve Habilidade_%d (got %s)", spec.name, sk, slot, tostring(simg and simg.path)))
+        end
+
+        -- Cancelable skill cancels into locomotion after MIN_CANCEL_FRAME_INDEX
+        local ceid = 300 + idx
+        assert(SpriteAnim.trigger_action(ceid, spec.cancelable, 1, 1, 0, spec.name) == true)
+        SpriteAnim.update(0.30, ceid, { character_name = spec.name, direction = "east", is_moving = false, speed = 0, is_dead = false })
+        SpriteAnim.update(0.05, ceid, { character_name = spec.name, direction = "east", is_moving = true, speed = 2.0, is_dead = false })
+        local cimg = SpriteAnim.get_frame({ entity_id = ceid, character_name = spec.name })
+        assert(cimg and (cimg.path:find("andando/") or cimg.path:find("correndo/")),
+            spec.name .. " cancelable skill " .. spec.cancelable .. " must cancel into locomotion")
+
+        -- Dash skill stays locked while moving
+        if spec.locked_dash then
+            local deid = 400 + idx
+            assert(SpriteAnim.trigger_action(deid, spec.locked_dash, 2, 1, 0, spec.name) == true)
+            SpriteAnim.update(0.30, deid, { character_name = spec.name, direction = "east", is_moving = false, speed = 0, is_dead = false })
+            SpriteAnim.update(0.05, deid, { character_name = spec.name, direction = "east", is_moving = true, speed = 3.0, is_dead = false })
+            local dimg = SpriteAnim.get_frame({ entity_id = deid, character_name = spec.name })
+            assert(dimg and dimg.path:find("Habilidade_"),
+                spec.name .. " dash skill " .. spec.locked_dash .. " must stay locked while moving")
+        end
+    end
 end)
 
 print(string.format("\n>>> SpriteAnim & JSON: All %d unit tests passed! <<<", passed))
