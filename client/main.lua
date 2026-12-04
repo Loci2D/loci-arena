@@ -2163,6 +2163,21 @@ local function draw_team_shadow(px, py, rx, ry, team, is_dead)
     love.graphics.setLineWidth(1)
 end
 
+local function get_entity_display_name(ent)
+    local raw = ent.name
+    if raw == nil and ent.get then
+        raw = ent:get("name")
+    end
+    if raw == nil then
+        raw = ent.blueprint
+    end
+    local name = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" then
+        name = "P" .. tostring(ent.id)
+    end
+    return name
+end
+
 function draw_entity(ent, is_me)
     if VfxSystem.is_projectile_entity(ent) then
         VfxSystem.draw_projectile(ent)
@@ -2292,7 +2307,7 @@ function draw_entity(ent, is_me)
 
     -- Player label
     love.graphics.setColor(1, 1, 1, 0.95)
-    local label = is_me and "YOU" or ("P" .. tostring(ent.id))
+    local label = get_entity_display_name(ent)
     if is_dead then
         label = label .. " (DEAD)"
     end
