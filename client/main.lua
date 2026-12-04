@@ -686,7 +686,7 @@ local function update_viewport_layout(win_w, win_h)
     safe_insets = compute_safe_insets(win_w, win_h, GAME_WIDTH, GAME_HEIGHT)
     virtual_joystick.update_with_game_dimensions(GAME_WIDTH, GAME_HEIGHT, safe_insets)
     virtual_joystick.set_hud_state({ safe_top = get_safe_top_virtual() })
-    ConnectScreen.set_viewport(GAME_WIDTH, GAME_HEIGHT)
+    ConnectScreen.set_viewport(GAME_WIDTH, GAME_HEIGHT, safe_insets)
 end
 
 local function start_network_connection(ip, port, player_name, resume_token, use_ui_flow)
@@ -816,6 +816,15 @@ function love.load(arg)
         end
     end
 
+    local apk_updater, version
+    if os_name == "Android" then
+        apk_updater, version = require("src.apk_updater").load()
+    end
+    if not version and love.filesystem and love.filesystem.read then
+        local version_file = love.filesystem.read("version.txt")
+        version = version_file and version_file:match("^%s*(%S+)%s*$")
+    end
+
     local saved_cfg = SessionStore.load()
     local can_resume_saved = SessionStore.has_valid_token(saved_cfg, 30)
     ConnectScreen.init({
@@ -823,6 +832,8 @@ function love.load(arg)
         initial_port = tonumber(os.getenv("LOCI_SERVER_PORT")) or saved_cfg.last_port or SERVER_PORT,
         initial_name = saved_cfg.player_name or default_name,
         can_resume = can_resume_saved,
+        version = version,
+        apk_updater = apk_updater,
         on_connect = function(ip, port, name)
             SessionStore.clear_session_token()
             ConnectScreen.set_can_resume(false)
@@ -1194,6 +1205,7 @@ end
 
 function love.update(dt)
     if client_state == "connect_screen" then
+        ConnectScreen.update(dt)
         return
     end
 

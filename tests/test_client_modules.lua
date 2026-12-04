@@ -801,6 +801,53 @@ run_test("ConnectScreen centers card and hitboxes dynamically on wide viewports"
     ConnectScreen.set_viewport(1280, 720)
 end)
 
+run_test("ConnectScreen shows the installed APK version and keeps connection available during an update", function()
+    local ConnectScreen = require("src.ui.connect_screen")
+    local text, calls, connected = {}, 0, false
+    local snapshot = "idle|"
+    local prev_love = _G.love
+    local noop = function() end
+    _G.love = {
+        graphics = {
+            newFont = function() return {} end,
+            getFont = function() return {} end,
+            setFont = noop, setColor = noop, setLineWidth = noop, rectangle = noop, print = noop,
+            printf = function(label, _, y, width, align)
+                text[label] = { y, width, align }
+            end,
+        },
+    }
+    ConnectScreen.init({
+        version = "0.4.0",
+        on_connect = function() connected = true end,
+        apk_updater = {
+            start = function()
+                calls = calls + 1
+                snapshot = "busy|Baixando..."
+                return snapshot
+            end,
+            poll = function() return snapshot end,
+        },
+    })
+    ConnectScreen.set_viewport(1280, 720, { right = 24, bottom = 12 })
+    ConnectScreen.draw(1280, 720)
+    assert(text["v0.4.0"][1] == 678 and text["v0.4.0"][2] == 1232 and text["v0.4.0"][3] == "right")
+    assert(text.Atualizar and ConnectScreen.handle_press(900, 175) and calls == 1)
+    assert(ConnectScreen.handle_press(900, 175) and calls == 1, "ignore repeated taps during download")
+    assert(ConnectScreen.handle_press(400, 520) and connected, "update must not block connecting")
+
+    snapshot = "ready|Atualização pronta"
+    ConnectScreen.update(0.2)
+    ConnectScreen.draw(1280, 720)
+    assert(text.Instalar and text["Atualização pronta"], "download can proceed to installation")
+    assert(ConnectScreen.handle_press(900, 175) and calls == 2)
+
+    ConnectScreen.init({})
+    ConnectScreen.set_viewport(1280, 720, { right = 0, bottom = 0 })
+    assert(not ConnectScreen.handle_press(900, 175), "updater button is Android-only")
+    _G.love = prev_love
+end)
+
 run_test("VirtualJoystick dynamic stick does not emit involuntary drift when pressed inside safe_insets margin", function()
     package.loaded["virtual_joystick"] = nil
     local VJ = require("virtual_joystick")

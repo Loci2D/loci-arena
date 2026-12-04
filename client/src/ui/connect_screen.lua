@@ -42,6 +42,7 @@ end
 -- Layout centralizado dinamicamente no espaco virtual (padrao 1280x720)
 local CARD_W, CARD_H = 740, 440
 local viewport_w, viewport_h = 1280, 720
+local safe_right, safe_bottom = 0, 0
 local CARD_X, CARD_Y = 0, 0
 local RECTS = {}
 
@@ -61,12 +62,17 @@ local function recompute_layout(sw, sh)
         name_input = { x = CARD_X + 36,  y = CARD_Y + 242, w = 668, h = 44 },
         btn_connect = { x = CARD_X + 36,  y = CARD_Y + 362, w = 320, h = 50 },
         btn_resume  = { x = CARD_X + 384, y = CARD_Y + 362, w = 320, h = 50 },
+        btn_update  = { x = CARD_X + 564, y = CARD_Y + 16, w = 140, h = 44 },
     }
 end
 
 recompute_layout(1280, 720)
 
-function ConnectScreen.set_viewport(sw, sh)
+function ConnectScreen.set_viewport(sw, sh, insets)
+    if insets then
+        safe_right = insets.right or 0
+        safe_bottom = insets.bottom or 0
+    end
     if sw and sh and (sw ~= viewport_w or sh ~= viewport_h) then
         recompute_layout(sw, sh)
     end
@@ -93,7 +99,27 @@ function ConnectScreen.init(opts)
     state.can_resume = opts.can_resume == true
     state.on_connect = opts.on_connect
     state.on_resume = opts.on_resume
+    state.version = opts.version
+    state.apk_updater = opts.apk_updater
+    state.update_mode = "idle"
+    state.update_message = ""
+    state.update_poll = 0
     set_text_input(false)
+end
+
+local function apply_update_status(snapshot)
+    local mode, message = (snapshot or ""):match("^(%a+)|(.*)$")
+    state.update_mode = mode or "error"
+    state.update_message = message or "Atualizador Android indisponível."
+end
+
+function ConnectScreen.update(dt)
+    if not state.apk_updater then return end
+    state.update_poll = state.update_poll - dt
+    if state.update_poll <= 0 then
+        state.update_poll = 0.2
+        apply_update_status(state.apk_updater.poll())
+    end
 end
 
 function ConnectScreen.set_status(msg, is_error, is_connecting)
@@ -154,6 +180,15 @@ end
 
 function ConnectScreen.handle_press(gx, gy)
     if not gx or not gy then return false end
+
+    if state.apk_updater and point_in_rect(gx, gy, RECTS.btn_update) then
+        if not state.is_connecting and state.update_mode ~= "busy" then
+            state.active_field = nil
+            set_text_input(false)
+            apply_update_status(state.apk_updater.start())
+        end
+        return true
+    end
 
     for i, preset in ipairs(PRESETS) do
         if point_in_rect(gx, gy, RECTS.presets[i]) then
@@ -353,6 +388,26 @@ function ConnectScreen.draw(sw, sh)
         love.graphics.rectangle("fill", br.x, br.y, br.w, br.h, 8, 8)
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.printf("RETOMAR SESSAO", br.x, br.y + 14, br.w, "center")
+    end
+
+    if state.apk_updater then
+        local r = RECTS.btn_update
+        local disabled = state.is_connecting or state.update_mode == "busy"
+        love.graphics.setColor(disabled and {0.22, 0.29, 0.39, 1} or {0.24, 0.42, 0.68, 1})
+        love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 8, 8)
+        love.graphics.setColor(0.95, 0.97, 1.0, 1)
+        love.graphics.printf(state.update_mode == "ready" and "Instalar" or "Atualizar",
+            r.x, r.y + 12, r.w, "center")
+
+        love.graphics.setFont(fonts.small)
+        love.graphics.setColor(state.update_mode == "error" and {0.98, 0.45, 0.45, 1} or {0.65, 0.8, 0.95, 1})
+        love.graphics.printf(state.update_message, CARD_X + 36, CARD_Y + 334, CARD_W - 72, "center")
+    end
+
+    if state.version then
+        love.graphics.setFont(fonts.small)
+        love.graphics.setColor(0.65, 0.72, 0.85, 1)
+        love.graphics.printf("v" .. state.version, 0, sh - safe_bottom - 30, sw - safe_right - 24, "right")
     end
 
     if prev_font then love.graphics.setFont(prev_font) end

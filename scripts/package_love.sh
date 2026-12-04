@@ -18,6 +18,10 @@ trap 'rm -rf "$STAGE_DIR"' EXIT
 # Copy client dereferencing symlinks (e.g. client/loci2d -> ../sdk-love2d)
 cp -RL "$CLIENT_DIR" "$STAGE_DIR/client"
 
+if [[ -n "${APP_VERSION:-}" ]]; then
+    printf '%s\n' "$APP_VERSION" > "$STAGE_DIR/client/version.txt"
+fi
+
 # Remove desktop-only binaries, backups, logs, docs and git metadata
 rm -rf \
     "$STAGE_DIR/client/loci2d.bak" \
