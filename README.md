@@ -84,6 +84,8 @@ Para gerar o pacote `dist/game.love` localmente:
 ```
 O planejamento de arquitetura mobile, compilação de `libpb.so` via NDK e pipeline de release do APK no GitHub Actions está documentado em [`docs/android-apk-architecture.md`](docs/android-apk-architecture.md).
 
+No Android, a **v0.4.0** é a primeira release com o botão **Atualizar** na tela de conexão. Quem estiver em uma versão anterior instala o APK assinado da v0.4.0 uma vez. Quando sair uma nova release, o botão baixa o APK e mostra **Instalar** para abrir a confirmação do Android. Use a mesma chave de assinatura nas releases de playtest para atualizar a instalação existente e preservar os dados locais.
+
 ---
 
 ## Controles Padrão
