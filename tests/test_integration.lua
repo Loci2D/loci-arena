@@ -149,7 +149,7 @@ loci._last_state_tick = 100
 loci.server_tick_rate = 30.0
 loci.my_entity_id = 42
 
-local my_ent = entity_mod.new_entity(42, "player")
+local my_ent = entity_mod.new_entity(42, "Player_1001") -- SDK stores EntityState.name in ent.blueprint
 my_ent.properties = {
     entity_type = "player",
     move_speed = 3.0,
@@ -339,7 +339,7 @@ my_ent.properties.character_name = "arya"
 my_ent.properties.skills_list = "slash,fury_reward,whirlwind_dash,blade_throw"
 my_ent.properties.team = 1 -- cast_property_value converts "1" -> number 1
 
-local enemy_ent = entity_mod.new_entity(99, "player")
+local enemy_ent = entity_mod.new_entity(99) -- no name -> exercises P<id> fallback
 enemy_ent.properties = {
     entity_type = "player",
     character_name = "mage",
@@ -375,7 +375,7 @@ assert(love.graphics.getFont() == saved_font, "love.draw must restore font after
 assert(love.graphics.getLineWidth() == saved_lw, "love.draw must restore lineWidth after HUD/Hotbar")
 
 -- Fury inactive with allied player shows BLOQ. on fury_reward slot
-local ally_ent = entity_mod.new_entity(77, "player")
+local ally_ent = entity_mod.new_entity(77, "Ally_77")
 ally_ent.properties = { entity_type = "player", character_name = "warrior", team = 1 }
 my_ent.properties.fury_active = false
 loci.entities = { [42] = my_ent, [77] = ally_ent, [99] = enemy_ent }
@@ -439,7 +439,7 @@ love.draw()
 local calls_first_draw = new_font_calls
 assert(contains_text(captured_prints, "AZUL"), "KDA UI must render numeric team 1 as AZUL")
 assert(contains_text(captured_prints, "VERMELHO"), "KDA UI must render numeric team 2 as VERMELHO")
-assert(contains_text(captured_prints, "YOU") and contains_text(captured_prints, "P99"), "KDA UI must preserve PLAYER column")
+assert(contains_text(captured_prints, "Player_1001") and contains_text(captured_prints, "P99"), "KDA UI must show player names with P<id> fallback")
 assert(contains_text(captured_prints, "MAGE"), "KDA UI must show HERO column")
 assert(love.graphics.getFont() == saved_font, "KDA UI must restore original font")
 

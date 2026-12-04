@@ -52,6 +52,21 @@ function kda_ui.toggle()
     return show_kda
 end
 
+local function get_entity_display_name(ent)
+    local raw = ent.name
+    if raw == nil and ent.get then
+        raw = ent:get("name")
+    end
+    if raw == nil then
+        raw = ent.blueprint
+    end
+    local name = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" then
+        name = "P" .. tostring(ent.id)
+    end
+    return name
+end
+
 -- Desenhar a UI (estilo Valorant - centralizado)
 function kda_ui.draw(entities, my_entity, sw, sh)
     if not show_kda then
@@ -164,7 +179,7 @@ function kda_ui.draw(entities, my_entity, sw, sh)
         -- Jogador
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.setFont(font_normal)
-        local label = is_me and "YOU" or ("P" .. tostring(ent.id))
+        local label = get_entity_display_name(ent)
         love.graphics.print(label, x + PADDING + 65, row_y)
 
         -- Time (azul/vermelho) — cast_property_value converte "1"/"2" para número
