@@ -1151,6 +1151,42 @@ run_test("lethal hit stops a moving player immediately and prevents post-death d
     assert_near(p2.x, x_before_kill, 1e-6, "dead player must not drift after death")
 end)
 
+run_test("Arya passive paralysis zeroes residual velocity and prevents sliding during grief animation", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)     -- Time 1 (aliado que vai morrer)
+    local p2 = env.join_player(2, 50, 0)    -- Time 2 (inimigo)
+    local arya = env.join_player(3, 10, 0)  -- Time 1 (Arya)
+
+    env.step_ticks(1, 5)
+    -- Arya andando para a direita
+    assert(on_move_intent(3, 1, 0) == true)
+    assert(arya.vx > 0, "arya must be moving before ally death")
+
+    env.step_ticks(6, 8)
+    local x_before_death = arya.x
+    assert(arya.x > 10.0, "arya must have moved while walking")
+
+    -- Knockback/dano residual instantes antes da morte do aliado
+    arya.vx = 4.0
+    arya.vy = -2.0
+
+    -- Aliado morre por hit letal -> dispara a passiva da Arya (paralisia + fúria)
+    p1.props.hp = "10"
+    with_fixed_random(0.99, function()
+        local res = env.CombatSystem.process_hit(2, 1, 1000, env.CombatSystem.DamageType.TRUE)
+        assert(res.success and res.lethal == true, "hit must be lethal")
+    end)
+
+    assert(tonumber(arya.props.paralyzed_until) > 8, "ally death must paralyze Arya")
+    assert(arya.props.fury_active == "true", "fury must activate on ally death")
+    assert(arya.vx == 0 and arya.vy == 0, "residual velocity must be zeroed immediately")
+
+    -- Durante a paralisia a Arya não desliza pelo mapa
+    env.step_ticks(9, 40)
+    assert_near(arya.x, x_before_death, 1e-6, "paralyzed Arya must not drift from knockback/walk residue")
+    assert(arya.vx == 0 and arya.vy == 0, "velocity must stay zero during paralysis")
+end)
+
 run_test("slot 1 basic attacks cost zero mana and cast at 0 mana for all characters", function()
     local env = make_server_env(true)
     local p1 = env.join_player(1, 0, 0)

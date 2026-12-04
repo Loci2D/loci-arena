@@ -320,6 +320,15 @@ function CharacterFactory.on_entity_die(dead_entity_id)
             if string.lower(char_name or "") == "arya" and team and team == dead_team then
                 -- 3 segundos de paralisia = 90 ticks
                 Loci.Commands.set_property(entity_id, "paralyzed_until", tostring(current_tick + 90))
+                -- Zera velocidade residual (caminhada ou knockback) para a Arya
+                -- não deslizar pelo mapa durante a animação de paralisia.
+                -- Dash em andamento é preservado (ex.: puxão do gravity_surge usa
+                -- dashing_until): o impulso conclui e o on_tick zera a velocidade
+                -- ao fim do dash, já sob paralisia.
+                local dashing_until = tonumber(Loci.get_entity_property(entity_id, "dashing_until")) or 0
+                if current_tick >= dashing_until then
+                    Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
+                end
                 -- Ativa a Fúria
                 Loci.Commands.set_property(entity_id, "fury_active", "true")
                 if Loci and Loci.Log then

@@ -967,6 +967,8 @@ function love.load(arg)
             end
         elseif key == "fury_active" then
             if (new_val == true or new_val == "true") and entity then
+                entity.vx = 0
+                entity.vy = 0
                 local cname = (entity.get and entity:get("character_name"))
                     or entity.character_name
                     or (entity.properties and entity.properties["character_name"])
