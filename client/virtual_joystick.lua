@@ -20,8 +20,8 @@ local SKILL_BUTTON_CONFIGS = {
     },
     {
         skill_id = 2,
-        right_offset = 128,    -- Acima do botão 1
-        bottom_offset = 288,   -- 720 * (1 - 0.60)
+        right_offset = 320,    -- 1280 * (1 - 0.75) (À esquerda do botão 1)
+        bottom_offset = 108,   -- 720 * (1 - 0.85)
         radius = 50,
         color_bg = {0.2, 0.4, 0.6, 0.6},
         color_pressed = {0.3, 0.7, 0.9, 0.9},
@@ -38,8 +38,8 @@ local SKILL_BUTTON_CONFIGS = {
     },
     {
         skill_id = 4,
-        right_offset = 320,    -- 1280 * (1 - 0.75) (À esquerda do botão 1)
-        bottom_offset = 108,   -- 720 * (1 - 0.85)
+        right_offset = 128,    -- Acima do botão 1
+        bottom_offset = 288,   -- 720 * (1 - 0.60)
         radius = 50,
         color_bg = {0.6, 0.6, 0.2, 0.6},
         color_pressed = {0.9, 0.9, 0.3, 0.9},
