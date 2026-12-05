@@ -185,6 +185,16 @@ function ProjectileSystem.get_projectile(proj_id)
     return active_projectiles[proj_id]
 end
 
+--- Percorre os projéteis ativos em ordem de criação: fn(proj_id, proj).
+--- (o servidor não tem pairs(), então usa a lista ordenada de projéteis)
+function ProjectileSystem.each_active(fn)
+    for i = 1, #projectile_order do
+        local proj_id = projectile_order[i]
+        local proj = active_projectiles[proj_id]
+        if proj and not proj.resolved then fn(proj_id, proj) end
+    end
+end
+
 --- Retorna a quantidade de projéteis ativos rastreados.
 function ProjectileSystem.get_active_count()
     return #projectile_order
