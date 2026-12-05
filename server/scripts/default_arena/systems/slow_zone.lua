@@ -13,7 +13,13 @@ SlowZone.MAX_Y = 30.0
 SlowZone.SLOW_MULTIPLIER = 0.5      -- 50% de desaceleração
 SlowZone.SLOW_DURATION_TICKS = 60   -- 2.0s a 30 Hz (mantém ativo na área e expira 2s após sair)
 
+-- Área de teste desligada no mapa principal (o retângulo cairia ao lado da ponte sem aviso visual).
+SlowZone.ENABLED = false
+
 function SlowZone.contains(x, y)
+    if not SlowZone.ENABLED then
+        return false
+    end
     if x == nil or y == nil then
         return false
     end

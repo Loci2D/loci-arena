@@ -38,6 +38,7 @@ for k, v in pairs(package.loaded) do
     base_loaded[k] = v
 end
 local original_path = package.path
+dofile("tests/open_arena_map.lua") -- arena aberta [-500, +500] para estes cenários
 local original_cpath = package.cpath
 
 local function reset_lua_env()
@@ -48,6 +49,7 @@ local function reset_lua_env()
     end
     package.path = original_path
     package.cpath = original_cpath
+    dofile("tests/open_arena_map.lua") -- reinstala a arena aberta após o reset de módulos
 end
 
 -- ============================================================================
@@ -575,6 +577,7 @@ end
 -- Test E3: Slow CC & SlowZone [20,30]x[20,30] under deferred CommandBuffer
 do
     local h = create_server_harness()
+    require("systems.slow_zone").ENABLED = true -- desligada no mapa principal; ligada só neste cenário
     local p = h.spawn_player(1, 17.0, 25.0, 2.0)
     h.move_intent(1, 1, 0) -- Continuous straight East input (2.0 u/tick)
 

@@ -1,5 +1,6 @@
 -- Integration Test for loci-arena client and loci_client SDK
 package.path = package.path .. ";./client/loci2d/?.lua;./client/loci2d/lib/?.lua;./client/src/?.lua;./client/?.lua;./?.lua"
+dofile("tests/open_arena_map.lua") -- arena aberta [-500, +500] para estes cenários
 package.cpath = package.cpath .. ";./client/loci2d/lib/?.so;./client/loci2d/?.so;./client/?.so;./lib/?.so"
 
 -- Track printed/rendered text and keyboard state for real integration assertions
