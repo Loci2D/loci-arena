@@ -33,21 +33,27 @@ jobs:
 
       - name: Determine build metadata
         id: meta
+        env:
+          INPUT_BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
             VERSION_NAME="${TAG#v}"
             BUILD_TYPE="release"
             IS_TAG="true"
           else
-            BUILD_TYPE="${{ github.event.inputs.build_type || 'debug' }}"
-            SHORT_SHA="${GITHUB_SHA::7}"
-            VERSION_NAME="${{ github.event.inputs.version_name }}"
+            BUILD_TYPE="$INPUT_BUILD_TYPE"
+            VERSION_NAME="$INPUT_VERSION_NAME"
             if [[ -z "$VERSION_NAME" ]]; then
-              VERSION_NAME="0.0.0-dev.${SHORT_SHA}"
+              VERSION_NAME="$(cat client/version.txt)"
             fi
             TAG="v${VERSION_NAME}"
             IS_TAG="false"
+          fi
+          if [[ ! "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
+            echo "::error::Nome de versão inválido."
+            exit 1
           fi
           echo "build_type=${BUILD_TYPE}" >> "$GITHUB_OUTPUT"
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
@@ -95,6 +101,8 @@ jobs:
           fi
 
       - name: Package game.love
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.version_name }}
         run: |
           chmod +x scripts/package_love.sh
           ./scripts/package_love.sh dist/game.love
@@ -104,7 +112,7 @@ jobs:
           git clone --depth 1 --branch 11.5a --recurse-submodules --shallow-submodules \
             https://github.com/love2d/love-android.git love-android
 
-      - name: Inject game.love, libpb module and app metadata
+      - name: Inject game.love, native modules and app metadata
         run: |
           # 1. Embed game.love
           mkdir -p love-android/app/src/embed/assets
@@ -115,7 +123,28 @@ jobs:
           cp android/lua-modules/libpb/Android.mk love-android/love/src/jni/lua-modules/libpb/
           cp build-pb-src/pb.c build-pb-src/pb.h love-android/love/src/jni/lua-modules/libpb/
 
-          # 3. Configure gradle.properties (replace app.name_byte_array with app.name)
+          # 3. Register the APK updater with love-android's Lua module build.
+          cp -R android/lua-modules/libarena_updater love-android/love/src/jni/lua-modules/
+          mkdir -p love-android/love/src/main/res
+          cp -R android/updater/res/. love-android/love/src/main/res/
+          python3 - <<'PY'
+          from xml.etree import ElementTree as ET
+
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          target = "love-android/love/src/main/AndroidManifest.xml"
+          manifest = ET.parse(target)
+          updater = ET.parse("android/updater/AndroidManifest.xml")
+          for permission in updater.findall("uses-permission"):
+              manifest.getroot().append(permission)
+          application = manifest.find("application")
+          if application is None:
+              application = ET.SubElement(manifest.getroot(), "application")
+          application.extend(updater.find("application"))
+          manifest.write(target, encoding="utf-8", xml_declaration=True)
+          PY
+          printf '\n-keep class org.loci2d.arena.update.ApkUpdater { *; }\n' >> love-android/app/proguard-rules.pro
+
+          # 4. Configure gradle.properties (replace app.name_byte_array with app.name)
           sed -i '/^app\.name_byte_array=/d' love-android/gradle.properties
           sed -i '/^app\.name=/d' love-android/gradle.properties
           sed -i 's|^app\.application_id=.*|app.application_id=org.loci2d.arena|' love-android/gradle.properties
@@ -181,6 +210,35 @@ jobs:
 
           (cd release-assets && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
           echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate APK update manifest
+        if: steps.meta.outputs.is_tag == 'true'
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          APK_PATH: ${{ steps.package-apk.outputs.apk_path }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          apk = Path(os.environ["APK_PATH"])
+          with apk.open("rb") as stream:
+              digest = hashlib.file_digest(stream, "sha256").hexdigest()
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["TAG"]
+          manifest = {
+              "versionName": os.environ["VERSION_NAME"],
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "url": f"https://github.com/{repo}/releases/download/{tag}/{apk.name}",
+              "size": apk.stat().st_size,
+              "sha256": digest,
+          }
+          apk.with_name("version.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
