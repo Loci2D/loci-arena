@@ -62,6 +62,7 @@ local DelayedCasts = require("systems.delayed_casts")
 local ZoneSystem = require("systems.zone_system")
 local SlowZone = require("systems.slow_zone")
 local RespawnSystem = require("respawn_system")
+local MapEvents = require("systems.map_events")
 local ArenaObstacles = require("data.arena_obstacles")
 
 -- Multiplicador de velocidade ativo (ex.: ultimate Bastion Overload do Enchanter)
@@ -95,6 +96,17 @@ local function is_player_alive(entity_id)
     return true
 end
 
+-- Ids dos jogadores conectados em ordem fixa (a iteração de tabela não tem ordem garantida e os
+-- sistemas do mapa precisam ser determinísticos).
+local function sorted_player_ids()
+    local ids = {}
+    for entity_id, _ in safe_pairs(connected_players) do
+        ids[#ids + 1] = entity_id
+    end
+    table.sort(ids, function(a, b) return tostring(a) < tostring(b) end)
+    return ids
+end
+
 local function is_entity_dashing(entity_id)
     if not (Loci and Loci.get_entity_property) then return false end
     local dashing_until = tonumber(Loci.get_entity_property(entity_id, "dashing_until")) or 0
@@ -118,6 +130,8 @@ local function find_nearest_enemy_in_range(entity_id, max_range)
             local team = Loci.get_entity_property(other_id, "team")
             if team ~= nil and tostring(team) ~= tostring(my_team) then
                 local ox, oy = get_current_xy(other_id)
+                -- quem está escondido numa moita não vira alvo da trava automática
+                if ox and not MapEvents.is_visible(other_id, ox, oy, ex, ey) then ox = nil end
                 if ox then
                     local dx = ox - ex
                     local dy = oy - ey
@@ -422,6 +436,10 @@ function on_tick(current_tick)
     ZoneSystem.update_tick(current_tick)
     RespawnSystem.process_tick(current_tick)
 
+    -- Objetos e eventos do mapa (poços de vida, caixas, terremoto, moitas)
+    MapEvents.update_tick(current_tick, sorted_player_ids(), is_player_alive, get_current_xy,
+        ProjectileSystem.each_active)
+
     -- 1. Salva posições antes da integração de física do tick (apenas para vivos),
     --    calcula posições pós-step previstas e projeta dash ativo contra as bordas.
     local post_positions = {}
@@ -434,6 +452,16 @@ function on_tick(current_tick)
 
                 local cur_vx, cur_vy = ArenaBounds.get_current_velocity(entity_id)
                 local post_x, post_y = ArenaBounds.predict_post_step_xy(entity_id, px, py, cur_vx, cur_vy)
+
+                -- Segurança do mapa: se o passo deste tick terminar dentro de muro ou abismo
+                -- (knockback, overlap de bodyblock, spawn antigo), devolve à posição livre mais próxima.
+                local safe_x, safe_y, moved = ArenaBounds.resolve_walkable(post_x, post_y)
+                if moved then
+                    Loci.Commands.set_position(entity_id, { x = safe_x, y = safe_y })
+                    Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
+                    post_x, post_y = safe_x, safe_y
+                    cur_vx, cur_vy = 0, 0
+                end
 
                 -- Área de teste de Slow CC: retângulo [20, 30] x [20, 30]
                 SlowZone.process_entity(entity_id, px, py, post_x, post_y, current_tick)
@@ -514,6 +542,9 @@ function on_player_join(entity_id)
 
     -- Instancia o personagem (agora definido como Arya para teste)
     CharacterFactory.create_character(entity_id, "arya")
+
+    -- Nasce na base do time no mapa principal (azul à esquerda, vermelho à direita)
+    RespawnSystem.move_to_team_spawn(entity_id, team_id)
     if Loci and Loci.Log then
         Loci.Log.info(string.format("[Arena] Entity ID %s alocado no Time %s (Time 1: %d, Time 2: %d)",
             tostring(entity_id), team_id, team_counts["1"], team_counts["2"]))
@@ -685,6 +716,14 @@ function on_action(entity_id, ability_id, aim_x, aim_y)
         return false, err or "Ability execution failed"
     end
 
+    -- Mapa: atacar revela quem está na moita; golpes quebram caixas e ativam o botão do terremoto
+    do
+        local cx, cy = get_current_xy(entity_id)
+        local ok, skill_data = pcall(CharacterFactory.load_skill, skill_name)
+        MapEvents.on_skill_cast(entity_id, skill_name, ok and skill_data or nil, cx, cy, aim_x, aim_y,
+            CharacterFactory.get_current_tick())
+    end
+
     return true
 end
 
@@ -807,6 +846,7 @@ end
 
 function on_static_collision(entity_id, obstacle_id, nx, ny)
     if ProjectileSystem.is_projectile(entity_id) then
+        MapEvents.on_static_collision(obstacle_id, CharacterFactory.get_current_tick())
         ProjectileSystem.on_static_collision(entity_id, obstacle_id, nx, ny)
     end
 end
@@ -837,5 +877,6 @@ function on_player_leave(entity_id)
 
     CharacterFactory.on_entity_remove(entity_id)
     RespawnSystem.cleanup(entity_id)
+    MapEvents.on_player_leave(entity_id)
     Loci.Commands.destroy_entity(entity_id)
 end

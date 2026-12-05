@@ -25,6 +25,11 @@ UNIT_SUITES=(
     "tests/test_movement_sync.lua"
     "tests/test_client_modules.lua"
     "tests/test_sprite_anim.lua"
+    "tests/test_arena_map.lua"
+    "tests/test_health_wells.lua"
+    "tests/test_crates.lua"
+    "tests/test_bush_stealth.lua"
+    "tests/test_map_quake.lua"
 )
 
 SDK_SUITES=(

@@ -25,6 +25,11 @@ local AutoAim = require("src.auto_aim")
 local SessionStore = require("src.session_store")
 local ConnectScreen = require("src.ui.connect_screen")
 local VfxSystem = require("src.vfx_system")
+local ArenaMap = require("src.arena_map")
+local BushStealth = require("src.bush_stealth")
+local MapView = require("src.map.view")
+local MapFx = require("src.map_fx")
+local MapQuake = require("src.map_quake")
 local BASE_GAME_WIDTH, BASE_GAME_HEIGHT = 1280, 720
 local GAME_WIDTH, GAME_HEIGHT = BASE_GAME_WIDTH, BASE_GAME_HEIGHT
 local safe_insets = { left = 0, top = 0, right = 0, bottom = 0 }
@@ -205,30 +210,28 @@ local cam_x, cam_y = 0, 0
 
 local VISUAL_SCALE = 8 -- Pixels per Meter (escala para desenho)
 
--- Server authoritative arena boundaries: [-500, +500] (1000x1000 pixels)
-local ARENA_MIN = -500
-local ARENA_MAX = 500
-local ARENA_SIZE = ARENA_MAX - ARENA_MIN
+-- Mapa principal "Mata-mata da Ayra" (src/arena_map.lua, cópia de server/.../core/arena_map.lua):
+-- 1200x800 px de arte = 300x200u, x em [-150, 150] e y em [-100, 100]. 1 px do mapa = 2 px na tela,
+-- a mesma densidade dos sprites (SPRITE_SCALE = 2).
+local MAP_SCREEN_SCALE = VISUAL_SCALE / ArenaMap.PX_PER_UNIT
+local MAP_ORIGIN_X = ArenaMap.MIN_X * VISUAL_SCALE
+local MAP_ORIGIN_Y = ArenaMap.MIN_Y * VISUAL_SCALE
+local MAP_SCREEN_W = ArenaMap.WIDTH_PX * MAP_SCREEN_SCALE
+local MAP_SCREEN_H = ArenaMap.HEIGHT_PX * MAP_SCREEN_SCALE
+local MAP_VOID_COLOR = { 28 / 255, 32 / 255, 48 / 255, 1 }
+local MAP_VOID_MARGIN = 4000 -- px de vazio pintados em volta do mapa (só aparece em telas enormes)
 
--- Área de teste de Slow CC no mapa: retângulo (20,20), (30,20), (20,30), (30,30)
-local SLOW_TEST_ZONE = {
-    min_x = 20,
-    max_x = 30,
-    min_y = 20,
-    max_y = 30,
-}
-
--- A engine clampa o centro do colisor circular (raio 2.0) dentro de [-500, +500].
+-- O servidor clampa o centro do colisor circular (raio 2.0) dentro dos limites do mapa.
 -- A predição local do cliente precisa respeitar o mesmo limite seguro para não
 -- desenhar o próprio jogador além da barreira enquanto a tecla fica pressionada.
 -- Espelha intencionalmente `server/scripts/default_arena/core/arena_bounds.lua`
 -- porque o cliente Love2D e o VFS sandbox do servidor não compartilham módulos Lua;
 -- manter sincronizado se o mapa ou o raio do colisor mudarem.
 local PLAYER_COLLIDER_RADIUS = 2.0
-local PREDICTED_SAFE_MIN_X = ARENA_MIN + PLAYER_COLLIDER_RADIUS
-local PREDICTED_SAFE_MAX_X = ARENA_MAX - PLAYER_COLLIDER_RADIUS
-local PREDICTED_SAFE_MIN_Y = ARENA_MIN + PLAYER_COLLIDER_RADIUS
-local PREDICTED_SAFE_MAX_Y = ARENA_MAX - PLAYER_COLLIDER_RADIUS
+local PREDICTED_SAFE_MIN_X = ArenaMap.MIN_X + PLAYER_COLLIDER_RADIUS
+local PREDICTED_SAFE_MAX_X = ArenaMap.MAX_X - PLAYER_COLLIDER_RADIUS
+local PREDICTED_SAFE_MIN_Y = ArenaMap.MIN_Y + PLAYER_COLLIDER_RADIUS
+local PREDICTED_SAFE_MAX_Y = ArenaMap.MAX_Y - PLAYER_COLLIDER_RADIUS
 
 -- Espelha `BODYBLOCK_DIST` e `FRONTAL_LOCK_DOT` de `server/scripts/default_arena/main.lua`
 -- (6.5u = 52px centro-a-centro = largura da sombra na base do sprite 64x64px).
@@ -440,7 +443,11 @@ local function predict_local_movement(ent, dx, dy, dt)
         cur_tick = tonumber(loci._last_state_tick) or 0,
         tick_rate = (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30.0,
         default_speed = loci.netcode and loci.netcode.default_move_speed,
-        project_step = project_predicted_step_bodyblock,
+        project_step = function(e, sx, sy)
+            -- Bodyblock primeiro, depois muros e abismo do mapa (mesma grade do servidor)
+            local bx, by = project_predicted_step_bodyblock(e, sx, sy)
+            return ArenaMap.project_step(e.x or 0, e.y or 0, bx, by, PLAYER_COLLIDER_RADIUS)
+        end,
         clamp = function(e) clamp_entity_to_arena(e, true, false) end,
     })
 end
@@ -891,7 +898,12 @@ function love.load(arg)
             local old_hp = tonumber(old_val) or 0
             local new_hp = tonumber(new_val) or 0
             local damage = old_hp - new_hp
+            if damage > 0 and entity then BushStealth.reveal(entity.id) end
 
+            if damage < 0 and old_hp > 0 and not BushStealth.is_hidden(entity, loci.get_my_entity()) then
+                -- Cura (poço de vida, Luz Curativa...): número verde
+                VfxSystem.add_floating_damage(entity, -damage, { is_heal = true })
+            end
             if damage > 0 then
                 local is_critical = damage >= 350
                 AudioSystem.play(is_critical and "critical" or "hit")
@@ -914,6 +926,7 @@ function love.load(arg)
             local damage = old_shield - new_shield
 
             if damage > 0 then
+                if entity then BushStealth.reveal(entity.id) end
                 AudioSystem.play("shield_hit")
 
                 local my_entity = loci.get_my_entity()
@@ -977,6 +990,8 @@ function love.load(arg)
         if ability_id == 999 then
             return
         end
+        -- atacar ou usar habilidade revela quem está escondido na moita
+        if entity then BushStealth.reveal(entity.id) end
 
         -- Alinha direção padrão (1, 0) com o servidor quando a mira for nula e preserva dist_ratio
         local dx = tonumber(dir_x) or 0
@@ -1138,12 +1153,30 @@ end
 -- 2) direção de movimento atual (joystick/teclado);
 -- 3) última direção/facing do personagem (fallback dinâmico, evitando norte fixo).
 -- Quando `preview_only` é true, não muta o facing durante o render do preview.
+-- Entidades que o jogador local enxerga (sem inimigos escondidos em moitas)
+local function visible_entities(my_entity)
+    local out = {}
+    for _, e in ipairs(loci.get_entities() or {}) do
+        if not BushStealth.is_hidden(e, my_entity) then out[#out + 1] = e end
+    end
+    return out
+end
+
+-- Câmera presa à arte do mapa num eixo (centraliza se a tela for maior que o mapa).
+local function clamp_camera_axis(cam, map_origin, map_size, screen_size)
+    if map_size <= screen_size then
+        return map_origin + map_size / 2
+    end
+    local half = screen_size / 2
+    return math.max(map_origin + half, math.min(map_origin + map_size - half, cam))
+end
+
 local function resolve_quick_cast_aim(my_entity, slot, preview_only)
     local skill_name = SkillRanges.resolve_entity_skill(my_entity, slot) or get_entity_skill_by_slot(my_entity, slot)
     local policy = skill_name and SkillRanges.target_policy(skill_name) or "enemy_nearest"
     local range = auto_aim_range_for_slot(my_entity, slot)
     local aaim_dx, aaim_dy, target, _, target_dist_ratio =
-        AutoAim.aim_for_policy(my_entity, loci.get_entities(), range, policy)
+        AutoAim.aim_for_policy(my_entity, visible_entities(my_entity), range, policy)
     local move_dx, move_dy = read_move_input()
 
     local dx, dy
@@ -1382,7 +1415,16 @@ function love.update(dt)
         -- Direct camera binding eliminates lag jitter between camera and player
         cam_x = my_entity.x * VISUAL_SCALE
         cam_y = my_entity.y * VISUAL_SCALE
+        -- Não mostra o vazio além da arte do mapa
+        cam_x = clamp_camera_axis(cam_x, MAP_ORIGIN_X, MAP_SCREEN_W, GAME_WIDTH)
+        cam_y = clamp_camera_axis(cam_y, MAP_ORIGIN_Y, MAP_SCREEN_H, GAME_HEIGHT)
     end
+
+    -- Efeitos do mapa (caixas, moitas, árvores, terremoto) e relógio do esconderijo
+    local entities = loci.get_entities()
+    BushStealth.update(dt)
+    MapFx.update(dt, entities, my_entity)
+    MapQuake.update(dt, entities, my_entity)
 
     -- Update rejection message timer
     if rejection_timer > 0 then
@@ -1857,7 +1899,8 @@ function love.draw()
 
     -- Apply screen shake offset when active (smooth linear damping over duration)
     local shake_offset_x, shake_offset_y = VfxSystem.get_shake_offset()
-    love.graphics.translate(-cam_x + shake_offset_x, -cam_y + shake_offset_y)
+    local quake_x, quake_y = MapQuake.get_shake()
+    love.graphics.translate(-cam_x + shake_offset_x + quake_x, -cam_y + shake_offset_y + quake_y)
 
     -- Draw background grid & physical collision boundaries
     draw_arena_grid()
@@ -1865,12 +1908,13 @@ function love.draw()
     -- Draw transient procedural fallback effects & despawn impact VFX
     VfxSystem.draw_world_effects()
 
-    -- Draw all network entities
+    -- Draw all network entities junto com os objetos do mapa, ordenados pela linha do chão (y)
     local my_entity = loci.get_my_entity()
     local entities = loci.get_entities()
-    for _, ent in ipairs(entities) do
-        draw_entity(ent, my_entity and (ent.id == my_entity.id))
-    end
+    draw_world_sorted(entities, my_entity)
+
+    -- Copas de árvores, moitas e topos de pilares/lampiões ficam por cima dos personagens
+    draw_map_overhead()
 
     -- Draw aim indicator (touch drag-to-aim OU teclado J/K/L segurado na direção de facing)
     if my_entity then
@@ -2000,6 +2044,9 @@ function love.draw()
         virtual_joystick.draw()
     end
 
+    -- Aviso do terremoto do botão central
+    MapQuake.draw_hud(sw, safe_insets and safe_insets.top or 0)
+
     -- 6. Banner de Perda de Conexão / Reconexão (ADR 0002)
     if is_connection_lost then
         local banner_w = 340
@@ -2019,62 +2066,73 @@ function love.draw()
     push:finish()
 end
 
+-- Jogador vivo (não projétil)
+local function is_alive_player(ent)
+    if not ent or VfxSystem.is_projectile_entity(ent) then return false end
+    local et = MapView.prop(ent, "entity_type")
+    if et ~= nil and string.lower(tostring(et)) ~= "player" then return false end
+    local dead = ent.is_dead or MapView.prop(ent, "is_dead")
+    return not (dead == true or dead == "true")
+end
+
+-- Arte e efeitos do mapa (src/map_fx.lua, src/map_quake.lua, src/bush_stealth.lua)
+MapView.init({
+    origin_x = MAP_ORIGIN_X,
+    origin_y = MAP_ORIGIN_Y,
+    scale = MAP_SCREEN_SCALE,
+    map = ArenaMap,
+    is_player = is_alive_player,
+    tick_rate = function() return (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30 end,
+})
+
 function draw_arena_grid()
-    local v_min = ARENA_MIN * VISUAL_SCALE
-    local v_max = ARENA_MAX * VISUAL_SCALE
-    local v_size = ARENA_SIZE * VISUAL_SCALE
+    -- Vazio além do mapa (normalmente fora da câmera)
+    love.graphics.setColor(MAP_VOID_COLOR)
+    love.graphics.rectangle("fill", MAP_ORIGIN_X - MAP_VOID_MARGIN, MAP_ORIGIN_Y - MAP_VOID_MARGIN,
+        MAP_SCREEN_W + 2 * MAP_VOID_MARGIN, MAP_SCREEN_H + 2 * MAP_VOID_MARGIN)
 
-    -- Outer void background beyond map bounds
-    love.graphics.setColor(0.06, 0.07, 0.10, 1.0)
-    love.graphics.rectangle("fill", -1000 * VISUAL_SCALE, -1000 * VISUAL_SCALE, 2000 * VISUAL_SCALE, 2000 * VISUAL_SCALE)
-
-    -- Playable arena floor (matching server MapBounds: [-500, +500])
-    love.graphics.setColor(0.10, 0.12, 0.17, 1.0)
-    love.graphics.rectangle("fill", v_min, v_min, v_size, v_size)
-
-    -- Interior grid lines every 50 pixels
-    love.graphics.setColor(0.18, 0.22, 0.32, 0.35)
-    love.graphics.setLineWidth(1)
-    for x = v_min, v_max, 50 * VISUAL_SCALE do
-        love.graphics.line(x, v_min, x, v_max)
+    love.graphics.setColor(1, 1, 1, 1)
+    if not MapFx.draw_ground() then
+        love.graphics.setColor(0.10, 0.12, 0.17, 1.0)
+        love.graphics.rectangle("fill", MAP_ORIGIN_X, MAP_ORIGIN_Y, MAP_SCREEN_W, MAP_SCREEN_H)
     end
-    for y = v_min, v_max, 50 * VISUAL_SCALE do
-        love.graphics.line(v_min, y, v_max, y)
+    -- Terremoto do botão central: anel de recarga, avisos e rachaduras no chão
+    MapQuake.draw_ground()
+
+    -- Obstáculos físicos só no overlay de debug (a arte já mostra muros e caixas)
+    if show_debug_overlay then
+        draw_arena_obstacles()
     end
+end
 
-    -- Outer collision barrier glow
-    love.graphics.setColor(0.25, 0.55, 0.95, 0.25)
-    love.graphics.setLineWidth(5)
-    love.graphics.rectangle("line", v_min - 2, v_min - 2, v_size + 4, v_size + 4)
+-- Desenha objetos do mapa e entidades juntos, pela linha do chão (y). Na mesma linha, o objeto
+-- do mapa (k = 0) vem antes da entidade (k = 1); depois vale a ordem original (o).
+function draw_world_sorted(entities, my_entity)
+    local list = MapQuake.collect(MapFx.collect({}, my_entity))
+    local n = #list
+    for i, ent in ipairs(entities or {}) do
+        n = n + 1
+        list[n] = { y = (ent.y or 0) * VISUAL_SCALE, k = 1, o = i, ent = ent }
+    end
+    table.sort(list, function(a, b)
+        if a.y ~= b.y then return a.y < b.y end
+        if a.k ~= b.k then return a.k < b.k end
+        return a.o < b.o
+    end)
+    for _, item in ipairs(list) do
+        if item.draw then
+            item.draw()
+        else
+            draw_entity(item.ent, my_entity and (item.ent.id == my_entity.id))
+        end
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
 
-    -- Authoritative boundary wall line
-    love.graphics.setColor(0.35, 0.65, 1.0, 0.9)
-    love.graphics.setLineWidth(2)
-    love.graphics.rectangle("line", v_min, v_min, v_size, v_size)
-
-    -- Test Slow Zone [20, 30] x [20, 30]
-    local sz_x = SLOW_TEST_ZONE.min_x * VISUAL_SCALE
-    local sz_y = SLOW_TEST_ZONE.min_y * VISUAL_SCALE
-    local sz_w = (SLOW_TEST_ZONE.max_x - SLOW_TEST_ZONE.min_x) * VISUAL_SCALE
-    local sz_h = (SLOW_TEST_ZONE.max_y - SLOW_TEST_ZONE.min_y) * VISUAL_SCALE
-    love.graphics.setColor(0.15, 0.70, 0.95, 0.22)
-    love.graphics.rectangle("fill", sz_x, sz_y, sz_w, sz_h)
-    love.graphics.setColor(0.35, 0.85, 1.0, 0.80)
-    love.graphics.setLineWidth(2)
-    love.graphics.rectangle("line", sz_x, sz_y, sz_w, sz_h)
-    love.graphics.setColor(0.65, 0.92, 1.0, 0.85)
-    love.graphics.print("SLOW ZONE", sz_x + 4, sz_y + 4)
-
-    -- Origin crosshair at (0, 0)
-    love.graphics.setColor(0.4, 0.6, 0.85, 0.7)
-    love.graphics.setLineWidth(1.5)
-    love.graphics.line(-20, 0, 20, 0)
-    love.graphics.line(0, -20, 0, 20)
-    love.graphics.setColor(0.6, 0.75, 0.9, 0.6)
-    love.graphics.print("(0, 0)", 6, 6)
-
-    -- Draw arena obstacles
-    draw_arena_obstacles()
+function draw_map_overhead()
+    -- Estilhaços, moitas (com balanço), folhas, copas e luz dos lampiões
+    MapFx.draw_overhead()
+    MapQuake.draw_overhead()
 end
 
 function draw_arena_obstacles()
@@ -2157,6 +2215,13 @@ function draw_entity(ent, is_me)
         return
     end
 
+    -- Inimigo escondido numa moita: não aparece (nem sombra, barra de vida ou nome)
+    if not is_me and BushStealth.is_hidden(ent, loci.get_my_entity()) then
+        return
+    end
+    -- Você e seus aliados dentro da moita ficam meio apagados (sinal de "escondido")
+    local body_alpha = BushStealth.in_bush(ent) and 0.6 or 1
+
     local radius = 2 * VISUAL_SCALE
     local px = ent.x * VISUAL_SCALE
     local py = ent.y * VISUAL_SCALE
@@ -2209,7 +2274,7 @@ function draw_entity(ent, is_me)
         if is_dead then
             love.graphics.setColor(0.5, 0.5, 0.5, 0.75)
         else
-            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.setColor(1, 1, 1, body_alpha)
         end
 
         -- Para imagem única sem rotações, espelha via facing; para 8 direções do Pixelab, desenha direto sem distorção
@@ -2230,7 +2295,7 @@ function draw_entity(ent, is_me)
     else
         -- Renderizar placeholder padronizado de 32x32 com cor por arquétipo e indicador de facing
         local ph = get_placeholder_for_entity(ent, is_me, is_dead)
-        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.setColor(1, 1, 1, body_alpha)
         love.graphics.draw(
             ph,
             draw_x,
