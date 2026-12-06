@@ -1,6 +1,9 @@
 -- Sistema de Respawn para Loci Arena
 -- Revive jogadores mortos a cada 10 segundos
 
+local ArenaMap = require("core.arena_map")
+local LociUtil = require("core.loci_util")
+
 local respawn_system = {}
 
 -- Configurações
@@ -85,6 +88,20 @@ function respawn_system.is_dead(entity_id)
     return find_dead_player_index(entity_id) ~= nil
 end
 
+-- Reposiciona o jogador num dos spawns do time, ciclando entre eles para não empilhar.
+-- team: time do jogador (padrão: propriedade "team" da entidade).
+local spawn_counters = {}
+function respawn_system.move_to_team_spawn(entity_id, team)
+    team = tostring(team or LociUtil.get_prop(entity_id, "team") or "1")
+    spawn_counters[team] = (spawn_counters[team] or 0) + 1
+    local x, y = ArenaMap.spawn_point(team, spawn_counters[team])
+    if not (x and y) then
+        return false
+    end
+    LociUtil.place(entity_id, x, y)
+    return true
+end
+
 -- Reviver um jogador específico
 function respawn_system.revive_player(entity_id)
     local idx = find_dead_player_index(entity_id)
@@ -94,6 +111,9 @@ function respawn_system.revive_player(entity_id)
         -- Restaurar HP
         Loci.Commands.set_property(entity_id, "hp", tostring(max_hp))
         Loci.Commands.set_property(entity_id, "is_dead", "false")
+
+        -- Renasce na base do próprio time (mapa principal)
+        respawn_system.move_to_team_spawn(entity_id)
 
         -- Remover da lista de mortos
         table.remove(dead_players, idx)

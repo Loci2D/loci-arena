@@ -4,6 +4,7 @@
 -- and RespawnSystem death tracking, 300-tick respawn timer, and cleanup.
 
 package.path = "./server/scripts/default_arena/?.lua;./?.lua;" .. package.path
+dofile("tests/open_arena_map.lua") -- arena aberta [-500, +500] para estes cenários
 
 local function make_env()
     local props = {}

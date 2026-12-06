@@ -167,6 +167,9 @@ local function make_server_env(load_main)
         end
     end
 
+    -- Estes testes de combate assumem campo aberto: ignora muros e abismo do mapa
+    require("core.arena_map").cell_at = function() return 0 end
+
     local CombatSystem = require("core.combat_system")
     local CharacterFactory = require("systems.character_factory")
     local ProjectileSystem = require("systems.projectile_system")
@@ -176,6 +179,10 @@ local function make_server_env(load_main)
 
     if load_main then
         dofile("server/scripts/default_arena/main.lua")
+        -- os testes lutam em volta de (0, 0): sem o terremoto do botão central do mapa
+        require("systems.map_quake").ENABLED = false
+        -- a zona de lentidão de teste [20,30]x[20,30] fica desligada no jogo; aqui ela é testada
+        require("systems.slow_zone").ENABLED = true
     end
 
     local function spawn_entity(id, char_name, team, x, y)
@@ -209,6 +216,9 @@ local function make_server_env(load_main)
             props = {},
         }
         on_player_join(id)
+        -- o servidor põe o jogador no ponto de nascimento do time (beira do mapa);
+        -- os testes querem a posição pedida
+        entities[id].x, entities[id].y = x or 0, y or 0
         return entities[id]
     end
 
@@ -956,13 +966,16 @@ run_test("ArenaObstacles.initialize() and cleanup() work without global pairs()"
 
     local ok_init, init_res = pcall(ArenaObstacles.initialize)
     assert(ok_init and init_res == true, "ArenaObstacles.initialize() failed without pairs(): " .. tostring(init_res))
-    assert(#ArenaObstacles.created_list == 7, "Expected 7 obstacles, got " .. tostring(#ArenaObstacles.created_list))
+    -- obstáculos do mapa Mata-mata (muros + caixas), gerados por scripts/build_arena_map.py
+    local expected = #ArenaObstacles.obstacle_list
+    assert(expected > 0 and #ArenaObstacles.created_list == expected,
+        "Expected " .. expected .. " obstacles, got " .. tostring(#ArenaObstacles.created_list))
 
     local ok_clean, removed = pcall(ArenaObstacles.cleanup)
     _G.pairs = saved_pairs
 
-    assert(ok_clean and removed == 7, "ArenaObstacles.cleanup() must remove 7 obstacles")
-    for i = 1, 7 do
+    assert(ok_clean and removed == expected, "ArenaObstacles.cleanup() must remove all obstacles")
+    for i = 1, expected do
         assert(destroyed[i] == true, "Obstacle ID " .. i .. " should be destroyed")
     end
 end)
@@ -1502,11 +1515,11 @@ run_test("TeamUtils.resolve_aim_and_range and ground_aoe skills support partial 
     assert(CF.execute_skill(8, "sacred_ground", 0.5, 0) == true)
     env.step_ticks(901, 935)
     assert(tonumber(ally_mid.props.hp) > 1000, "sacred_ground at 0.5x range must heal ally at 12u")
-
+    -- 5. gravity_surge com meia distância (0.5 => x=16); y=-70 fica dentro do mapa atual (y de -100 a 100)
     -- 5. gravity_surge com meia distância (0.5 => x=16)
-    local enchanter = env.spawn_entity(10, "enchanter", "1", 0, -200)
-    local g_mid = env.spawn_entity(11, "default", "2", 16, -200)
-    local g_far = env.spawn_entity(12, "default", "2", 34, -200)
+    local enchanter = env.spawn_entity(10, "enchanter", "1", 0, -70)
+    local g_mid = env.spawn_entity(11, "default", "2", 16, -70)
+    local g_far = env.spawn_entity(12, "default", "2", 34, -70)
     g_mid.props.hp_regen = "0"
     g_far.props.hp_regen = "0"
     enchanter.props.mana = "200"
@@ -1515,10 +1528,10 @@ run_test("TeamUtils.resolve_aim_and_range and ground_aoe skills support partial 
     assert(tonumber(g_mid.props.hp) < 5000, "gravity_surge at 0.5x range must hit enemy at 16u")
     assert(g_far.props.hp == "5000", "gravity_surge at 0.5x range must NOT hit enemy at 34u")
 
-    -- 6. earthquake_slam com meia distância (0.5 => x=14)
-    local warrior = env.spawn_entity(13, "warrior", "1", 0, 200)
-    local w_mid = env.spawn_entity(14, "default", "2", 14, 200)
-    local w_far = env.spawn_entity(15, "default", "2", 32, 200)
+    -- 6. earthquake_slam com meia distância (0.5 => x=14); y=70 fica dentro do mapa atual
+    local warrior = env.spawn_entity(13, "warrior", "1", 0, 70)
+    local w_mid = env.spawn_entity(14, "default", "2", 14, 70)
+    local w_far = env.spawn_entity(15, "default", "2", 32, 70)
     w_mid.props.hp_regen = "0"
     w_far.props.hp_regen = "0"
     warrior.props.mana = "200"

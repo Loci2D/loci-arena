@@ -38,6 +38,7 @@ for k, v in pairs(package.loaded) do
     base_loaded[k] = v
 end
 local original_path = package.path
+dofile("tests/open_arena_map.lua") -- arena aberta [-500, +500] para estes cenários
 local original_cpath = package.cpath
 
 local function reset_lua_env()
@@ -48,6 +49,7 @@ local function reset_lua_env()
     end
     package.path = original_path
     package.cpath = original_cpath
+    dofile("tests/open_arena_map.lua") -- reinstala a arena aberta após o reset de módulos
 end
 
 -- ============================================================================
@@ -575,6 +577,7 @@ end
 -- Test E3: Slow CC & SlowZone [20,30]x[20,30] under deferred CommandBuffer
 do
     local h = create_server_harness()
+    require("systems.slow_zone").ENABLED = true -- desligada no mapa principal; ligada só neste cenário
     local p = h.spawn_player(1, 17.0, 25.0, 2.0)
     h.move_intent(1, 1, 0) -- Continuous straight East input (2.0 u/tick)
 
@@ -1227,7 +1230,10 @@ do
     end)
     _G.pairs = saved_pairs
     assert(ok, "on_init() must succeed without global pairs(): " .. tostring(err))
-    assert(#spawned_obstacles == 7, "Expected 7 obstacles from on_init(), got " .. tostring(#spawned_obstacles))
+    local ArenaObstacles = require("data.arena_obstacles")
+    local expected_obstacles = #ArenaObstacles.obstacle_list
+    assert(expected_obstacles > 0 and #spawned_obstacles == expected_obstacles,
+        "Expected " .. tostring(expected_obstacles) .. " obstacles from on_init(), got " .. tostring(#spawned_obstacles))
 
     for _, obs in ipairs(spawned_obstacles) do
         assert(obs.position and type(obs.position.x) == "number" and type(obs.position.y) == "number",
@@ -1249,10 +1255,10 @@ do
         end
     end
 
-    local ArenaObstacles = require("data.arena_obstacles")
     local removed = ArenaObstacles.cleanup()
-    assert(removed == 7 and #destroyed_obstacles == 7, "cleanup() must destroy all 7 created obstacles")
-    print("  OK Server on_init() spawns 7 deterministic obstacles without pairs() and keeps (0, 0) clear")
+    assert(removed == expected_obstacles and #destroyed_obstacles == expected_obstacles,
+        "cleanup() must destroy all created obstacles")
+    print(string.format("  OK Server on_init() spawns %d deterministic obstacles without pairs() and keeps (0, 0) clear", expected_obstacles))
 end
 
 -- Client Test F8: Dynamic obstacle rendering (draw_arena_obstacles) & predictive obstacle collision
