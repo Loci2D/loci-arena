@@ -1,33 +1,21 @@
--- Mapa principal do Loci Arena ("Mata-mata da Ayra"): colisão com muros e abismo, caixas,
--- moitas e spawns, sobre os dados gerados em arena_map_data.lua.
+-- Mapa da arena (família "Mata-mata da Ayra"): colisão com muros e abismo, caixas, moitas e
+-- spawns, sobre os dados gerados em maps/<id>.lua.
 --
 -- O MESMO arquivo existe em client/src/arena_map.lua e em server/scripts/default_arena/core/
 -- (cliente e VFS do servidor não compartilham módulos; tests/test_arena_map.lua confere que as
 -- cópias são idênticas). Cliente e servidor rodam este código com os mesmos dados, então a
 -- previsão de movimento do cliente bate com o servidor.
 --
--- Os campos de dados (MIN_X, COLS, crates, bushes, spawns, wells, rows...) ficam no próprio
--- módulo. As funções chamam umas às outras por M.* para que os testes possam trocar cell_at.
+-- Mapas: o servidor escolhe em core/map_config.lua e avisa os clientes (propriedade map_name);
+-- o cliente troca com M.use(id). Os campos de dados (NAME, MIN_X, COLS, crates, bushes, spawns,
+-- wells, rows...) ficam no próprio módulo e são trocados no lugar, então quem guardou uma
+-- referência a ArenaMap continua válido. As funções chamam umas às outras por M.* para que os
+-- testes possam trocar cell_at.
 
--- Os dados ficam em core/ no servidor e em src/ no cliente. Copia a tabela para que cada carga
--- deste módulo tenha o próprio estado (caixas abertas), sem mexer nos dados em cache.
-local DATA_KEYS = {
-    "NAME", "PX_PER_UNIT", "WIDTH_PX", "HEIGHT_PX", "COLS", "ROWS",
-    "MIN_X", "MAX_X", "MIN_Y", "MAX_Y", "PLAYER_RADIUS",
-    "spawns", "wells", "crates", "bushes", "rows",
-}
+local M = {}
 
-local function load_data()
-    local ok, data = pcall(require, "core.arena_map_data")
-    if not ok then data = require("src.arena_map_data") end
-    local copy = {}
-    for _, k in ipairs(DATA_KEYS) do
-        copy[k] = data[k]
-    end
-    return copy
-end
-
-local M = load_data()
+M.MAPS = { "mata_mata", "mata_mata_grande" }
+M.DEFAULT_MAP = "mata_mata"
 
 -- Regras compartilhadas entre cliente e servidor
 M.BUSH_MARGIN = 1             -- u: folga em volta da célula da moita para contar como "dentro"
@@ -43,22 +31,57 @@ local SEARCH_STEP = 0.5       -- u entre os anéis de nearest_free
 local SEARCH_RINGS = 80       -- até 40u
 local SEARCH_DIRECTIONS = 16
 
--- Células de caixa quebrada (abertas): [cy * COLS + cx] = true
-M.open_cells = {}
+-- Campos copiados dos dados gerados (lista fixa: o sandbox do servidor não tem pairs/next)
+local DATA_KEYS = {
+    "NAME", "PX_PER_UNIT", "WIDTH_PX", "HEIGHT_PX", "COLS", "ROWS",
+    "MIN_X", "MAX_X", "MIN_Y", "MAX_Y", "PLAYER_RADIUS",
+    "spawns", "wells", "crates", "bushes", "rows",
+}
 
 local function cell_index(cx, cy)
     return cy * M.COLS + cx
 end
 
+-- Os dados ficam em core/maps/ no servidor e em src/maps/ no cliente.
+local function require_map_data(id)
+    local ok, data = pcall(require, "core.maps." .. id)
+    if ok then return data end
+    ok, data = pcall(require, "src.maps." .. id)
+    if ok then return data end
+    return nil
+end
+
 -- Células sólidas dentro do retângulo de cada caixa
-for _, c in ipairs(M.crates) do
-    c.cells = {}
-    for cy = c.y0 - M.MIN_Y, c.y1 - M.MIN_Y - 1 do
-        for cx = c.x0 - M.MIN_X, c.x1 - M.MIN_X - 1 do
-            if string.byte(M.rows[cy + 1], cx + 1) == BYTE_SOLID then
-                c.cells[#c.cells + 1] = cell_index(cx, cy)
+local function index_crate_cells()
+    for _, c in ipairs(M.crates) do
+        c.cells = {}
+        c.broken = false
+        for cy = c.y0 - M.MIN_Y, c.y1 - M.MIN_Y - 1 do
+            for cx = c.x0 - M.MIN_X, c.x1 - M.MIN_X - 1 do
+                if string.byte(M.rows[cy + 1], cx + 1) == BYTE_SOLID then
+                    c.cells[#c.cells + 1] = cell_index(cx, cy)
+                end
             end
         end
+    end
+end
+
+--- Troca o mapa em uso. Retorna true se os dados do mapa existem.
+function M.use(id)
+    local data = id and require_map_data(id)
+    if not data then return false end
+    for _, k in ipairs(DATA_KEYS) do M[k] = data[k] end
+    M.open_cells = {} -- células de caixa quebrada (abertas): [cy * COLS + cx] = true
+    index_crate_cells()
+    return true
+end
+
+-- Mapa inicial: o do core/map_config.lua (só existe no servidor) ou o padrão.
+do
+    local ok, config = pcall(require, "core.map_config")
+    local wanted = ok and type(config) == "table" and config.map or nil
+    if not M.use(wanted) and not M.use(M.DEFAULT_MAP) then
+        error("arena_map: dados do mapa não encontrados")
     end
 end
 

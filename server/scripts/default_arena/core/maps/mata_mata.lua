@@ -1,12 +1,12 @@
--- Dados do mapa principal do Loci Arena: "Mata-mata da Ayra" (rota única sobre abismo).
--- ARQUIVO GERADO por scripts/build_arena_map.py a partir do pacote mata_mata_ayra. Não editar à mão.
--- Cópia idêntica em client/src/ e em server/scripts/default_arena/core/; quem usa é arena_map.lua.
+-- Dados do mapa "mata_mata" do Loci Arena (Mata-mata da Ayra: rota única sobre abismo).
+-- ARQUIVO GERADO por scripts/build_arena_map.py. Não editar à mão.
+-- Cópia idêntica em client/src/maps/ e em server/scripts/default_arena/core/maps/; quem usa é arena_map.lua.
 --
 -- Escala: 1u = 4 px do mapa (1 px do mapa = 1 px do sprite 44x40 = 2 px na tela).
 -- Grade de colisão: 1 célula = 1u. '.' livre, '#' sólido (muro, caixa, pilar, tronco), '~' abismo.
 
 return {
-    NAME = "mata_mata_ayra",
+    NAME = "mata_mata",
     PX_PER_UNIT = 4,
     WIDTH_PX = 1200, HEIGHT_PX = 800,
     COLS = 300, ROWS = 200,

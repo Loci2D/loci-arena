@@ -5,11 +5,11 @@ local ArenaObstacles = {}
 
 -- Definição ordenada dos obstáculos da arena (ordem determinística para VFS/replay)
 -- Nota: `position` representa o centro (cx, cy) tanto para AABB quanto para círculo.
--- Vem do mapa principal "Mata-mata da Ayra" (muros, caixas, pilares e troncos), gerado por
--- scripts/build_arena_map.py. Os obstáculos bloqueiam projéteis; o movimento dos jogadores
+-- Vem do mapa em uso (core/map_config.lua): muros, caixas, pilares e troncos gerados por
+-- scripts/build_arena_map.py em data/maps/<mapa>_obstacles.lua. Os obstáculos bloqueiam projéteis; o movimento dos jogadores
 -- usa a mesma grade em core/arena_map.lua (muros + abismo). As caixas ("crate_NN") podem ser
 -- destruídas e recriadas em jogo (systems/crates.lua).
-ArenaObstacles.obstacle_list = require("data.arena_obstacles_map")
+ArenaObstacles.obstacle_list = require("data.maps." .. require("core.arena_map").NAME .. "_obstacles")
 
 -- Índice por nome para consultas e testes
 ArenaObstacles.blueprints = {}
