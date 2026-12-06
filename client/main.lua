@@ -25,6 +25,7 @@ local AutoAim = require("src.auto_aim")
 local SessionStore = require("src.session_store")
 local ConnectScreen = require("src.ui.connect_screen")
 local VfxSystem = require("src.vfx_system")
+local PlayerName = require("src.player_name")
 local ArenaMap = require("src.arena_map")
 local BushStealth = require("src.bush_stealth")
 local MapView = require("src.map.view")
@@ -978,8 +979,24 @@ function love.load(arg)
                     respawn_state.active = false
                 end
             end
+        elseif key == "paralyzed_until" then
+            if entity then
+                local cur_tick = tonumber(loci._last_state_tick) or 0
+                local paralyzed_until = tonumber(new_val) or 0
+                local dashing_until = get_entity_prop_number(entity, "dashing_until")
+                if paralyzed_until > cur_tick and cur_tick >= dashing_until then
+                    entity.vx = 0
+                    entity.vy = 0
+                end
+            end
         elseif key == "fury_active" then
             if (new_val == true or new_val == "true") and entity then
+                local cur_tick = tonumber(loci._last_state_tick) or 0
+                local dashing_until = get_entity_prop_number(entity, "dashing_until")
+                if cur_tick >= dashing_until then
+                    entity.vx = 0
+                    entity.vy = 0
+                end
                 local cname = (entity.get and entity:get("character_name"))
                     or entity.character_name
                     or (entity.properties and entity.properties["character_name"])
@@ -2357,7 +2374,7 @@ function draw_entity(ent, is_me)
 
     -- Player label
     love.graphics.setColor(1, 1, 1, 0.95)
-    local label = is_me and "YOU" or ("P" .. tostring(ent.id))
+    local label = PlayerName.resolve(ent)
     if is_dead then
         label = label .. " (DEAD)"
     end

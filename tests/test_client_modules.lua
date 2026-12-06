@@ -186,11 +186,11 @@ run_test("VirtualJoystick drag-to-aim, cancellation, quick tap, and non-aiming b
     assert(VJ.is_skill_1_active() == false, "button 1 must deactivate on release")
 
     -- Botão 2 (sem aiming e sem hold_to_cast) desativa ao sair do raio
-    assert(VJ.handle_mousepressed(1152, 432, 1) == true)
+    assert(VJ.handle_mousepressed(960, 612, 1) == true)
     assert(VJ.is_skill_2_active() == true)
-    VJ.handle_mousemoved(1152 + 100, 432)
+    VJ.handle_mousemoved(960 + 100, 612)
     assert(VJ.is_skill_2_active() == false, "button without aiming must deactivate when dragged outside radius")
-    assert(VJ.handle_mousepressed(1152, 612, 2) == false, "right-click must be ignored")
+    assert(VJ.handle_mousepressed(960, 612, 2) == false, "right-click must be ignored")
 end)
 
 run_test("VirtualJoystick cooldowns and push coordinate transform", function()
@@ -241,7 +241,7 @@ run_test("VirtualJoystick cooldowns and push coordinate transform", function()
     -- Unequipped slot (e.g. slot 4 on mage/default/warrior) blocks press activation and trigger
     VJ.sync_skill_slot(4, { enabled = false, skill_name = nil, cooldown_remaining = 0 })
     assert(VJ.can_trigger_skill(4, 20.0) == false, "disabled/unequipped slot must not trigger")
-    assert(VJ.handle_touchpress("t_dis", 960, 612) == true)
+    assert(VJ.handle_touchpress("t_dis", 1152, 432) == true)
     assert(VJ.is_skill_active(4) == false, "disabled slot must consume touch without activating")
 
     -- Slot with locked_reason ("MANA" or "BLOQ.") must block trigger and drag-to-aim
@@ -256,8 +256,8 @@ run_test("VirtualJoystick cooldowns and push coordinate transform", function()
     assert(VJ.can_trigger_skill(2, 30.0) == false, "slot with locked_reason must block trigger")
     local st2 = VJ.get_skill_state(2)
     assert(st2.locked_reason == "BLOQ.", "locked_reason must be preserved in state")
-    assert(VJ.handle_touchpress("t_lock_drag", 1152, 432) == true)
-    VJ.handle_touchmove("t_lock_drag", 1152 + 60, 432)
+    assert(VJ.handle_touchpress("t_lock_drag", 960, 612) == true)
+    VJ.handle_touchmove("t_lock_drag", 960 + 60, 612)
     assert(VJ.is_aiming(2) == false, "locked slot must not enter drag-to-aim")
     VJ.handle_touchrelease("t_lock_drag")
     VJ.pop_release_events()
@@ -968,9 +968,9 @@ run_test("VirtualJoystick dynamic slot aiming and ground_aoe distance ratio", fu
     -- Slot 4 habilitado para arrow_rain (ground_aoe)
     VJ.sync_skill_slot(4, { enabled = true, skill_name = "arrow_rain", aim_mode = "ground_aoe", support_aiming = true })
 
-    -- Slot 2 (1152, 432) agora suporta drag-to-aim com aim_distance fixo = 1.0
-    assert(VJ.handle_touchpress(10, 1152, 432) == true)
-    assert(VJ.handle_touchmove(10, 1152 + 60, 432) == true)
+    -- Slot 2 (960, 612) agora suporta drag-to-aim com aim_distance fixo = 1.0
+    assert(VJ.handle_touchpress(10, 960, 612) == true)
+    assert(VJ.handle_touchmove(10, 960 + 60, 612) == true)
     assert(VJ.is_aiming(2) == true, "Slot 2 with fireball must enter aiming state")
     assert_near(VJ.get_aim_distance(2), 1.0, 1e-4, "Directional skill keeps aim_distance=1.0")
     assert(VJ.handle_touchrelease(10) == true)
@@ -981,20 +981,20 @@ run_test("VirtualJoystick dynamic slot aiming and ground_aoe distance ratio", fu
     assert(VJ.is_aiming(3) == false, "Slot 3 with self skill must not enter aiming")
     VJ.pop_release_events() -- limpa evento do slot 2
 
-    -- Slot 4 (960, 612) com ground_aoe calcula aim_distance proporcional entre cancel_deadzone (37.5) e aim_max_radius (120)
-    assert(VJ.handle_touchpress(12, 960, 612) == true)
+    -- Slot 4 (1152, 432) com ground_aoe calcula aim_distance proporcional entre cancel_deadzone (37.5) e aim_max_radius (120)
+    assert(VJ.handle_touchpress(12, 1152, 432) == true)
     -- Arrasto parcial (~78.75px => ~0.50 da faixa [37.5, 120])
-    assert(VJ.handle_touchmove(12, 960 + 78.75, 612) == true)
+    assert(VJ.handle_touchmove(12, 1152 + 78.75, 432) == true)
     assert(VJ.is_aiming(4) == true, "Slot 4 ground_aoe must enter aiming")
     local partial_dist = VJ.get_aim_distance(4)
     assert(partial_dist > 0.45 and partial_dist < 0.55, string.format("Expected ~0.50 aim_distance, got %.3f", partial_dist))
 
     -- Arrasto além do máximo (180px) clampa em 1.0
-    assert(VJ.handle_touchmove(12, 960 + 180, 612) == true)
+    assert(VJ.handle_touchmove(12, 1152 + 180, 432) == true)
     assert_near(VJ.get_aim_distance(4), 1.0, 1e-4, "Drag past max radius must clamp aim_distance to 1.0")
 
     -- Volta para meia distância e solta
-    assert(VJ.handle_touchmove(12, 960 + 78.75, 612) == true)
+    assert(VJ.handle_touchmove(12, 1152 + 78.75, 432) == true)
     assert(VJ.handle_touchrelease(12) == true)
     assert_near(VJ.get_aim_distance(4), 1.0, 1e-4, "aim_distance must reset to 1.0 after release")
     local rel = VJ.pop_release_events()
@@ -1091,8 +1091,8 @@ run_test("VirtualJoystick micro-jitter inside button triggers reliable quick-tap
     VJ.sync_skill_slot(4, { enabled = true, skill_name = "arrow_rain", aim_mode = "ground_aoe", support_aiming = true })
 
     -- Micro-deslize de 20px (< cancel_deadzone = 37.5) não pode cancelar nem entrar em drag-to-aim
-    assert(VJ.handle_touchpress("qt", 960, 612) == true)
-    assert(VJ.handle_touchmove("qt", 960 + 20, 612) == true)
+    assert(VJ.handle_touchpress("qt", 1152, 432) == true)
+    assert(VJ.handle_touchmove("qt", 1152 + 20, 432) == true)
     assert(VJ.is_aiming(4) == false, "20px jitter must stay in quick-tap deadzone")
     assert(VJ.is_skill_cancelled(4) == false, "20px jitter must NOT mark skill cancelled")
     assert(VJ.handle_touchrelease("qt") == true)
@@ -1101,10 +1101,10 @@ run_test("VirtualJoystick micro-jitter inside button triggers reliable quick-tap
         "20px jitter release must emit clean quick-tap event")
 
     -- Arrastar para fora (60px) e voltar ao centro continua cancelando
-    assert(VJ.handle_touchpress("qt_cancel", 960, 612) == true)
-    VJ.handle_touchmove("qt_cancel", 960 + 60, 612)
+    assert(VJ.handle_touchpress("qt_cancel", 1152, 432) == true)
+    VJ.handle_touchmove("qt_cancel", 1152 + 60, 432)
     assert(VJ.is_aiming(4) == true)
-    VJ.handle_touchmove("qt_cancel", 960 + 5, 612)
+    VJ.handle_touchmove("qt_cancel", 1152 + 5, 432)
     assert(VJ.is_skill_cancelled(4) == true)
     VJ.handle_touchrelease("qt_cancel")
     local ev_c = VJ.pop_release_events()
@@ -1147,6 +1147,97 @@ run_test("VirtualJoystick allows immediate first cast right after boot (t=0.5s) 
     VJ.reset()
     VJ.sync_skill_slot(4, { enabled = true, skill_name = "blade_throw", cooldown = 14.0, cooldown_remaining = 0 })
     assert(VJ.can_trigger_skill(4, 0.5) == true, "reset() must allow immediate cast at t=0.5s")
+end)
+
+run_test("PlayerName resolves fallback chain without empty-string trap and truncates UTF-8 in KDA UI", function()
+    package.loaded["player_name"] = nil
+    package.loaded["src.player_name"] = nil
+    local PlayerName = require("src.player_name")
+
+    -- Prioridade: ent.name > ent:get("name") > ent.blueprint > P<id>
+    assert(PlayerName.resolve(nil) == "P?", "nil entity must return P?")
+    assert(PlayerName.resolve({ id = 1, name = "  Alice  ", blueprint = "Bp", get = function() return "Prop" end }) == "Alice")
+    assert(PlayerName.resolve({ id = 2, blueprint = "Bp", get = function(_, k) return k == "name" and "  Bob  " or nil end }) == "Bob")
+    assert(PlayerName.resolve({ id = 3, blueprint = "  Charlie  " }) == "Charlie")
+    assert(PlayerName.resolve({ id = 4 }) == "P4")
+
+    -- String vazia / espaços em ent.name ou ent:get("name") deve cair para ent.blueprint
+    assert(PlayerName.resolve({ id = 5, name = "", blueprint = "FallbackBp" }) == "FallbackBp")
+    assert(PlayerName.resolve({ id = 6, name = "   ", get = function() return "   " end, blueprint = "Bp6" }) == "Bp6")
+    assert(PlayerName.resolve({ id = 7, name = "   ", blueprint = "   " }) == "P7")
+
+    -- Truncamento respeitando largura e limites de caractere UTF-8
+    local mono_font = { getWidth = function(_, s) return #tostring(s) * 8 end }
+    assert(PlayerName.truncate_to_width("Curto", mono_font, 150) == "Curto")
+
+    local long_ascii = PlayerName.truncate_to_width("PlayerComNomeMuitoLongo24", mono_font, 100)
+    assert(long_ascii:sub(-3) == "..." and mono_font:getWidth(long_ascii) <= 100,
+        "ASCII name must truncate with ellipsis within max_width")
+
+    local utf8_name = "JoãoPedroÁtilaÉricoSuperLongo"
+    local trunc_utf8 = PlayerName.truncate_to_width(utf8_name, mono_font, 120)
+    assert(trunc_utf8:sub(-3) == "..." and mono_font:getWidth(trunc_utf8) <= 120,
+        "UTF-8 name must truncate with ellipsis within max_width")
+    local prefix = trunc_utf8:sub(1, -4)
+    assert(#prefix > 0, "truncated UTF-8 prefix must be non-empty")
+    -- Verifica que o prefixo termina em sequência UTF-8 completa (nenhum lead byte órfão no fim)
+    local i = 1
+    while i <= #prefix do
+        local b = prefix:byte(i)
+        local char_len = (b < 128 and 1) or (b < 224 and 2) or (b < 240 and 3) or 4
+        assert(i + char_len - 1 <= #prefix, "truncated UTF-8 prefix must not split multibyte character")
+        for j = i + 1, i + char_len - 1 do
+            local cb = prefix:byte(j)
+            assert(cb >= 128 and cb < 192, "invalid UTF-8 continuation byte in truncated prefix")
+        end
+        i = i + char_len
+    end
+
+    -- Integração com kda_ui.draw: nome de 24 chars é truncado dentro da largura da coluna (<= 150px)
+    local prev_love = _G.love
+    package.loaded["kda_ui"] = nil
+    local printed = {}
+    local font_stub = {
+        getWidth = function(_, s) return #tostring(s) * 8 end,
+        getHeight = function() return 14 end,
+    }
+    _G.love = {
+        graphics = {
+            newFont = function() return font_stub end,
+            getFont = function() return font_stub end,
+            setFont = function() end,
+            getLineWidth = function() return 1 end,
+            setLineWidth = function() end,
+            setColor = function() end,
+            rectangle = function() end,
+            line = function() end,
+            print = function(text) table.insert(printed, tostring(text)) end,
+        },
+    }
+
+    local ok, err = pcall(function()
+        local kda_ui = require("kda_ui")
+        kda_ui.show()
+        local long_24 = "NomeComExatos24Caractere" -- 24 chars * 8px = 192px > 150px
+        assert(#long_24 == 24)
+        local ent_long = { id = 10, blueprint = long_24, properties = { entity_type = "player", team = 1, character_name = "arya", kills = 2, deaths = 1 } }
+        kda_ui.draw({ ent_long }, ent_long, 1280, 720)
+
+        local found_trunc = nil
+        for _, txt in ipairs(printed) do
+            if txt:sub(1, 7) == "NomeCom" then
+                found_trunc = txt
+                break
+            end
+        end
+        assert(found_trunc ~= nil, "KDA UI must print truncated player name")
+        assert(found_trunc:sub(-3) == "...", "24-char player name must be truncated with ellipsis in KDA UI")
+        assert(font_stub:getWidth(found_trunc) <= 150, "truncated KDA player name must fit column max width (<= 150px)")
+    end)
+
+    package.loaded["kda_ui"] = nil
+    _G.love = prev_love
+    assert(ok, err)
 end)
 
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

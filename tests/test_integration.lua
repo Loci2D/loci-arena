@@ -150,7 +150,7 @@ loci._last_state_tick = 100
 loci.server_tick_rate = 30.0
 loci.my_entity_id = 42
 
-local my_ent = entity_mod.new_entity(42, "player")
+local my_ent = entity_mod.new_entity(42, "Player_1001") -- SDK stores EntityState.name in ent.blueprint
 my_ent.properties = {
     entity_type = "player",
     move_speed = 3.0,
@@ -340,7 +340,7 @@ my_ent.properties.character_name = "arya"
 my_ent.properties.skills_list = "slash,fury_reward,whirlwind_dash,blade_throw"
 my_ent.properties.team = 1 -- cast_property_value converts "1" -> number 1
 
-local enemy_ent = entity_mod.new_entity(99, "player")
+local enemy_ent = entity_mod.new_entity(99) -- no name -> exercises P<id> fallback
 enemy_ent.properties = {
     entity_type = "player",
     character_name = "mage",
@@ -376,7 +376,7 @@ assert(love.graphics.getFont() == saved_font, "love.draw must restore font after
 assert(love.graphics.getLineWidth() == saved_lw, "love.draw must restore lineWidth after HUD/Hotbar")
 
 -- Fury inactive with allied player shows BLOQ. on fury_reward slot
-local ally_ent = entity_mod.new_entity(77, "player")
+local ally_ent = entity_mod.new_entity(77, "Ally_77")
 ally_ent.properties = { entity_type = "player", character_name = "warrior", team = 1 }
 my_ent.properties.fury_active = false
 loci.entities = { [42] = my_ent, [77] = ally_ent, [99] = enemy_ent }
@@ -384,6 +384,9 @@ loci._entities_list_cache = nil
 reset_draw_captures()
 love.draw()
 assert(contains_text(captured_prints, "BLOQ."), "Hotbar must show BLOQ. on fury_reward when fury_active is false and allies exist")
+assert(contains_text(captured_prints, "Player_1001") and contains_text(captured_prints, "Ally_77") and contains_text(captured_prints, "P99"),
+    "Nameplates with KDA closed must display player names and P<id> fallback")
+assert(not contains_text(captured_prints, "YOU"), "Nameplates must not display hardcoded YOU")
 my_ent.properties.fury_active = true
 loci.entities = { [42] = my_ent, [99] = enemy_ent }
 loci._entities_list_cache = nil
@@ -416,6 +419,7 @@ reset_draw_captures()
 love.draw()
 assert(contains_text(captured_printf, "YOU DIED"), "Respawn overlay must show YOU DIED")
 assert(contains_text(captured_printf, "Respawn em 10.0s"), "Respawn overlay must start 10.0s countdown")
+assert(contains_text(captured_prints, "Player_1001 (DEAD)"), "Dead player nameplate must append (DEAD) suffix to player name")
 
 _G.love.timer._time = 108.5
 reset_draw_captures()
@@ -440,7 +444,8 @@ love.draw()
 local calls_first_draw = new_font_calls
 assert(contains_text(captured_prints, "AZUL"), "KDA UI must render numeric team 1 as AZUL")
 assert(contains_text(captured_prints, "VERMELHO"), "KDA UI must render numeric team 2 as VERMELHO")
-assert(contains_text(captured_prints, "YOU") and contains_text(captured_prints, "P99"), "KDA UI must preserve PLAYER column")
+assert(contains_text(captured_prints, "Player_1001") and contains_text(captured_prints, "P99"), "KDA UI must show player names with P<id> fallback")
+assert(not contains_text(captured_prints, "YOU"), "KDA UI must not display hardcoded YOU")
 assert(contains_text(captured_prints, "MAGE"), "KDA UI must show HERO column")
 assert(love.graphics.getFont() == saved_font, "KDA UI must restore original font")
 
@@ -856,8 +861,8 @@ keys_down = {}
 love.update(0.016)
 
 captured_actions = {}
--- Slot 2 center: (1152, 432)
-assert(virtual_joystick.handle_touchpress("t_s2", 1152, 432) == true)
+-- Slot 2 center: (960, 612)
+assert(virtual_joystick.handle_touchpress("t_s2", 960, 612) == true)
 love.update(0.016)
 virtual_joystick.handle_touchrelease("t_s2")
 love.update(0.016)
@@ -868,7 +873,7 @@ assert(math.abs(captured_actions[1].dx - (-1.0)) < 1e-4 and math.abs(captured_ac
 -- At +1.0s (past old 0.5s fixed cooldown, but inside real 5.0s cooldown), slot 2 must remain blocked and render remaining cooldown on button
 _G.love.timer._time = 202.0
 captured_actions = {}
-assert(virtual_joystick.handle_touchpress("t_s2_retry", 1152, 432) == true)
+assert(virtual_joystick.handle_touchpress("t_s2_retry", 960, 612) == true)
 love.update(0.016)
 virtual_joystick.handle_touchrelease("t_s2_retry")
 love.update(0.016)
@@ -889,8 +894,8 @@ love.update(0.016)
 assert(#captured_actions == 1 and captured_actions[1].slot == 3)
 assert(math.abs(captured_actions[1].dx - 1.0) < 1e-4)
 
--- Slot 4 center: (960, 612), quick tap (no drag) uses updated facing from slot 3 cast (1, 0) and locks for 14.0s
-assert(virtual_joystick.handle_touchpress("t_s4", 960, 612) == true)
+-- Slot 4 center: (1152, 432), quick tap (no drag) uses updated facing from slot 3 cast (1, 0) and locks for 14.0s
+assert(virtual_joystick.handle_touchpress("t_s4", 1152, 432) == true)
 assert(virtual_joystick.handle_touchrelease("t_s4") == true)
 love.update(0.016)
 assert(#captured_actions == 2 and captured_actions[2].slot == 4)
@@ -1219,9 +1224,9 @@ virtual_joystick.reset()
 virtual_joystick.update(1280, 720)
 love.update(0.016) -- sincroniza slots do archer (slot 2=directional, slot 4=ground_aoe)
 
--- Slot 4 (arrow_rain, ground_aoe) em (960, 612): arrasto parcial (~78.75px -> ~0.50 do alcance)
-assert(virtual_joystick.handle_touchpress("t16_rain", 960, 612) == true)
-assert(virtual_joystick.handle_touchmove("t16_rain", 960 + 78.75, 612) == true)
+-- Slot 4 (arrow_rain, ground_aoe) em (1152, 432): arrasto parcial (~78.75px -> ~0.50 do alcance)
+assert(virtual_joystick.handle_touchpress("t16_rain", 1152, 432) == true)
+assert(virtual_joystick.handle_touchmove("t16_rain", 1152 + 78.75, 432) == true)
 assert(virtual_joystick.is_aiming(4) == true, "Slot 4 arrow_rain must enter aiming")
 assert(virtual_joystick.handle_touchrelease("t16_rain") == true)
 love.update(0.016)
@@ -1232,9 +1237,9 @@ local scaled_len = math.sqrt(scaled_calls[1].dx ^ 2 + scaled_calls[1].dy ^ 2)
 assert(scaled_len > 0.45 and scaled_len < 0.55,
     string.format("Expected scaled vector len ~0.50, got %.4f", scaled_len))
 
--- Slot 2 (piercing_arrow, directional) em (1152, 432): arrasto parcial usa loci.send_action (alcance fixo)
-assert(virtual_joystick.handle_touchpress("t16_pierce", 1152, 432) == true)
-assert(virtual_joystick.handle_touchmove("t16_pierce", 1152 + 78.75, 432) == true)
+-- Slot 2 (piercing_arrow, directional) em (960, 612): arrasto parcial usa loci.send_action (alcance fixo)
+assert(virtual_joystick.handle_touchpress("t16_pierce", 960, 612) == true)
+assert(virtual_joystick.handle_touchmove("t16_pierce", 960 + 78.75, 612) == true)
 assert(virtual_joystick.is_aiming(2) == true, "Slot 2 piercing_arrow must enter aiming")
 assert(virtual_joystick.handle_touchrelease("t16_pierce") == true)
 love.update(0.016)
@@ -1341,8 +1346,8 @@ assert(math.abs(t17_actions[2].dx - 0) < 1e-4 and math.abs(t17_actions[2].dy - (
 -- 4. Mobile quick-tap com micro-deslize (20px) no slot 4 (arrow_rain) cai exatamente sobre o inimigo
 _G.love.timer._time = _G.love.timer._time + 20.0
 love.update(0.016)
-assert(virtual_joystick.handle_touchpress("t17_qt", 960, 612) == true)
-assert(virtual_joystick.handle_touchmove("t17_qt", 960 + 20, 612) == true)
+assert(virtual_joystick.handle_touchpress("t17_qt", 1152, 432) == true)
+assert(virtual_joystick.handle_touchmove("t17_qt", 1152 + 20, 432) == true)
 assert(virtual_joystick.handle_touchrelease("t17_qt") == true)
 love.update(0.016)
 assert(#t17_scaled == 2 and t17_scaled[2].slot == 4, "Mobile quick-tap with 20px jitter must trigger arrow_rain auto-aim")
@@ -1393,5 +1398,44 @@ loci.get_my_entity = orig_get_my_t17
 loci.get_entities = orig_get_entities_t17
 love.keyboard.isDown = orig_isDown_t17
 print("  -> Passed: Auto-aim on PC keyboard, ground AoE distance, allies, and mobile quick-tap verified.")
+
+-- 18. Arya passive paralysis on client: zeroes vx/vy on paralyzed_until (even if fury_active is already true) and preserves active dash
+do
+    local saved_tick = loci._last_state_tick
+    loci._last_state_tick = 100
+
+    local p_ent = entity_mod.new_entity(555, "Arya_Para")
+    p_ent.properties = {
+        entity_type = "player",
+        character_name = "arya",
+        fury_active = true,
+        dashing_until = 0,
+    }
+    p_ent.vx = 4.0
+    p_ent.vy = -2.0
+
+    -- 2o aliado morre com fury_active ja true: apenas paralyzed_until muda e precisa zerar vx/vy
+    loci.on_property_changed(p_ent, "paralyzed_until", 0, 190)
+    assert(p_ent.vx == 0 and p_ent.vy == 0, "paralyzed_until > cur_tick must zero local client vx/vy when not dashing")
+
+    -- Durante dash ativo (dashing_until = 110 > cur_tick = 100), nem paralyzed_until nem fury_active devem zerar vx/vy
+    p_ent.properties.dashing_until = 110
+    p_ent.vx = 5.0
+    p_ent.vy = 1.0
+    loci.on_property_changed(p_ent, "paralyzed_until", 0, 190)
+    assert(p_ent.vx == 5.0 and p_ent.vy == 1.0, "paralyzed_until must preserve active dash vx/vy")
+    loci.on_property_changed(p_ent, "fury_active", false, true)
+    assert(p_ent.vx == 5.0 and p_ent.vy == 1.0, "fury_active must preserve active dash vx/vy")
+
+    -- Expiração da paralisia (new_val = 0) não zera velocidade indevidamente
+    p_ent.properties.dashing_until = 90
+    p_ent.vx = 2.0
+    p_ent.vy = 0.0
+    loci.on_property_changed(p_ent, "paralyzed_until", 190, 0)
+    assert(p_ent.vx == 2.0 and p_ent.vy == 0.0, "paralyzed_until expiry must not clear velocity")
+
+    loci._last_state_tick = saved_tick
+    print("  -> Passed: Client paralyzed_until/fury_active velocity zeroing and dash preservation verified.")
+end
 
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")
