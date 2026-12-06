@@ -912,8 +912,11 @@ function love.load(arg)
             local damage = old_hp - new_hp
             if damage > 0 and entity then BushStealth.reveal(entity.id) end
 
-            if damage < 0 and old_hp > 0 and not BushStealth.is_hidden(entity, loci.get_my_entity()) then
-                -- Cura (poço de vida, Luz Curativa...): número verde
+            local regen = tonumber(MapView.prop(entity, "hp_regen")) or 0
+            local min_heal_display = math.max(regen + 1, 25)
+            if damage < 0 and old_hp > 0 and (-damage) >= min_heal_display
+                and not BushStealth.is_hidden(entity, loci.get_my_entity()) then
+                -- Cura (poço de vida, Luz Curativa...): número verde (ignora hp_regen passivo)
                 VfxSystem.add_floating_damage(entity, -damage, { is_heal = true })
             end
             if damage > 0 then

@@ -11,11 +11,19 @@
 
 -- Os dados ficam em core/ no servidor e em src/ no cliente. Copia a tabela para que cada carga
 -- deste módulo tenha o próprio estado (caixas abertas), sem mexer nos dados em cache.
+local DATA_KEYS = {
+    "NAME", "PX_PER_UNIT", "WIDTH_PX", "HEIGHT_PX", "COLS", "ROWS",
+    "MIN_X", "MAX_X", "MIN_Y", "MAX_Y", "PLAYER_RADIUS",
+    "spawns", "wells", "crates", "bushes", "rows",
+}
+
 local function load_data()
     local ok, data = pcall(require, "core.arena_map_data")
     if not ok then data = require("src.arena_map_data") end
     local copy = {}
-    for k, v in next, data do copy[k] = v end
+    for _, k in ipairs(DATA_KEYS) do
+        copy[k] = data[k]
+    end
     return copy
 end
 

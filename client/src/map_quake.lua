@@ -13,6 +13,7 @@
 --
 -- Tudo em pixels do mapa com a paleta do Mata-mata, desenhado em blocos de 1 px do mapa.
 
+local BushStealth = require("src.bush_stealth")
 local PAL = require("src.map.palette")
 local View = require("src.map.view")
 
@@ -155,6 +156,7 @@ end
 local function load_art()
     if img.ready then return true end
     if not View.ready() then return false end
+    if not (love and love.image and love.image.newImageData) then return false end
     img.btn, img.btn_top = button_image(false)
     img.btn_sunk, img.btn_sunk_top = button_image(true)
     img.rune = rune_image()
@@ -243,11 +245,11 @@ local function erupt(f)
     shake_kick = math.max(shake_kick, near and SHAKE_NEAR or SHAKE_FAR)
 end
 
--- Tremor forte: solavanco e poeira no pé de cada jogador.
-local function strong_wave(entities)
+-- Tremor forte: solavanco e poeira no pé de cada jogador visível.
+local function strong_wave(entities, my_entity)
     shake_kick = math.max(shake_kick, SHAKE_WAVE)
     for _, e in ipairs(entities or {}) do
-        if View.is_player(e) then
+        if View.is_player(e) and not BushStealth.is_hidden(e, my_entity) then
             local px, py = View.to_px(e.x, e.y)
             spawn_dust(px, py, 8, 6)
         end
@@ -257,7 +259,7 @@ end
 -- ------------------------------------------------------------------ estado vindo do servidor
 
 -- map_quake "<fase>:<seq>:<restante>:<total>:<tremores>" (ticks)
-local function read_quake(raw, entities)
+local function read_quake(raw, entities, my_entity)
     local phase, seq, left, total, waves = tostring(raw):match("^(%a):(%d+):(%d+):(%d+):(%d+)$")
     if not phase then return end
     local first = st.raw == nil
@@ -276,7 +278,7 @@ local function read_quake(raw, entities)
         st.ready_flash = READY_FLASH
     end
     if phase == PHASE.QUAKE and seq == prev_seq and waves > prev_waves then
-        strong_wave(entities)
+        strong_wave(entities, my_entity)
     end
 end
 
@@ -303,7 +305,7 @@ end
 
 local function read_state(entities, my_entity)
     local raw = View.prop(my_entity, "map_quake")
-    if raw and raw ~= st.raw then read_quake(raw, entities) end
+    if raw and raw ~= st.raw then read_quake(raw, entities, my_entity) end
     local fraw = View.prop(my_entity, "map_fissures")
     if fraw and fraw ~= st.fraw then read_fissures(fraw) end
 end
@@ -385,10 +387,12 @@ function MapQuake.get_shake()
     if not View.ready() then return 0, 0 end
     local amp = shake_amp + shake_kick
     if amp < 0.2 then return 0, 0 end
-    -- muda 20 vezes por segundo, em px inteiros do mapa
-    local rng = love.math.newRandomGenerator(math.floor(T * 20) + 1)
-    local ox = math.floor((rng:random() * 2 - 1) * amp + 0.5)
-    local oy = math.floor((rng:random() * 2 - 1) * amp * 0.6 + 0.5)
+    -- muda 20 vezes por segundo, em px inteiros do mapa (hash numérico sem alocação)
+    local step = math.floor(T * 20) + 1
+    local hx = (math.sin(step * 12.9898) * 43758.5453) % 1
+    local hy = (math.sin(step * 78.233 + 1.7) * 43758.5453) % 1
+    local ox = math.floor((hx * 2 - 1) * amp + 0.5)
+    local oy = math.floor((hy * 2 - 1) * amp * 0.6 + 0.5)
     local sc = View.scale()
     return ox * sc, oy * sc
 end

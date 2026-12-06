@@ -100,7 +100,7 @@ local SkillAreas = require("systems.skill_areas")
 local CharacterFactory = require("systems.character_factory")
 local expected = {
     fireball = "projectile", quick_shot = "projectile", frost_nova = "self", slash = "melee",
-    meteor_strike = "ground", whirlwind_dash = "dash",
+    meteor_strike = "ground", whirlwind_dash = "dash", shield_bash = "dash",
 }
 for name, shape in pairs(expected) do
     local skill = CharacterFactory.load_skill(name)

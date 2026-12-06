@@ -66,7 +66,7 @@ function MapQuake.reset()
         seq = 0, waves_done = 0,
         activator = nil, activator_team = nil,
         pending = {},                         -- fendas em aviso: { x, y, erupt }
-        fissure_seq = 0, fissure_msg = nil, fissure_tick = 0,
+        fissure_seq = 0, fissure_body = nil, fissure_tick = 0,
     }
     quake_sync:reset()
     fissure_sync:reset()
@@ -153,13 +153,6 @@ local function random_point()
     return nil
 end
 
-local function fissure_message(points)
-    local parts = {}
-    for i, p in ipairs(points) do parts[i] = string.format("%.1f,%.1f", p.x, p.y) end
-    return string.format("f%d:%d:%.1f:%s", st.fissure_seq, MapQuake.FISSURE_WARN, MapQuake.FISSURE_R,
-        table.concat(parts, ";"))
-end
-
 local function spawn_batch(current_tick, ids, is_alive, get_xy)
     local points = {}
     local function add(x, y)
@@ -177,8 +170,10 @@ local function spawn_batch(current_tick, ids, is_alive, get_xy)
         add(random_point())
     end
     if #points == 0 then return end
+    local parts = {}
+    for i, p in ipairs(points) do parts[i] = string.format("%.1f,%.1f", p.x, p.y) end
     st.fissure_seq = st.fissure_seq + 1
-    st.fissure_msg = fissure_message(points)
+    st.fissure_body = table.concat(parts, ";")
     st.fissure_tick = current_tick
     fissure_sync:mark_dirty()
 end
@@ -276,10 +271,12 @@ end
 
 local function send_state(current_tick, ids)
     quake_sync:flush(ids, function() return quake_message(current_tick) end)
-    -- quem entrou depois que as fendas explodiram não recebe fendas velhas
+    -- quem entrou depois que as fendas explodiram não recebe fendas velhas;
+    -- quem entra no meio do aviso recebe só o tempo restante
     fissure_sync:flush(ids, function()
-        if st.fissure_msg and current_tick - st.fissure_tick < MapQuake.FISSURE_WARN then
-            return st.fissure_msg
+        local left = MapQuake.FISSURE_WARN - (current_tick - st.fissure_tick)
+        if st.fissure_body and left > 0 then
+            return string.format("f%d:%d:%.1f:%s", st.fissure_seq, left, MapQuake.FISSURE_R, st.fissure_body)
         end
         return nil
     end)

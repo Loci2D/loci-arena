@@ -119,4 +119,18 @@ run(Q.FISSURE_WARN)
 check(tonumber(props[A].hp) == 0, "fenda pode matar")
 check((tonumber(props[B].kills) or 0) == before + 1, "abate conta para quem apertou o botão")
 
+-- late join durante aviso de fenda recebe apenas os ticks restantes (não FISSURE_WARN cheio)
+local seq_before_late = Q.get_state().fissure_seq
+while Q.get_state().fissure_seq == seq_before_late and Q.get_state().phase == "q" do
+    run(1)
+end
+check(Q.get_state().fissure_seq > seq_before_late, "novo lote de fendas disparado para teste de late join")
+run(20) -- 20 ticks após spawn_batch -> restam 10 ticks de aviso
+local C = "c3"
+props[C] = { team = "1", hp = "5000", max_hp = "5000", shield = "0" }
+pos[C] = { x = -120, y = 0 }
+Q.update_tick(tick + 1, { A, B, C }, alive, get_xy, each_proj) -- 21 ticks após -> restam 9
+check(props[C].map_fissures and props[C].map_fissures:match("^f%d+:9:4%.5:") ~= nil,
+    "late join durante aviso de fenda recebe tempo restante exato (9 ticks)")
+
 print("Todos os testes do terremoto passaram.")

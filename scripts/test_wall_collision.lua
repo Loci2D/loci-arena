@@ -1230,7 +1230,10 @@ do
     end)
     _G.pairs = saved_pairs
     assert(ok, "on_init() must succeed without global pairs(): " .. tostring(err))
-    assert(#spawned_obstacles == 7, "Expected 7 obstacles from on_init(), got " .. tostring(#spawned_obstacles))
+    local ArenaObstacles = require("data.arena_obstacles")
+    local expected_obstacles = #ArenaObstacles.obstacle_list
+    assert(expected_obstacles > 0 and #spawned_obstacles == expected_obstacles,
+        "Expected " .. tostring(expected_obstacles) .. " obstacles from on_init(), got " .. tostring(#spawned_obstacles))
 
     for _, obs in ipairs(spawned_obstacles) do
         assert(obs.position and type(obs.position.x) == "number" and type(obs.position.y) == "number",
@@ -1252,10 +1255,10 @@ do
         end
     end
 
-    local ArenaObstacles = require("data.arena_obstacles")
     local removed = ArenaObstacles.cleanup()
-    assert(removed == 7 and #destroyed_obstacles == 7, "cleanup() must destroy all 7 created obstacles")
-    print("  OK Server on_init() spawns 7 deterministic obstacles without pairs() and keeps (0, 0) clear")
+    assert(removed == expected_obstacles and #destroyed_obstacles == expected_obstacles,
+        "cleanup() must destroy all created obstacles")
+    print(string.format("  OK Server on_init() spawns %d deterministic obstacles without pairs() and keeps (0, 0) clear", expected_obstacles))
 end
 
 -- Client Test F8: Dynamic obstacle rendering (draw_arena_obstacles) & predictive obstacle collision

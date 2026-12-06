@@ -50,8 +50,9 @@ local function read_hp(entity_id)
 end
 
 local function can_use(entity_id)
-    if not HealthWells.ONLY_WHEN_HURT then return true end
     local hp, max_hp = read_hp(entity_id)
+    if hp <= 0 then return false end
+    if not HealthWells.ONLY_WHEN_HURT then return true end
     return hp < max_hp
 end
 

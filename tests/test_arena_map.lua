@@ -113,4 +113,14 @@ check(#obs > 0 and area == solid, string.format("%d obstáculos cobrem exatament
 check(M.circle_free(-35, -18) and not M.circle_free(-35, -17.5), "vindo de cima, o pé entra 2u no tampo da caixa (antes parava 2u acima dela)")
 check(not M.circle_free(-35, -13), "a base da caixa continua sólida")
 
+-- Carregamento seguro na sandbox (sem pairs() e sem next() globais)
+do
+    local saved_pairs, saved_next = _G.pairs, _G.next
+    _G.pairs, _G.next = nil, nil
+    local ok_sandbox, sandbox_map = pcall(dofile, "server/scripts/default_arena/core/arena_map.lua")
+    _G.pairs, _G.next = saved_pairs, saved_next
+    check(ok_sandbox and sandbox_map and #sandbox_map.rows == M.ROWS,
+        "arena_map.lua carrega na sandbox sem pairs() nem next()")
+end
+
 print("\n>>> Mapa principal: todos os testes passaram <<<")

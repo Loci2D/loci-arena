@@ -59,10 +59,15 @@ check(props[1].map_wells == "xxaa", "poço ainda não voltou 1 tick antes")
 HW.update_tick(5 + HW.RESPAWN_TICKS, { 1, 2 }, function() return false end, get_xy)
 check(props[1].map_wells == "aaaa" and props[2].map_wells == "aaaa", "poços voltam depois de 40 s")
 
--- Morto não pega
+-- Morto não pega (nem se alive() retornar true por CommandBuffer diferido)
 props[1].hp = "100"
 HW.update_tick(6 + HW.RESPAWN_TICKS, { 1 }, function() return false end, get_xy)
 check(props[1].hp == "100", "jogador morto não usa o poço")
+
+props[1].hp = "0"
+pos[1] = { x = W[1], y = W[2] }
+HW.update_tick(7 + HW.RESPAWN_TICKS, { 1 }, alive, get_xy)
+check(props[1].hp == "0" and HW.get_wells()[1].active == true, "jogador com hp=0 não consome o poço")
 
 -- Centros dos poços são alcançáveis (o pedestal é sólido, mas o anel em volta é livre)
 for i, w in ipairs(ArenaMap.wells) do

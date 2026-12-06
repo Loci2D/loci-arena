@@ -18,7 +18,7 @@ local SkillAreas = {}
 SkillAreas.SHAPES = {
     arrow_rain = "ground", earthquake_slam = "ground", meteor_strike = "ground",
     gravity_surge = "ground", fury_reward = "ground",
-    whirlwind_dash = "dash",
+    whirlwind_dash = "dash", shield_bash = "dash",
 }
 
 SkillAreas.MIN_RADIUS = 4         -- u: golpes muito finos ainda acertam algo do tamanho de uma caixa

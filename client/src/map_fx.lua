@@ -43,6 +43,59 @@ local T = 0
 local debris, leaves, dust = {}, {}, {}
 local stir = {}     -- [entity_id] = { x, y, s, inside, last_x, last_y, acc, me }
 local pushers = {}
+local active_wells_state = nil
+
+local function draw_image(img, x, y, quad)
+    local sc = View.scale()
+    if quad then
+        love.graphics.draw(img, quad, sx(x), sy(y), 0, sc, sc)
+    else
+        love.graphics.draw(img, sx(x), sy(y), 0, sc, sc)
+    end
+end
+
+local function well_is_active(index)
+    if type(active_wells_state) ~= "string" or active_wells_state == "" then return true end
+    return active_wells_state:sub(index, index) ~= "x"
+end
+
+local function prop_drawer(p)
+    if p.well then
+        return function()
+            if well_is_active(p.well) then
+                local bob = math.floor(math.sin(T * 3 + p.well) * 1.5 + 0.5)
+                love.graphics.setColor(1, 1, 1, 1)
+                draw_image(p.img, p.x, p.y + bob)
+            end
+        end
+    elseif p.quad then
+        return function()
+            love.graphics.setColor(1, 1, 1, 1)
+            draw_image(p.img, p.x + p.qx, p.y + p.qy, p.quad)
+        end
+    end
+    return function()
+        love.graphics.setColor(1, 1, 1, 1)
+        draw_image(p.img, p.x, p.y)
+    end
+end
+
+local function crate_drawer(cr)
+    return function()
+        local img = cr.img[cr.state] or cr.img.a
+        local ox = 0
+        if cr.shake > 0 then ox = (math.floor(T * 40) % 2 == 0) and 1 or -1 end
+        love.graphics.setColor(1, 1, 1, cr.appear)
+        draw_image(img, cr.x + ox, cr.y)
+        if cr.flash > 0 then
+            if love.graphics.setBlendMode then love.graphics.setBlendMode("add") end
+            love.graphics.setColor(1, 0.95, 0.8, cr.flash / CRATE_FLASH_TIME * 0.55)
+            draw_image(img, cr.x + ox, cr.y)
+            if love.graphics.setBlendMode then love.graphics.setBlendMode("alpha") end
+        end
+        love.graphics.setColor(1, 1, 1, 1)
+    end
+end
 
 -- ------------------------------------------------------------------ carga
 
@@ -57,6 +110,8 @@ local function load_props(A, data)
                 item.quad = love.graphics.newQuad(p.quad[1], p.quad[2], p.quad[3], p.quad[4], img:getWidth(), img:getHeight())
                 item.qx, item.qy = p.quad[1], p.quad[2]
             end
+            item.draw = prop_drawer(item)
+            item.sort_entry = { y = sy(item.base), k = 0, o = i, draw = item.draw }
             A.props[#A.props + 1] = item
         end
     end
@@ -79,6 +134,8 @@ local function load_crates(A, data)
             if c.shadow then
                 cr.shadow = { img = View.load_image(ASSET_DIR .. c.shadow.file), x = c.shadow.x, y = c.shadow.y }
             end
+            cr.draw = crate_drawer(cr)
+            cr.sort_entry = { y = sy(cr.base), k = 0, o = 10000 + cr.id, draw = cr.draw }
             A.crates[c.id] = cr
         end
     end
@@ -115,6 +172,9 @@ end
 function MapFx.load()
     if art ~= nil then return art end
     art = false
+    if not (love and love.image and love.image.newImageData and love.filesystem and love.filesystem.load) then
+        return art
+    end
     local ground = View.load_image(ASSET_DIR .. "ground.png")
     if not ground then return art end
     local ok, data = pcall(function() return love.filesystem.load(ASSET_DIR .. "props.lua")() end)
@@ -126,6 +186,7 @@ function MapFx.load()
         bushes = View.load_image(ASSET_DIR .. "bushes.png"),
         void = View.load_image(ASSET_DIR .. "void.png"),
         props = {}, crates = {}, islands = {}, trees = {},
+        crates_synced = false,
         lamps = data.lamps or {}, bush_rects = data.bushes or {},
         w = ground:getWidth(), h = ground:getHeight(),
     }
@@ -224,26 +285,32 @@ end
 local function update_crates(my_entity, dt)
     local s = View.prop(my_entity, "map_crates")
     if type(s) == "string" and s ~= "" then
+        local first_sync = not art.crates_synced
         for id, cr in pairs(art.crates) do
             local new = s:sub(id, id)
             if new ~= "" and new ~= cr.state then
-                local old = cr.state
-                if new == "x" then
-                    spawn_debris(cr, 18, true)
-                    View.map().set_crate_broken(id, true)
-                elseif old == "x" then
-                    View.map().set_crate_broken(id, false)
-                    cr.appear = 0
-                    for _ = 1, 4 do
-                        add_dust(cr.x + cr.w / 2 + rnd(-12, 12), cr.y + cr.h - 4 + rnd(-3, 3), rnd(2, 3), -4, 0.5)
+                if first_sync then
+                    View.map().set_crate_broken(id, new == "x")
+                else
+                    local old = cr.state
+                    if new == "x" then
+                        spawn_debris(cr, 18, true)
+                        View.map().set_crate_broken(id, true)
+                    elseif old == "x" then
+                        View.map().set_crate_broken(id, false)
+                        cr.appear = 0
+                        for _ = 1, 4 do
+                            add_dust(cr.x + cr.w / 2 + rnd(-12, 12), cr.y + cr.h - 4 + rnd(-3, 3), rnd(2, 3), -4, 0.5)
+                        end
+                    elseif new > old then
+                        cr.shake, cr.flash = CRATE_SHAKE_TIME, CRATE_FLASH_TIME
+                        spawn_debris(cr, 5, false)
                     end
-                elseif new > old then
-                    cr.shake, cr.flash = CRATE_SHAKE_TIME, CRATE_FLASH_TIME
-                    spawn_debris(cr, 5, false)
                 end
                 cr.state = new
             end
         end
+        art.crates_synced = true
     end
     for _, cr in pairs(art.crates) do
         cr.shake = math.max(0, cr.shake - dt)
@@ -353,15 +420,6 @@ end
 
 -- ------------------------------------------------------------------ desenho
 
-local function draw_image(img, x, y, quad)
-    local sc = View.scale()
-    if quad then
-        love.graphics.draw(img, quad, sx(x), sy(y), 0, sc, sc)
-    else
-        love.graphics.draw(img, sx(x), sy(y), 0, sc, sc)
-    end
-end
-
 --- Chão, abismo, ilhas e sombras das caixas. Devolve false se a arte do mapa não existe.
 function MapFx.draw_ground()
     local A = View.ready() and MapFx.load()
@@ -396,61 +454,18 @@ function MapFx.draw_ground()
     return true
 end
 
-local function well_is_active(index, my_entity)
-    local state = View.prop(my_entity, "map_wells")
-    if type(state) ~= "string" or state == "" then return true end
-    return state:sub(index, index) ~= "x"
-end
-
-local function prop_drawer(p, my_entity)
-    if p.well then
-        return function()
-            if well_is_active(p.well, my_entity) then
-                local bob = math.floor(math.sin(T * 3 + p.well) * 1.5 + 0.5)
-                love.graphics.setColor(1, 1, 1, 1)
-                draw_image(p.img, p.x, p.y + bob)
-            end
-        end
-    elseif p.quad then
-        return function()
-            love.graphics.setColor(1, 1, 1, 1)
-            draw_image(p.img, p.x + p.qx, p.y + p.qy, p.quad)
-        end
-    end
-    return function()
-        love.graphics.setColor(1, 1, 1, 1)
-        draw_image(p.img, p.x, p.y)
-    end
-end
-
-local function crate_drawer(cr)
-    return function()
-        local img = cr.img[cr.state] or cr.img.a
-        local ox = 0
-        if cr.shake > 0 then ox = (math.floor(T * 40) % 2 == 0) and 1 or -1 end
-        love.graphics.setColor(1, 1, 1, cr.appear)
-        draw_image(img, cr.x + ox, cr.y)
-        if cr.flash > 0 then
-            love.graphics.setBlendMode("add")
-            love.graphics.setColor(1, 0.95, 0.8, cr.flash / CRATE_FLASH_TIME * 0.55)
-            draw_image(img, cr.x + ox, cr.y)
-            love.graphics.setBlendMode("alpha")
-        end
-        love.graphics.setColor(1, 1, 1, 1)
-    end
-end
-
 --- Acrescenta à lista os itens do mapa a ordenar com as entidades: { y = linha do chão na tela,
 --- k = 0, o = ordem, draw = função }.
 function MapFx.collect(list, my_entity)
     local A = View.ready() and MapFx.load()
     if not A then return list end
+    active_wells_state = View.prop(my_entity, "map_wells")
     for _, p in ipairs(A.props) do
-        list[#list + 1] = { y = sy(p.base), k = 0, o = p.order, draw = prop_drawer(p, my_entity) }
+        list[#list + 1] = p.sort_entry
     end
-    for id, cr in pairs(A.crates) do
+    for _, cr in pairs(A.crates) do
         if cr.state ~= "x" then
-            list[#list + 1] = { y = sy(cr.base), k = 0, o = 10000 + id, draw = crate_drawer(cr) }
+            list[#list + 1] = cr.sort_entry
         end
     end
     return list
@@ -533,7 +548,7 @@ end
 local function draw_lamps(A)
     if not (shaders.light and white) then return end
     local R, sc = LAMP_LIGHT_RADIUS, View.scale()
-    love.graphics.setBlendMode("add")
+    if love.graphics.setBlendMode then love.graphics.setBlendMode("add") end
     love.graphics.setShader(shaders.light)
     Shaders.send(shaders.light, "time", T)
     Shaders.send(shaders.light, "radius", R)
@@ -551,7 +566,7 @@ local function draw_lamps(A)
         View.set_color(PAL.O1, 0.5)
         px_rect(lp[1] - 2, lp[2] - 2 - f % 2, 4, 1)
     end
-    love.graphics.setBlendMode("alpha")
+    if love.graphics.setBlendMode then love.graphics.setBlendMode("alpha") end
 end
 
 --- Por cima dos personagens: estilhaços, moitas, folhas, copas e luz dos lampiões.

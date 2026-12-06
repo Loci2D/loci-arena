@@ -69,6 +69,9 @@ end
 
 --- Imagem do disco com filtro "nearest", ou nil (com aviso) se não existir.
 function View.load_image(path)
+    if not (love and love.graphics and love.graphics.newImage) then
+        return nil
+    end
     local ok, img = pcall(love.graphics.newImage, path)
     if not ok then
         print("[Mapa] imagem não encontrada: " .. tostring(path))
@@ -80,6 +83,9 @@ end
 
 --- Imagem gerada em código: paint(image_data) pinta os pixels.
 function View.new_image(w, h, paint)
+    if not (love and love.image and love.image.newImageData and love and love.graphics and love.graphics.newImage) then
+        return nil
+    end
     local d = love.image.newImageData(w, h)
     paint(d)
     local im = love.graphics.newImage(d)

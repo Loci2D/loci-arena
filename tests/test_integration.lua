@@ -1017,7 +1017,7 @@ love.update(0.1)
 love.draw()
 print("  -> Passed: VfxSystem projectile rendering and despawn impact synchronization verified.")
 
-print("[Test 12] Testing Slow CC Visual Indicator (* SLOW *), Prediction & Slow Zone Floor Rendering...")
+print("[Test 12] Testing Slow CC Visual Indicator (* SLOW *) & Prediction...")
 loci._last_state_tick = 200
 my_ent.properties.is_dead = false
 my_ent.properties.stunned_until = 0
@@ -1029,7 +1029,7 @@ my_ent.properties.move_speed = 2.0
 reset_draw_captures()
 love.draw()
 assert(contains_text(captured_prints, "* SLOW *"), "Entity with active slowed_until must render * SLOW * above head")
-assert(contains_text(captured_prints, "SLOW ZONE"), "Arena floor must render SLOW ZONE marker at [20,30]x[20,30]")
+assert(not contains_text(captured_prints, "SLOW ZONE"), "Main map must not render removed test SLOW ZONE marker")
 
 -- Verify predicted speed is scaled while slowed
 my_ent.x = 0.0
