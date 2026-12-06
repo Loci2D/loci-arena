@@ -1149,4 +1149,95 @@ run_test("VirtualJoystick allows immediate first cast right after boot (t=0.5s) 
     assert(VJ.can_trigger_skill(4, 0.5) == true, "reset() must allow immediate cast at t=0.5s")
 end)
 
+run_test("PlayerName resolves fallback chain without empty-string trap and truncates UTF-8 in KDA UI", function()
+    package.loaded["player_name"] = nil
+    package.loaded["src.player_name"] = nil
+    local PlayerName = require("src.player_name")
+
+    -- Prioridade: ent.name > ent:get("name") > ent.blueprint > P<id>
+    assert(PlayerName.resolve(nil) == "P?", "nil entity must return P?")
+    assert(PlayerName.resolve({ id = 1, name = "  Alice  ", blueprint = "Bp", get = function() return "Prop" end }) == "Alice")
+    assert(PlayerName.resolve({ id = 2, blueprint = "Bp", get = function(_, k) return k == "name" and "  Bob  " or nil end }) == "Bob")
+    assert(PlayerName.resolve({ id = 3, blueprint = "  Charlie  " }) == "Charlie")
+    assert(PlayerName.resolve({ id = 4 }) == "P4")
+
+    -- String vazia / espaços em ent.name ou ent:get("name") deve cair para ent.blueprint
+    assert(PlayerName.resolve({ id = 5, name = "", blueprint = "FallbackBp" }) == "FallbackBp")
+    assert(PlayerName.resolve({ id = 6, name = "   ", get = function() return "   " end, blueprint = "Bp6" }) == "Bp6")
+    assert(PlayerName.resolve({ id = 7, name = "   ", blueprint = "   " }) == "P7")
+
+    -- Truncamento respeitando largura e limites de caractere UTF-8
+    local mono_font = { getWidth = function(_, s) return #tostring(s) * 8 end }
+    assert(PlayerName.truncate_to_width("Curto", mono_font, 150) == "Curto")
+
+    local long_ascii = PlayerName.truncate_to_width("PlayerComNomeMuitoLongo24", mono_font, 100)
+    assert(long_ascii:sub(-3) == "..." and mono_font:getWidth(long_ascii) <= 100,
+        "ASCII name must truncate with ellipsis within max_width")
+
+    local utf8_name = "JoãoPedroÁtilaÉricoSuperLongo"
+    local trunc_utf8 = PlayerName.truncate_to_width(utf8_name, mono_font, 120)
+    assert(trunc_utf8:sub(-3) == "..." and mono_font:getWidth(trunc_utf8) <= 120,
+        "UTF-8 name must truncate with ellipsis within max_width")
+    local prefix = trunc_utf8:sub(1, -4)
+    assert(#prefix > 0, "truncated UTF-8 prefix must be non-empty")
+    -- Verifica que o prefixo termina em sequência UTF-8 completa (nenhum lead byte órfão no fim)
+    local i = 1
+    while i <= #prefix do
+        local b = prefix:byte(i)
+        local char_len = (b < 128 and 1) or (b < 224 and 2) or (b < 240 and 3) or 4
+        assert(i + char_len - 1 <= #prefix, "truncated UTF-8 prefix must not split multibyte character")
+        for j = i + 1, i + char_len - 1 do
+            local cb = prefix:byte(j)
+            assert(cb >= 128 and cb < 192, "invalid UTF-8 continuation byte in truncated prefix")
+        end
+        i = i + char_len
+    end
+
+    -- Integração com kda_ui.draw: nome de 24 chars é truncado dentro da largura da coluna (<= 150px)
+    local prev_love = _G.love
+    package.loaded["kda_ui"] = nil
+    local printed = {}
+    local font_stub = {
+        getWidth = function(_, s) return #tostring(s) * 8 end,
+        getHeight = function() return 14 end,
+    }
+    _G.love = {
+        graphics = {
+            newFont = function() return font_stub end,
+            getFont = function() return font_stub end,
+            setFont = function() end,
+            getLineWidth = function() return 1 end,
+            setLineWidth = function() end,
+            setColor = function() end,
+            rectangle = function() end,
+            line = function() end,
+            print = function(text) table.insert(printed, tostring(text)) end,
+        },
+    }
+
+    local ok, err = pcall(function()
+        local kda_ui = require("kda_ui")
+        kda_ui.show()
+        local long_24 = "NomeComExatos24Caractere" -- 24 chars * 8px = 192px > 150px
+        assert(#long_24 == 24)
+        local ent_long = { id = 10, blueprint = long_24, properties = { entity_type = "player", team = 1, character_name = "arya", kills = 2, deaths = 1 } }
+        kda_ui.draw({ ent_long }, ent_long, 1280, 720)
+
+        local found_trunc = nil
+        for _, txt in ipairs(printed) do
+            if txt:sub(1, 7) == "NomeCom" then
+                found_trunc = txt
+                break
+            end
+        end
+        assert(found_trunc ~= nil, "KDA UI must print truncated player name")
+        assert(found_trunc:sub(-3) == "...", "24-char player name must be truncated with ellipsis in KDA UI")
+        assert(font_stub:getWidth(found_trunc) <= 150, "truncated KDA player name must fit column max width (<= 150px)")
+    end)
+
+    package.loaded["kda_ui"] = nil
+    _G.love = prev_love
+    assert(ok, err)
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

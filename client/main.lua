@@ -25,6 +25,7 @@ local AutoAim = require("src.auto_aim")
 local SessionStore = require("src.session_store")
 local ConnectScreen = require("src.ui.connect_screen")
 local VfxSystem = require("src.vfx_system")
+local PlayerName = require("src.player_name")
 local BASE_GAME_WIDTH, BASE_GAME_HEIGHT = 1280, 720
 local GAME_WIDTH, GAME_HEIGHT = BASE_GAME_WIDTH, BASE_GAME_HEIGHT
 local safe_insets = { left = 0, top = 0, right = 0, bottom = 0 }
@@ -2292,7 +2293,7 @@ function draw_entity(ent, is_me)
 
     -- Player label
     love.graphics.setColor(1, 1, 1, 0.95)
-    local label = is_me and "YOU" or ("P" .. tostring(ent.id))
+    local label = PlayerName.resolve(ent)
     if is_dead then
         label = label .. " (DEAD)"
     end
