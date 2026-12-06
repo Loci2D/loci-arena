@@ -855,8 +855,8 @@ keys_down = {}
 love.update(0.016)
 
 captured_actions = {}
--- Slot 2 center: (1152, 432)
-assert(virtual_joystick.handle_touchpress("t_s2", 1152, 432) == true)
+-- Slot 2 center: (960, 612)
+assert(virtual_joystick.handle_touchpress("t_s2", 960, 612) == true)
 love.update(0.016)
 virtual_joystick.handle_touchrelease("t_s2")
 love.update(0.016)
@@ -867,7 +867,7 @@ assert(math.abs(captured_actions[1].dx - (-1.0)) < 1e-4 and math.abs(captured_ac
 -- At +1.0s (past old 0.5s fixed cooldown, but inside real 5.0s cooldown), slot 2 must remain blocked and render remaining cooldown on button
 _G.love.timer._time = 202.0
 captured_actions = {}
-assert(virtual_joystick.handle_touchpress("t_s2_retry", 1152, 432) == true)
+assert(virtual_joystick.handle_touchpress("t_s2_retry", 960, 612) == true)
 love.update(0.016)
 virtual_joystick.handle_touchrelease("t_s2_retry")
 love.update(0.016)
@@ -888,8 +888,8 @@ love.update(0.016)
 assert(#captured_actions == 1 and captured_actions[1].slot == 3)
 assert(math.abs(captured_actions[1].dx - 1.0) < 1e-4)
 
--- Slot 4 center: (960, 612), quick tap (no drag) uses updated facing from slot 3 cast (1, 0) and locks for 14.0s
-assert(virtual_joystick.handle_touchpress("t_s4", 960, 612) == true)
+-- Slot 4 center: (1152, 432), quick tap (no drag) uses updated facing from slot 3 cast (1, 0) and locks for 14.0s
+assert(virtual_joystick.handle_touchpress("t_s4", 1152, 432) == true)
 assert(virtual_joystick.handle_touchrelease("t_s4") == true)
 love.update(0.016)
 assert(#captured_actions == 2 and captured_actions[2].slot == 4)
@@ -1218,9 +1218,9 @@ virtual_joystick.reset()
 virtual_joystick.update(1280, 720)
 love.update(0.016) -- sincroniza slots do archer (slot 2=directional, slot 4=ground_aoe)
 
--- Slot 4 (arrow_rain, ground_aoe) em (960, 612): arrasto parcial (~78.75px -> ~0.50 do alcance)
-assert(virtual_joystick.handle_touchpress("t16_rain", 960, 612) == true)
-assert(virtual_joystick.handle_touchmove("t16_rain", 960 + 78.75, 612) == true)
+-- Slot 4 (arrow_rain, ground_aoe) em (1152, 432): arrasto parcial (~78.75px -> ~0.50 do alcance)
+assert(virtual_joystick.handle_touchpress("t16_rain", 1152, 432) == true)
+assert(virtual_joystick.handle_touchmove("t16_rain", 1152 + 78.75, 432) == true)
 assert(virtual_joystick.is_aiming(4) == true, "Slot 4 arrow_rain must enter aiming")
 assert(virtual_joystick.handle_touchrelease("t16_rain") == true)
 love.update(0.016)
@@ -1231,9 +1231,9 @@ local scaled_len = math.sqrt(scaled_calls[1].dx ^ 2 + scaled_calls[1].dy ^ 2)
 assert(scaled_len > 0.45 and scaled_len < 0.55,
     string.format("Expected scaled vector len ~0.50, got %.4f", scaled_len))
 
--- Slot 2 (piercing_arrow, directional) em (1152, 432): arrasto parcial usa loci.send_action (alcance fixo)
-assert(virtual_joystick.handle_touchpress("t16_pierce", 1152, 432) == true)
-assert(virtual_joystick.handle_touchmove("t16_pierce", 1152 + 78.75, 432) == true)
+-- Slot 2 (piercing_arrow, directional) em (960, 612): arrasto parcial usa loci.send_action (alcance fixo)
+assert(virtual_joystick.handle_touchpress("t16_pierce", 960, 612) == true)
+assert(virtual_joystick.handle_touchmove("t16_pierce", 960 + 78.75, 612) == true)
 assert(virtual_joystick.is_aiming(2) == true, "Slot 2 piercing_arrow must enter aiming")
 assert(virtual_joystick.handle_touchrelease("t16_pierce") == true)
 love.update(0.016)
@@ -1340,8 +1340,8 @@ assert(math.abs(t17_actions[2].dx - 0) < 1e-4 and math.abs(t17_actions[2].dy - (
 -- 4. Mobile quick-tap com micro-deslize (20px) no slot 4 (arrow_rain) cai exatamente sobre o inimigo
 _G.love.timer._time = _G.love.timer._time + 20.0
 love.update(0.016)
-assert(virtual_joystick.handle_touchpress("t17_qt", 960, 612) == true)
-assert(virtual_joystick.handle_touchmove("t17_qt", 960 + 20, 612) == true)
+assert(virtual_joystick.handle_touchpress("t17_qt", 1152, 432) == true)
+assert(virtual_joystick.handle_touchmove("t17_qt", 1152 + 20, 432) == true)
 assert(virtual_joystick.handle_touchrelease("t17_qt") == true)
 love.update(0.016)
 assert(#t17_scaled == 2 and t17_scaled[2].slot == 4, "Mobile quick-tap with 20px jitter must trigger arrow_rain auto-aim")
