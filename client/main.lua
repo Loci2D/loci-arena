@@ -211,14 +211,11 @@ local cam_x, cam_y = 0, 0
 
 local VISUAL_SCALE = 8 -- Pixels per Meter (escala para desenho)
 
--- Mapa principal "Mata-mata da Ayra" (src/arena_map.lua, cópia de server/.../core/arena_map.lua):
--- 1200x800 px de arte = 300x200u, x em [-150, 150] e y em [-100, 100]. 1 px do mapa = 2 px na tela,
--- a mesma densidade dos sprites (SPRITE_SCALE = 2).
-local MAP_SCREEN_SCALE = VISUAL_SCALE / ArenaMap.PX_PER_UNIT
-local MAP_ORIGIN_X = ArenaMap.MIN_X * VISUAL_SCALE
-local MAP_ORIGIN_Y = ArenaMap.MIN_Y * VISUAL_SCALE
-local MAP_SCREEN_W = ArenaMap.WIDTH_PX * MAP_SCREEN_SCALE
-local MAP_SCREEN_H = ArenaMap.HEIGHT_PX * MAP_SCREEN_SCALE
+-- Mapa da arena (src/arena_map.lua, cópia de server/.../core/arena_map.lua), centrado na origem.
+-- O servidor diz qual mapa usa (propriedade map_name): 1200x800 px = 300x200u ou 1800x1200 px =
+-- 450x300u. 1 px do mapa = 2 px na tela, a mesma densidade dos sprites (SPRITE_SCALE = 2).
+-- As medidas abaixo são recalculadas por apply_map_layout() quando o mapa muda.
+local MAP_SCREEN_SCALE, MAP_ORIGIN_X, MAP_ORIGIN_Y, MAP_SCREEN_W, MAP_SCREEN_H
 local MAP_VOID_COLOR = { 28 / 255, 32 / 255, 48 / 255, 1 }
 local MAP_VOID_MARGIN = 4000 -- px de vazio pintados em volta do mapa (só aparece em telas enormes)
 
@@ -229,10 +226,40 @@ local MAP_VOID_MARGIN = 4000 -- px de vazio pintados em volta do mapa (só apare
 -- porque o cliente Love2D e o VFS sandbox do servidor não compartilham módulos Lua;
 -- manter sincronizado se o mapa ou o raio do colisor mudarem.
 local PLAYER_COLLIDER_RADIUS = 2.0
-local PREDICTED_SAFE_MIN_X = ArenaMap.MIN_X + PLAYER_COLLIDER_RADIUS
-local PREDICTED_SAFE_MAX_X = ArenaMap.MAX_X - PLAYER_COLLIDER_RADIUS
-local PREDICTED_SAFE_MIN_Y = ArenaMap.MIN_Y + PLAYER_COLLIDER_RADIUS
-local PREDICTED_SAFE_MAX_Y = ArenaMap.MAX_Y - PLAYER_COLLIDER_RADIUS
+local PREDICTED_SAFE_MIN_X, PREDICTED_SAFE_MAX_X, PREDICTED_SAFE_MIN_Y, PREDICTED_SAFE_MAX_Y
+
+-- Configuração dos efeitos do mapa (src/map/view.lua); origem e escala acompanham o mapa em uso
+local map_view_config = { map = ArenaMap }
+
+local function apply_map_layout()
+    MAP_SCREEN_SCALE = VISUAL_SCALE / ArenaMap.PX_PER_UNIT
+    MAP_ORIGIN_X = ArenaMap.MIN_X * VISUAL_SCALE
+    MAP_ORIGIN_Y = ArenaMap.MIN_Y * VISUAL_SCALE
+    MAP_SCREEN_W = ArenaMap.WIDTH_PX * MAP_SCREEN_SCALE
+    MAP_SCREEN_H = ArenaMap.HEIGHT_PX * MAP_SCREEN_SCALE
+    PREDICTED_SAFE_MIN_X = ArenaMap.MIN_X + PLAYER_COLLIDER_RADIUS
+    PREDICTED_SAFE_MAX_X = ArenaMap.MAX_X - PLAYER_COLLIDER_RADIUS
+    PREDICTED_SAFE_MIN_Y = ArenaMap.MIN_Y + PLAYER_COLLIDER_RADIUS
+    PREDICTED_SAFE_MAX_Y = ArenaMap.MAX_Y - PLAYER_COLLIDER_RADIUS
+    map_view_config.origin_x = MAP_ORIGIN_X
+    map_view_config.origin_y = MAP_ORIGIN_Y
+    map_view_config.scale = MAP_SCREEN_SCALE
+end
+apply_map_layout()
+
+-- Carrega o mapa que o servidor está usando, se for outro.
+local function follow_server_map(my_entity)
+    local name = MapView.prop(my_entity, "map_name")
+    if not name or name == ArenaMap.NAME then return end
+    if not ArenaMap.use(name) then
+        print("[Mapa] mapa do servidor desconhecido: " .. tostring(name))
+        return
+    end
+    apply_map_layout()
+    MapFx.reset()
+    MapQuake.reset()
+    print("[Mapa] usando " .. name)
+end
 
 -- Espelha `BODYBLOCK_DIST` e `FRONTAL_LOCK_DOT` de `server/scripts/default_arena/main.lua`
 -- (6.5u = 52px centro-a-centro = largura da sombra na base do sprite 64x64px).
@@ -1452,7 +1479,8 @@ function love.update(dt)
         cam_y = clamp_camera_axis(cam_y, MAP_ORIGIN_Y, MAP_SCREEN_H, GAME_HEIGHT)
     end
 
-    -- Efeitos do mapa (caixas, moitas, árvores, terremoto) e relógio do esconderijo
+    -- Mapa do servidor, efeitos do mapa (caixas, moitas, árvores, terremoto) e relógio do esconderijo
+    follow_server_map(my_entity)
     local entities = loci.get_entities()
     BushStealth.update(dt)
     MapFx.update(dt, entities, my_entity)
@@ -2108,14 +2136,11 @@ local function is_alive_player(ent)
 end
 
 -- Arte e efeitos do mapa (src/map_fx.lua, src/map_quake.lua, src/bush_stealth.lua)
-MapView.init({
-    origin_x = MAP_ORIGIN_X,
-    origin_y = MAP_ORIGIN_Y,
-    scale = MAP_SCREEN_SCALE,
-    map = ArenaMap,
-    is_player = is_alive_player,
-    tick_rate = function() return (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30 end,
-})
+map_view_config.is_player = is_alive_player
+map_view_config.tick_rate = function()
+    return (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30
+end
+MapView.init(map_view_config)
 
 function draw_arena_grid()
     -- Vazio além do mapa (normalmente fora da câmera)

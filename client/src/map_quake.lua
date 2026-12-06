@@ -176,6 +176,14 @@ local function load_art()
     return true
 end
 
+--- Esquece o estado do mapa anterior: botão, anel e fendas são refeitos para o mapa em uso.
+function MapQuake.reset()
+    img.ready = false
+    fissures, rocks, dust, sparks, flashes = {}, {}, {}, {}, {}
+    st.raw, st.fraw = nil, nil
+    shake_amp, shake_kick = 0, 0
+end
+
 -- ------------------------------------------------------------------ rachaduras
 
 -- Pixels da rachadura (x, y, quando aparece 0..1) e do brilho em volta, para fenda de raio R px.

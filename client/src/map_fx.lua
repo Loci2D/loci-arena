@@ -21,7 +21,7 @@ local View = require("src.map.view")
 
 local MapFx = {}
 
-local ASSET_DIR = "assets/maps/mata_mata/"
+local ASSETS_ROOT = "assets/maps/"  -- arte de cada mapa em assets/maps/<id do mapa>/
 local MAX_DT = 0.1
 local GRAVITY = 220            -- px/s² dos estilhaços
 local MAX_PUSHERS = 8          -- igual ao tamanho de pushers[] no shader das moitas
@@ -99,10 +99,10 @@ end
 
 -- ------------------------------------------------------------------ carga
 
-local function load_props(A, data)
+local function load_props(A, data, dir)
     local cache = {}
     for i, p in ipairs(data.props or {}) do
-        local img = cache[p.file] or View.load_image(ASSET_DIR .. p.file)
+        local img = cache[p.file] or View.load_image(dir .. p.file)
         cache[p.file] = img
         if img then
             local item = { img = img, x = p.x, y = p.y, base = p.base, well = p.well, order = i }
@@ -117,22 +117,22 @@ local function load_props(A, data)
     end
 end
 
-local function load_crates(A, data)
+local function load_crates(A, data, dir)
     for _, c in ipairs(data.crates or {}) do
-        local img = View.load_image(ASSET_DIR .. c.file)
+        local img = View.load_image(dir .. c.file)
         if img then
             local stem = c.file:gsub("%.png$", "")
             local cr = {
                 id = c.id, x = c.x, y = c.y, w = c.w, h = c.h, base = c.base,
                 img = {
                     a = img,
-                    b = View.load_image(ASSET_DIR .. stem .. "_b.png") or img,
-                    c = View.load_image(ASSET_DIR .. stem .. "_c.png") or img,
+                    b = View.load_image(dir .. stem .. "_b.png") or img,
+                    c = View.load_image(dir .. stem .. "_c.png") or img,
                 },
                 state = "a", shake = 0, flash = 0, appear = 1,
             }
             if c.shadow then
-                cr.shadow = { img = View.load_image(ASSET_DIR .. c.shadow.file), x = c.shadow.x, y = c.shadow.y }
+                cr.shadow = { img = View.load_image(dir .. c.shadow.file), x = c.shadow.x, y = c.shadow.y }
             end
             cr.draw = crate_drawer(cr)
             cr.sort_entry = { y = sy(cr.base), k = 0, o = 10000 + cr.id, draw = cr.draw }
@@ -168,38 +168,46 @@ local function setup_shaders(A)
     white = View.new_image(1, 1, function(d) d:setPixel(0, 0, 1, 1, 1, 1) end)
 end
 
---- Carrega a arte uma vez. Devolve a tabela de arte ou false se o mapa não estiver no pacote.
+--- Carrega a arte do mapa em uso uma vez. Devolve a tabela de arte ou false se o mapa não estiver
+--- no pacote.
 function MapFx.load()
     if art ~= nil then return art end
     art = false
     if not (love and love.image and love.image.newImageData and love.filesystem and love.filesystem.load) then
         return art
     end
-    local ground = View.load_image(ASSET_DIR .. "ground.png")
+    local dir = ASSETS_ROOT .. View.map().NAME .. "/"
+    local ground = View.load_image(dir .. "ground.png")
     if not ground then return art end
-    local ok, data = pcall(function() return love.filesystem.load(ASSET_DIR .. "props.lua")() end)
+    local ok, data = pcall(function() return love.filesystem.load(dir .. "props.lua")() end)
     if not ok or type(data) ~= "table" then data = {} end
 
     local A = {
         ground = ground,
-        overhead = View.load_image(ASSET_DIR .. "overhead.png"),
-        bushes = View.load_image(ASSET_DIR .. "bushes.png"),
-        void = View.load_image(ASSET_DIR .. "void.png"),
+        overhead = View.load_image(dir .. "overhead.png"),
+        bushes = View.load_image(dir .. "bushes.png"),
+        void = View.load_image(dir .. "void.png"),
         props = {}, crates = {}, islands = {}, trees = {},
         crates_synced = false,
         lamps = data.lamps or {}, bush_rects = data.bushes or {},
         w = ground:getWidth(), h = ground:getHeight(),
     }
-    load_props(A, data)
-    load_crates(A, data)
+    load_props(A, data, dir)
+    load_crates(A, data, dir)
     for _, it in ipairs(data.islands or {}) do
-        local img = View.load_image(ASSET_DIR .. it.file)
+        local img = View.load_image(dir .. it.file)
         if img then A.islands[#A.islands + 1] = { img = img, x = it.x, y = it.y, phase = it.phase or 0 } end
     end
     load_trees(A, data)
     setup_shaders(A)
     art = A
     return art
+end
+
+--- Esquece a arte e os efeitos do mapa anterior (o próximo desenho carrega o mapa em uso).
+function MapFx.reset()
+    art = nil
+    debris, leaves, dust, stir, pushers = {}, {}, {}, {}, {}
 end
 
 -- ------------------------------------------------------------------ partículas (px do mapa)
