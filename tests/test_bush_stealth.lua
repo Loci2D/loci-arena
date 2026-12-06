@@ -9,6 +9,7 @@ end
 print("=== Esconderijo nas moitas ===")
 
 local ArenaMap = require("core.arena_map")
+ArenaMap.use("mata_mata") -- estes cenários descrevem o mapa original 1200x800 (o padrão do servidor é o grande)
 local BS = require("systems.bush_stealth")
 BS.reset()
 
