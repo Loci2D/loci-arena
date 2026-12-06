@@ -1393,4 +1393,43 @@ loci.get_entities = orig_get_entities_t17
 love.keyboard.isDown = orig_isDown_t17
 print("  -> Passed: Auto-aim on PC keyboard, ground AoE distance, allies, and mobile quick-tap verified.")
 
+-- 18. Arya passive paralysis on client: zeroes vx/vy on paralyzed_until (even if fury_active is already true) and preserves active dash
+do
+    local saved_tick = loci._last_state_tick
+    loci._last_state_tick = 100
+
+    local p_ent = entity_mod.new_entity(555, "Arya_Para")
+    p_ent.properties = {
+        entity_type = "player",
+        character_name = "arya",
+        fury_active = true,
+        dashing_until = 0,
+    }
+    p_ent.vx = 4.0
+    p_ent.vy = -2.0
+
+    -- 2o aliado morre com fury_active ja true: apenas paralyzed_until muda e precisa zerar vx/vy
+    loci.on_property_changed(p_ent, "paralyzed_until", 0, 190)
+    assert(p_ent.vx == 0 and p_ent.vy == 0, "paralyzed_until > cur_tick must zero local client vx/vy when not dashing")
+
+    -- Durante dash ativo (dashing_until = 110 > cur_tick = 100), nem paralyzed_until nem fury_active devem zerar vx/vy
+    p_ent.properties.dashing_until = 110
+    p_ent.vx = 5.0
+    p_ent.vy = 1.0
+    loci.on_property_changed(p_ent, "paralyzed_until", 0, 190)
+    assert(p_ent.vx == 5.0 and p_ent.vy == 1.0, "paralyzed_until must preserve active dash vx/vy")
+    loci.on_property_changed(p_ent, "fury_active", false, true)
+    assert(p_ent.vx == 5.0 and p_ent.vy == 1.0, "fury_active must preserve active dash vx/vy")
+
+    -- Expiração da paralisia (new_val = 0) não zera velocidade indevidamente
+    p_ent.properties.dashing_until = 90
+    p_ent.vx = 2.0
+    p_ent.vy = 0.0
+    loci.on_property_changed(p_ent, "paralyzed_until", 190, 0)
+    assert(p_ent.vx == 2.0 and p_ent.vy == 0.0, "paralyzed_until expiry must not clear velocity")
+
+    loci._last_state_tick = saved_tick
+    print("  -> Passed: Client paralyzed_until/fury_active velocity zeroing and dash preservation verified.")
+end
+
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")

@@ -1185,6 +1185,59 @@ run_test("Arya passive paralysis zeroes residual velocity and prevents sliding d
     env.step_ticks(9, 40)
     assert_near(arya.x, x_before_death, 1e-6, "paralyzed Arya must not drift from knockback/walk residue")
     assert(arya.vx == 0 and arya.vy == 0, "velocity must stay zero during paralysis")
+
+    -- Velocidade residual surgindo durante a paralisia também é zerada pelo on_tick
+    arya.vx = 3.5
+    arya.vy = 1.5
+    env.step_ticks(41, 45)
+    assert(arya.vx == 0 and arya.vy == 0, "on_tick must zero residual velocity injected during paralysis")
+    assert_near(arya.x, x_before_death, 1e-6, "paralyzed Arya must not drift on injected velocity")
+    assert_near(arya.y, 0.0, 1e-6, "paralyzed Arya y must stay at 0")
+
+    -- Após o fim da paralisia (tick 8 + 90 = 98), o intent antigo não deve retomar caminhada
+    env.step_ticks(46, 105)
+    assert(arya.props.paralyzed_until == "0", "paralysis must expire after 90 ticks")
+    assert(arya.vx == 0 and arya.vy == 0, "discarded intent must not resume walking after paralysis ends")
+    assert_near(arya.x, x_before_death, 1e-6, "Arya must remain stopped after paralysis expires without new input")
+end)
+
+run_test("Arya passive paralysis preserves active dash/pull and stops immediately when dash ends", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)     -- Time 1 (aliado que vai morrer)
+    local p2 = env.join_player(2, 50, 0)    -- Time 2 (inimigo)
+    local arya = env.join_player(3, 10, 0)  -- Time 1 (Arya)
+
+    env.step_ticks(1, 5)
+
+    -- Simula dash/puxão ativo (ex.: gravity_surge) em andamento na Arya
+    arya.props.dashing_until = "11"
+    arya.vx = 3.0
+    arya.vy = 0.0
+
+    -- Aliado morre no tick 5 -> ativa paralisia (5 + 90 = 95) e fúria, preservando o dash
+    p1.props.hp = "10"
+    with_fixed_random(0.99, function()
+        local res = env.CombatSystem.process_hit(2, 1, 1000, env.CombatSystem.DamageType.TRUE)
+        assert(res.success and res.lethal == true, "hit must be lethal")
+    end)
+
+    assert(tonumber(arya.props.paralyzed_until) == 95, "ally death must set paralyzed_until to tick 95")
+    assert(arya.props.fury_active == "true", "fury must activate on ally death")
+    assert_near(arya.vx, 3.0, 1e-6, "active dash velocity must be preserved on paralysis trigger")
+
+    -- Durante os ticks 6..10 (dash ativo), a Arya conclui o deslocamento do dash
+    env.step_ticks(6, 10)
+    assert(arya.x > 10.0, "Arya must complete active dash displacement")
+
+    -- No tick 11 (current_tick >= dashing_until), o dash termina e a velocidade é zerada
+    env.step_ticks(11, 11)
+    assert(arya.props.dashing_until == "0", "dashing_until must expire at tick 11")
+    assert(arya.vx == 0 and arya.vy == 0, "velocity must be zeroed immediately when dash ends under paralysis")
+
+    local x_after_dash = arya.x
+    env.step_ticks(12, 30)
+    assert_near(arya.x, x_after_dash, 1e-6, "Arya must stay stopped for the remainder of paralysis after dash ends")
+    assert(arya.vx == 0 and arya.vy == 0, "velocity must remain zero after dash ends")
 end)
 
 run_test("slot 1 basic attacks cost zero mana and cast at 0 mana for all characters", function()
