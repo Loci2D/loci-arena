@@ -5,6 +5,7 @@
 -- on_action CC/death/slot guards, character swap (999), and end-to-end duel + KDA + passive + respawn.
 
 package.path = "./server/scripts/default_arena/?.lua;./client/src/?.lua;./?.lua;" .. package.path
+require("tests.lua54_format_guard").install()
 
 local function assert_near(actual, expected, eps, msg)
     eps = eps or 1e-4

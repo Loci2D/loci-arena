@@ -3,6 +3,7 @@
 -- shield absorption/expiration, lethal damage, KDA updates, and death hooks.
 
 package.path = "./server/scripts/default_arena/?.lua;./?.lua;" .. package.path
+require("tests.lua54_format_guard").install()
 
 local function assert_near(actual, expected, eps, msg)
     eps = eps or 1e-6
@@ -362,6 +363,26 @@ run_test("apply_slow reduces moving velocity immediately, avoids compounding on 
     assert(env.props[1].slowed_until == "0", "death must reset slowed_until")
     assert(env.props[1].slow_multiplier == "1", "death must reset slow_multiplier")
     assert(CS.apply_slow(1, 0.5, 60, 30) == false, "dead entity cannot be slowed")
+end)
+
+run_test("apply_shield handles fractional shield amounts under strict Lua 5.4 %d formatting", function()
+    local env = make_env()
+    local CS = env.CombatSystem
+
+    CS.init_entity(1, 1000, 0, 0)
+    CS.apply_shield(1, 891.55, 120, 50)
+    assert(env.props[1].shield == "891.55")
+    assert(env.props[1].shield_active == "1")
+    assert(env.props[1].shield_end_tick == "170")
+
+    local found = false
+    for _, entry in ipairs(env.logs) do
+        if entry.msg == "[Combat] Escudo de 891 aplicado a 1 ate tick 170" then
+            found = true
+            break
+        end
+    end
+    assert(found, "expected formatted shield log without Lua 5.4 %d error")
 end)
 
 print(string.format("\n>>> Phase 1: All %d CombatSystem unit tests passed! <<<", passed))

@@ -90,7 +90,11 @@ local function try_consume(well, player_ids, is_alive, get_xy, current_tick)
     well.active = false
     well.ready_tick = current_tick + HealthWells.RESPAWN_TICKS
     LociUtil.log("[Poço] Jogador %s curou %d HP (%d -> %d). Volta no tick %d",
-        tostring(user), new_hp - old_hp, old_hp, new_hp, well.ready_tick)
+        tostring(user),
+        math.floor((new_hp - old_hp) + 0.5),
+        math.floor(old_hp + 0.5),
+        math.floor(new_hp + 0.5),
+        math.floor(well.ready_tick))
     return true
 end
 

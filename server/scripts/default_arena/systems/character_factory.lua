@@ -277,7 +277,7 @@ function CharacterFactory.create_character(entity_id, character_name)
     if Loci and Loci.Log then
         local display_name = string.lower(char_data.name or character_name)
         Loci.Log.info(string.format("[CharacterFactory] Entidade %s configurada como '%s' (HP: %d, Mana: %d)",
-            tostring(entity_id), display_name, max_hp, mana))
+            tostring(entity_id), display_name, math.floor(max_hp), math.floor(mana)))
     end
 
     -- Registrar como entidade ativa para regeneração

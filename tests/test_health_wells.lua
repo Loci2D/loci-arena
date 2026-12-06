@@ -1,5 +1,6 @@
 -- Testes dos poços de vida (systems/health_wells.lua) com um Loci falso.
-package.path = "server/scripts/default_arena/?.lua;" .. package.path
+package.path = "server/scripts/default_arena/?.lua;./?.lua;" .. package.path
+require("tests.lua54_format_guard").install()
 
 local function check(cond, msg)
     if not cond then error(msg, 2) end
@@ -8,12 +9,12 @@ end
 
 print("=== Poços de vida (estilo ARAM) ===")
 
-local props, pos = {}, {}
+local props, pos, logs = {}, {}, {}
 _G.Loci = {
     get_entity_property = function(id, k) return props[id] and props[id][k] end,
     get_entity_position = function(id) return pos[id] end,
     Commands = { set_property = function(id, k, v) props[id] = props[id] or {}; props[id][k] = v end },
-    Log = { info = function() end },
+    Log = { info = function(msg) logs[#logs + 1] = msg end },
 }
 
 local ArenaMap = require("core.arena_map")
@@ -79,5 +80,34 @@ for i, w in ipairs(ArenaMap.wells) do
     end
     check(ok, "poço " .. i .. " tem lugar livre dentro do raio de cura")
 end
+
+-- Regressão Lua 5.4: HP fracionário (ex.: após dano mitigado) não pode quebrar string.format("%d", ...)
+HW.reset()
+logs = {}
+props[1] = { hp = "4883.54", max_hp = "5500" }
+pos[1] = { x = W[1], y = W[2] }
+HW.update_tick(100, { 1 }, alive, get_xy)
+check(props[1].hp == "5500", "HP fracionário até max_hp cura corretamente sem erro Lua 5.4")
+check(#logs == 1 and string.find(logs[1], "[Poço]", 1, true) ~= nil
+    and string.find(logs[1], "[log format error:", 1, true) == nil,
+    "log do poço com HP fracionário até max_hp formata sem erro")
+
+-- HP fracionário que não encosta em max_hp
+logs = {}
+props[2] = { hp = "2123.45", max_hp = "5500" }
+pos[2] = { x = W2[1], y = W2[2] }
+HW.update_tick(101, { 1, 2 }, alive, get_xy)
+check(tonumber(props[2].hp) > 3223 and tonumber(props[2].hp) < 3224,
+    "HP fracionário abaixo de max_hp soma cura corretamente")
+check(#logs == 1 and string.find(logs[1], "[Poço]", 1, true) ~= nil
+    and string.find(logs[1], "[log format error:", 1, true) == nil,
+    "log do poço com HP fracionário parcial formata sem erro")
+
+-- Blindagem de LociUtil.log contra erro de formatação
+local LociUtil = require("core.loci_util")
+logs = {}
+LociUtil.log("teste %d", 12.34)
+check(#logs == 1 and string.find(logs[1], "[log format error:", 1, true) ~= nil,
+    "LociUtil.log captura erro de formatação Lua 5.4 sem abortar")
 
 print("\n>>> Poços de vida: todos os testes passaram <<<")

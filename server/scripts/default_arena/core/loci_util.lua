@@ -15,7 +15,14 @@ end
 --- Log de informação; aceita formato e argumentos como string.format.
 function LociUtil.log(fmt, ...)
     if not (Loci and Loci.Log and Loci.Log.info) then return end
-    if select("#", ...) > 0 then fmt = string.format(fmt, ...) end
+    if select("#", ...) > 0 then
+        local ok, formatted = pcall(string.format, fmt, ...)
+        if ok then
+            fmt = formatted
+        else
+            fmt = tostring(fmt) .. " [log format error: " .. tostring(formatted) .. "]"
+        end
+    end
     Loci.Log.info(fmt)
 end
 
