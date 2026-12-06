@@ -25,6 +25,7 @@ local AutoAim = require("src.auto_aim")
 local SessionStore = require("src.session_store")
 local ConnectScreen = require("src.ui.connect_screen")
 local VfxSystem = require("src.vfx_system")
+local PlayerName = require("src.player_name")
 local BASE_GAME_WIDTH, BASE_GAME_HEIGHT = 1280, 720
 local GAME_WIDTH, GAME_HEIGHT = BASE_GAME_WIDTH, BASE_GAME_HEIGHT
 local safe_insets = { left = 0, top = 0, right = 0, bottom = 0 }
@@ -2163,21 +2164,6 @@ local function draw_team_shadow(px, py, rx, ry, team, is_dead)
     love.graphics.setLineWidth(1)
 end
 
-local function get_entity_display_name(ent)
-    local raw = ent.name
-    if raw == nil and ent.get then
-        raw = ent:get("name")
-    end
-    if raw == nil then
-        raw = ent.blueprint
-    end
-    local name = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if name == "" then
-        name = "P" .. tostring(ent.id)
-    end
-    return name
-end
-
 function draw_entity(ent, is_me)
     if VfxSystem.is_projectile_entity(ent) then
         VfxSystem.draw_projectile(ent)
@@ -2307,7 +2293,7 @@ function draw_entity(ent, is_me)
 
     -- Player label
     love.graphics.setColor(1, 1, 1, 0.95)
-    local label = get_entity_display_name(ent)
+    local label = PlayerName.resolve(ent)
     if is_dead then
         label = label .. " (DEAD)"
     end

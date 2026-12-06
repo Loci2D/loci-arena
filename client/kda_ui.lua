@@ -2,6 +2,8 @@
 -- Exibe Kills, Deaths e K/D Ratio de TODOS os jogadores
 -- Dados sincronizados do servidor
 
+local PlayerName = require("src.player_name")
+
 local kda_ui = {}
 
 -- Configurações
@@ -9,6 +11,14 @@ local UI_WIDTH = 700
 local UI_HEIGHT = 400
 local PADDING = 20
 local ROW_HEIGHT = 35
+local COL_RANK_X = 0
+local COL_PLAYER_X = 55
+local COL_TEAM_X = 215
+local COL_HERO_X = 310
+local COL_KILLS_X = 425
+local COL_DEATHS_X = 510
+local COL_KD_X = 595
+local PLAYER_COL_MAX_WIDTH = COL_TEAM_X - COL_PLAYER_X - 10
 
 -- Estado
 local show_kda = false
@@ -50,21 +60,6 @@ end
 function kda_ui.toggle()
     show_kda = not show_kda
     return show_kda
-end
-
-local function get_entity_display_name(ent)
-    local raw = ent.name
-    if raw == nil and ent.get then
-        raw = ent:get("name")
-    end
-    if raw == nil then
-        raw = ent.blueprint
-    end
-    local name = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if name == "" then
-        name = "P" .. tostring(ent.id)
-    end
-    return name
 end
 
 -- Desenhar a UI (estilo Valorant - centralizado)
@@ -112,13 +107,13 @@ function kda_ui.draw(entities, my_entity, sw, sh)
     -- Cabeçalho da tabela
     love.graphics.setFont(font_header)
     love.graphics.setColor(0.5, 0.5, 0.6, 1)
-    love.graphics.print("RANK", x + PADDING, y + PADDING + 70)
-    love.graphics.print("PLAYER", x + PADDING + 65, y + PADDING + 70)
-    love.graphics.print("TEAM", x + PADDING + 160, y + PADDING + 70)
-    love.graphics.print("HERO", x + PADDING + 265, y + PADDING + 70)
-    love.graphics.print("KILLS", x + PADDING + 415, y + PADDING + 70)
-    love.graphics.print("DEATHS", x + PADDING + 505, y + PADDING + 70)
-    love.graphics.print("K/D", x + PADDING + 595, y + PADDING + 70)
+    love.graphics.print("RANK", x + PADDING + COL_RANK_X, y + PADDING + 70)
+    love.graphics.print("PLAYER", x + PADDING + COL_PLAYER_X, y + PADDING + 70)
+    love.graphics.print("TEAM", x + PADDING + COL_TEAM_X, y + PADDING + 70)
+    love.graphics.print("HERO", x + PADDING + COL_HERO_X, y + PADDING + 70)
+    love.graphics.print("KILLS", x + PADDING + COL_KILLS_X, y + PADDING + 70)
+    love.graphics.print("DEATHS", x + PADDING + COL_DEATHS_X, y + PADDING + 70)
+    love.graphics.print("K/D", x + PADDING + COL_KD_X, y + PADDING + 70)
 
     -- Ordenar jogadores por ranking: Kills > Deaths <
     -- Entidades não-jogador (projéteis físicos, props, NPCs) não entram no placar.
@@ -174,13 +169,13 @@ function kda_ui.draw(entities, my_entity, sw, sh)
         -- Rank
         love.graphics.setColor(0.7, 0.7, 0.8, 1)
         love.graphics.setFont(font_rank)
-        love.graphics.print(tostring(rank) .. ".", x + PADDING, row_y)
+        love.graphics.print(tostring(rank) .. ".", x + PADDING + COL_RANK_X, row_y)
 
         -- Jogador
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.setFont(font_normal)
-        local label = get_entity_display_name(ent)
-        love.graphics.print(label, x + PADDING + 65, row_y)
+        local label = PlayerName.truncate_to_width(PlayerName.resolve(ent), font_normal, PLAYER_COL_MAX_WIDTH)
+        love.graphics.print(label, x + PADDING + COL_PLAYER_X, row_y)
 
         -- Time (azul/vermelho) — cast_property_value converte "1"/"2" para número
         local team_label = team_key
@@ -193,23 +188,23 @@ function kda_ui.draw(entities, my_entity, sw, sh)
         else
             love.graphics.setColor(0.5, 0.5, 0.5, 1)
         end
-        love.graphics.print(team_label, x + PADDING + 160, row_y)
+        love.graphics.print(team_label, x + PADDING + COL_TEAM_X, row_y)
 
         -- Herói
         love.graphics.setColor(0.9, 0.9, 0.9, 1)
-        love.graphics.print(hero, x + PADDING + 265, row_y)
+        love.graphics.print(hero, x + PADDING + COL_HERO_X, row_y)
 
         -- Kills (verde neon)
         love.graphics.setColor(0.0, 0.95, 0.5, 1)
-        love.graphics.print(tostring(kills), x + PADDING + 415, row_y)
+        love.graphics.print(tostring(kills), x + PADDING + COL_KILLS_X, row_y)
 
         -- Deaths (vermelho neon)
         love.graphics.setColor(0.95, 0.35, 0.35, 1)
-        love.graphics.print(tostring(deaths), x + PADDING + 505, row_y)
+        love.graphics.print(tostring(deaths), x + PADDING + COL_DEATHS_X, row_y)
 
         -- K/D Ratio (amarelo/branco)
         love.graphics.setColor(1, 1, 0.7, 1)
-        love.graphics.print(string.format("%.2f", kd_ratio), x + PADDING + 595, row_y)
+        love.graphics.print(string.format("%.2f", kd_ratio), x + PADDING + COL_KD_X, row_y)
 
         row_y = row_y + ROW_HEIGHT
     end

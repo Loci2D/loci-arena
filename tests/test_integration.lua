@@ -383,6 +383,9 @@ loci._entities_list_cache = nil
 reset_draw_captures()
 love.draw()
 assert(contains_text(captured_prints, "BLOQ."), "Hotbar must show BLOQ. on fury_reward when fury_active is false and allies exist")
+assert(contains_text(captured_prints, "Player_1001") and contains_text(captured_prints, "Ally_77") and contains_text(captured_prints, "P99"),
+    "Nameplates with KDA closed must display player names and P<id> fallback")
+assert(not contains_text(captured_prints, "YOU"), "Nameplates must not display hardcoded YOU")
 my_ent.properties.fury_active = true
 loci.entities = { [42] = my_ent, [99] = enemy_ent }
 loci._entities_list_cache = nil
@@ -415,6 +418,7 @@ reset_draw_captures()
 love.draw()
 assert(contains_text(captured_printf, "YOU DIED"), "Respawn overlay must show YOU DIED")
 assert(contains_text(captured_printf, "Respawn em 10.0s"), "Respawn overlay must start 10.0s countdown")
+assert(contains_text(captured_prints, "Player_1001 (DEAD)"), "Dead player nameplate must append (DEAD) suffix to player name")
 
 _G.love.timer._time = 108.5
 reset_draw_captures()
@@ -440,6 +444,7 @@ local calls_first_draw = new_font_calls
 assert(contains_text(captured_prints, "AZUL"), "KDA UI must render numeric team 1 as AZUL")
 assert(contains_text(captured_prints, "VERMELHO"), "KDA UI must render numeric team 2 as VERMELHO")
 assert(contains_text(captured_prints, "Player_1001") and contains_text(captured_prints, "P99"), "KDA UI must show player names with P<id> fallback")
+assert(not contains_text(captured_prints, "YOU"), "KDA UI must not display hardcoded YOU")
 assert(contains_text(captured_prints, "MAGE"), "KDA UI must show HERO column")
 assert(love.graphics.getFont() == saved_font, "KDA UI must restore original font")
 
