@@ -476,15 +476,27 @@ local function draw_vfx_sprite(subcat, id, x, y, target_w, target_h, angle, alph
     return ok
 end
 
+local function draw_vfx_ellipse(subcat, id, x, y, width_px, alpha, r, g, b)
+    if not AssetCatalog then return false end
+    local img = AssetCatalog.vfx(subcat, id)
+    if not img then return false end
+    local ok = AssetCatalog.draw_centered(img, x, y, width_px, nil, 0, r or 1, g or 1, b or 1, alpha or 1)
+    if ok and love and love.graphics and love.graphics.setColor then
+        love.graphics.setColor(1, 1, 1, 1)
+    end
+    return ok
+end
+
 local function draw_impact_fx(fx, progress, inv_prog, skill_name, aoe_px)
     local scale = config.visual_scale
     local body_offset_y = get_body_offset_y()
     local px = (fx.x or 0) * scale
-    local py = ((fx.y or 0) * scale) - body_offset_y
+    local ground_y = (fx.y or 0) * scale
+    local py = ground_y - body_offset_y
 
     if skill_name == "blade_throw" then
         local size = math.max(36, aoe_px * 2.1 * (0.45 + 0.65 * inv_prog))
-        if draw_vfx_sprite("impacts", "blade_throw_stun_ring", px, py, size, size, inv_prog * 1.2, progress) then
+        if draw_vfx_ellipse("impacts", "blade_throw_stun_ring", px, ground_y, size, progress) then
             return
         end
         -- Shockwave de Stun em área centrado exatamente no ponto real de despawn (Card #100)
@@ -496,7 +508,7 @@ local function draw_impact_fx(fx, progress, inv_prog, skill_name, aoe_px)
         love.graphics.circle("line", px, py, shock_r)
     elseif skill_name == "fireball" then
         local size = math.max(44, aoe_px * 2.1 * (0.55 + 0.60 * inv_prog))
-        if draw_vfx_sprite("impacts", "fireball_explosion", px, py, size, size, 0, progress) then
+        if draw_vfx_ellipse("impacts", "fireball_explosion", px, ground_y, size, progress) then
             return
         end
         local blast_r = aoe_px * (1 / 3 + 2 / 3 * inv_prog)
@@ -585,7 +597,7 @@ function VfxSystem.draw_procedural_skill_fx(fx)
             local blast_t = (inv_prog - 0.5) / 0.5
             local blast_alpha = 1.0 - blast_t
             local blast_size = math.max(44, aoe_px * 2.1 * (0.55 + 0.60 * blast_t))
-            if draw_vfx_sprite("impacts", "fireball_explosion", fireball_x, fireball_y, blast_size, blast_size, 0, blast_alpha) then
+            if draw_vfx_ellipse("impacts", "fireball_explosion", fireball_x, fireball_y + body_offset_y, blast_size, blast_alpha) then
                 return
             end
             local blast_r = aoe_px * (1 / 3 + 2 / 3 * blast_t)
@@ -636,10 +648,12 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         local raw_wy = (fx.y or 0) + (fx.dir_y or 0) * dash_world_dist
         local clamped_wx, clamped_wy = clamp_coords(raw_wx, raw_wy)
         local curr_x = clamped_wx * scale
-        local curr_y = (clamped_wy * scale) - body_offset_y
+        local ground_y = clamped_wy * scale
+        local curr_y = ground_y - body_offset_y
         local spin_angle = inv_prog * math.pi * 5
-        local sprite_sz = math.max(56, aoe_px * 2.1 * (0.75 + 0.3 * inv_prog))
-        if draw_vfx_sprite("zones", "whirlwind_dash_ring", curr_x, curr_y, sprite_sz, sprite_sz, spin_angle, progress) then
+        local pulse_scale = 1.0 + 0.06 * math.sin(inv_prog * math.pi * 8)
+        local sprite_sz = math.max(56, aoe_px * 2.1 * (0.75 + 0.3 * inv_prog) * pulse_scale)
+        if draw_vfx_ellipse("zones", "whirlwind_dash_ring", curr_x, ground_y, sprite_sz, progress) then
             return
         end
         local r = aoe_px * (0.7 + 0.3 * inv_prog)
@@ -663,7 +677,7 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         if draw_vfx_sprite("projectiles", "blade_throw_proj", blade_x, blade_y, 44, 44, inv_prog * math.pi * 6, progress) then
             if inv_prog > 0.45 then
                 local ring_sz = math.max(36, aoe_px * 2.1 * ((inv_prog - 0.45) / 0.55))
-                draw_vfx_sprite("impacts", "blade_throw_stun_ring", blade_x, blade_y, ring_sz, ring_sz, inv_prog * 1.2, progress)
+                draw_vfx_ellipse("impacts", "blade_throw_stun_ring", blade_x, blade_y + body_offset_y, ring_sz, progress)
             end
             return
         end
@@ -728,9 +742,10 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         local raw_wy = (fx.y or 0) + (fx.dir_y or 0) * leap_world_dist
         local clamped_wx, clamped_wy = clamp_coords(raw_wx, raw_wy)
         local curr_x = clamped_wx * scale
-        local curr_y = (clamped_wy * scale) - body_offset_y
+        local ground_y = clamped_wy * scale
+        local curr_y = ground_y - body_offset_y
         local sprite_sz = math.max(64, aoe_px * 2.1 * math.max(0.45, math.min(1.05, inv_prog * 1.4)))
-        if draw_vfx_sprite("impacts", "earthquake_slam_crack", curr_x, curr_y, sprite_sz, sprite_sz, 0, progress) then
+        if draw_vfx_ellipse("impacts", "earthquake_slam_crack", curr_x, ground_y, sprite_sz, progress) then
             return
         end
         local r = aoe_px * math.max(0.2, inv_prog)
@@ -745,9 +760,9 @@ function VfxSystem.draw_procedural_skill_fx(fx)
             love.graphics.circle("fill", curr_x, curr_y, flash_r)
         end
     elseif skill_name == "frost_nova" then
-        -- Onda congelante 360º centrada no conjurador
+        -- Onda congelante 360º centrada no conjurador (plano do chão 3/4)
         local sprite_sz = math.max(56, aoe_px * 2.05 * (0.35 + 0.7 * inv_prog))
-        if draw_vfx_sprite("zones", "frost_nova_ring", fx_start_x, fx_start_y, sprite_sz, sprite_sz, inv_prog * 0.6, progress) then
+        if draw_vfx_ellipse("zones", "frost_nova_ring", fx_start_x, (fx.y or 0) * scale, sprite_sz, progress) then
             return
         end
         local r = aoe_px * (0.3 + 0.7 * inv_prog)
@@ -766,14 +781,15 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         local target_wy = (fx.y or 0) + (fx.dir_y or 0) * meteor_dist
         local clamped_wx, clamped_wy = clamp_coords(target_wx, target_wy)
         local target_px = clamped_wx * scale
-        local target_py = (clamped_wy * scale) - body_offset_y
+        local ground_y = clamped_wy * scale
+        local target_py = ground_y - body_offset_y
         local pulse = 0.75 + 0.25 * math.sin(inv_prog * math.pi * 6)
         local tele_sz = math.max(64, aoe_px * 2.05)
-        local drew_tele = draw_vfx_sprite("zones", "meteor_strike_telegraph", target_px, target_py, tele_sz, tele_sz, inv_prog * 1.5, math.min(1, progress * 1.3) * pulse)
+        local drew_tele = draw_vfx_ellipse("zones", "meteor_strike_telegraph", target_px, ground_y, tele_sz, math.min(1, progress * 1.3) * pulse)
         if inv_prog >= 0.72 then
             local impact_t = (inv_prog - 0.72) / 0.28
             local imp_sz = math.max(64, aoe_px * 2.2 * (0.55 + 0.65 * impact_t))
-            if draw_vfx_sprite("impacts", "meteor_strike_impact", target_px, target_py, imp_sz, imp_sz, 0, 1.0 - impact_t * 0.75) then
+            if draw_vfx_ellipse("impacts", "meteor_strike_impact", target_px, ground_y, imp_sz, 1.0 - impact_t * 0.75) then
                 return
             end
         elseif drew_tele then
@@ -816,17 +832,18 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         local target_wy = (fx.y or 0) + (fx.dir_y or 0) * rain_dist
         local clamped_wx, clamped_wy = clamp_coords(target_wx, target_wy)
         local target_px = clamped_wx * scale
-        local target_py = (clamped_wy * scale) - body_offset_y
+        local ground_y = clamped_wy * scale
+        local target_py = ground_y - body_offset_y
         local pulse = 0.70 + 0.30 * math.sin(inv_prog * math.pi * 10)
         local zone_sz = math.max(64, aoe_px * 2.05)
-        if draw_vfx_sprite("zones", "arrow_rain_zone", target_px, target_py, zone_sz, zone_sz, inv_prog * 0.5, math.min(1, progress * 2.5) * pulse) then
+        if draw_vfx_ellipse("zones", "arrow_rain_zone", target_px, ground_y, zone_sz, math.min(1, progress * 2.5) * pulse) then
             if inv_prog > 0.14 then
                 for i = 1, 5 do
                     local cycle = ((inv_prog * 4.5) + (i - 1) * 0.2) % 1.0
                     local ang = (i / 5) * math.pi * 2 + 0.4
                     local rad = aoe_px * (0.22 + 0.42 * ((i * 37) % 10) / 10)
                     local dest_x = target_px + math.cos(ang) * rad
-                    local dest_y = target_py + math.sin(ang) * rad
+                    local dest_y = ground_y + math.sin(ang) * rad * 0.60
                     local drop_x = dest_x + 28 * (1.0 - cycle)
                     local drop_y = dest_y - 44 * (1.0 - cycle)
                     draw_vfx_sprite("zones", "arrow_rain_streak", drop_x, drop_y, 64, 64, 0, math.min(1, progress * 2.5) * (1.0 - cycle * 0.35))
@@ -852,11 +869,12 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         local target_wy = (fx.y or 0) + (fx.dir_y or 0) * ground_dist
         local clamped_wx, clamped_wy = clamp_coords(target_wx, target_wy)
         local target_px = clamped_wx * scale
-        local target_py = (clamped_wy * scale) - body_offset_y
+        local ground_y = clamped_wy * scale
+        local target_py = ground_y - body_offset_y
         local fade = math.min(1.0, progress * 4.0)
         local pulse = 0.75 + 0.25 * math.sin(inv_prog * math.pi * 8)
         local rune_sz = math.max(64, aoe_px * 2.05)
-        if draw_vfx_sprite("zones", "sacred_ground_rune", target_px, target_py, rune_sz, rune_sz, inv_prog * 2.0, fade * pulse) then
+        if draw_vfx_ellipse("zones", "sacred_ground_rune", target_px, ground_y, rune_sz, fade * pulse) then
             return
         end
         love.graphics.setColor(0.35, 0.90, 0.45, fade * 0.16)
@@ -869,7 +887,7 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         love.graphics.circle("line", target_px, target_py, aoe_px * 0.65)
     elseif skill_name == "divine_resurgence" then
         local halo_sz = math.max(24, aoe_px * 2.0) * (0.35 + 0.7 * inv_prog)
-        if draw_vfx_sprite("auras", "divine_resurgence_halo", fx_start_x, fx_start_y, halo_sz, halo_sz, inv_prog * 1.2, progress) then
+        if draw_vfx_ellipse("auras", "divine_resurgence_halo", fx_start_x, (fx.y or 0) * scale, halo_sz, progress, 1.0, 0.88, 0.45) then
             return
         end
         local r = math.max(12, aoe_px) * (0.25 + 0.75 * inv_prog)
@@ -890,7 +908,7 @@ function VfxSystem.draw_procedural_skill_fx(fx)
             love.graphics.setLineWidth(4)
             love.graphics.line(fx_start_x, fx_start_y, end_x, end_y)
             local burst_sz = 64 * (0.6 + 0.55 * inv_prog)
-            draw_vfx_sprite("auras", "healing_light_burst", end_x, end_y, burst_sz, burst_sz, inv_prog * 1.5, progress)
+            draw_vfx_ellipse("auras", "healing_light_burst", end_x, end_y + body_offset_y * 0.5, burst_sz, progress)
             return
         end
         love.graphics.setColor(0.35, 0.95, 0.55, progress * 0.75)
@@ -904,9 +922,10 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         local target_wy = (fx.y or 0) + (fx.dir_y or 0) * vortex_dist
         local clamped_wx, clamped_wy = clamp_coords(target_wx, target_wy)
         local target_px = clamped_wx * scale
-        local target_py = (clamped_wy * scale) - body_offset_y
+        local ground_y = clamped_wy * scale
+        local target_py = ground_y - body_offset_y
         local vortex_sz = math.max(24, aoe_px * 2.05) * (1.05 - 0.2 * inv_prog)
-        if draw_vfx_sprite("zones", "gravity_surge_vortex", target_px, target_py, vortex_sz, vortex_sz, inv_prog * math.pi * 3, progress) then
+        if draw_vfx_ellipse("zones", "gravity_surge_vortex", target_px, ground_y, vortex_sz, progress) then
             return
         end
         local outer_r = math.max(12, aoe_px)
@@ -929,7 +948,7 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         end
     elseif skill_name == "bastion_overload" then
         local dome_sz = math.max(24, aoe_px * 2.0) * (0.4 + 0.65 * inv_prog)
-        if draw_vfx_sprite("auras", "bastion_overload_dome", fx_start_x, fx_start_y, dome_sz, dome_sz, 0, progress) then
+        if draw_vfx_ellipse("auras", "bastion_overload_dome", fx_start_x, (fx.y or 0) * scale, dome_sz, progress) then
             return
         end
         local r = math.max(12, aoe_px) * (0.35 + 0.65 * inv_prog)
@@ -950,7 +969,7 @@ function VfxSystem.draw_procedural_skill_fx(fx)
             love.graphics.setLineWidth(4)
             love.graphics.line(fx_start_x, fx_start_y, end_x, end_y)
             local dome_sz = 72 * (0.65 + 0.45 * inv_prog)
-            draw_vfx_sprite("auras", "aegis_barrier_dome", end_x, end_y, dome_sz, dome_sz, 0, progress)
+            draw_vfx_ellipse("auras", "aegis_barrier_dome", end_x, end_y + body_offset_y * 0.5, dome_sz, progress)
             return
         end
         love.graphics.setColor(0.25, 0.75, 1.0, progress * 0.75)
@@ -1108,7 +1127,8 @@ function VfxSystem.draw_entity_shield_aura(px, py, diameter, char_name)
     local aura_id = (cname == "enchanter") and "aegis_barrier_dome" or "shield_aura"
     local t_now = (love and love.timer and love.timer.getTime and love.timer.getTime()) or os.clock()
     local alpha = 0.72 + 0.18 * math.sin(t_now * 4)
-    return draw_vfx_sprite("auras", aura_id, px, py, diameter, diameter, t_now * 0.7, alpha)
+    local pulse_w = diameter * (1.0 + 0.04 * math.sin(t_now * 4))
+    return draw_vfx_ellipse("auras", aura_id, px, py, pulse_w, alpha)
 end
 
 --- Desenha todos os efeitos procedurais e partículas de impacto no espaço do mundo.

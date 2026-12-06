@@ -2438,9 +2438,9 @@ function draw_entity(ent, is_me)
         love.graphics.line(px + cross_size, cy - cross_size, px - cross_size, cy + cross_size)
     end
 
-    -- Aura persistente de escudo ao redor do personagem protegido
+    -- Aura persistente de escudo ao redor do personagem protegido (plano do chão 3/4)
     if not is_dead and shield_active and shield_value > 0 then
-        VfxSystem.draw_entity_shield_aura(px, py - (sprite_h * scale) / 2, math.max(68, sprite_h * scale * 1.18), char_name)
+        VfxSystem.draw_entity_shield_aura(px, py - 10, math.max(76, sprite_h * scale * 1.25), char_name)
     end
 
     -- Barra de HP posicionada acima da cabeça do modelo de 32px (top_y = py - sprite_height * scale)
