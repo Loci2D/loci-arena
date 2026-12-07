@@ -1020,6 +1020,14 @@ function love.load(arg)
                     is_shield = true,
                 })
             end
+        elseif key == "mana" then
+            local old_mana = tonumber(old_val) or 0
+            local new_mana = tonumber(new_val) or 0
+            local restored = new_mana - old_mana
+            -- Regen natural nunca passa de 15/tick; pulsos maiores vêm de skills de suporte
+            if restored > 15 then
+                VfxSystem.add_floating_damage(entity, restored, { is_mana = true })
+            end
         elseif key == "is_dead" then
             local dead = (new_val == true or new_val == "true")
             if entity then

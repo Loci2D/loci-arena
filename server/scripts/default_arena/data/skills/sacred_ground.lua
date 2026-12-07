@@ -1,6 +1,7 @@
 -- Sacred Ground Skill Data (Habilidade 3 do Cleric)
 -- Cria uma zona sagrada no ponto mirado: aliados dentro do círculo regeneram
--- 80 HP/s e ganham +20 de Defesa Mágica temporária enquanto permanecerem na área.
+-- 80 HP/s e 20 de mana por pulso e ganham +20 de Defesa Mágica temporária
+-- enquanto permanecerem na área.
 local TeamUtils = require("core.team_utils")
 local ArenaBounds = require("core.arena_bounds")
 local ZoneSystem = require("systems.zone_system")
@@ -8,7 +9,7 @@ local ZoneSystem = require("systems.zone_system")
 return {
     id = "sacred_ground",
     name = "Solo Sagrado",
-    description = "Zona de regeneração: aliados no círculo recuperam 80 HP/s e ganham +20 de Defesa Mágica.",
+    description = "Zona de regeneração: aliados no círculo recuperam 80 HP/s e 20 de mana por segundo, e ganham +20 de Defesa Mágica.",
     mana_cost = 40,
     cooldown = 270,        -- 9.0s a 30Hz
     cast_lock_ticks = 18,  -- 0.6s a 30Hz
@@ -17,6 +18,7 @@ return {
     duration_ticks = 120,  -- 4.0s a 30Hz
     tick_interval = 30,    -- pulsos a cada 1s (80 HP por pulso = 80 HP/s)
     heal_per_tick = 80,
+    mana_per_tick = 20,
     mag_def_bonus = 20,
     buff_refresh_ticks = 30,
 
@@ -44,6 +46,7 @@ return {
             on_tick = function(zone, ids, tick)
                 for _, id in ipairs(ids) do
                     TeamUtils.heal(id, skill_data.heal_per_tick)
+                    TeamUtils.restore_mana(id, skill_data.mana_per_tick)
                     -- +20 Def. Mágica renovada a cada pulso enquanto o aliado
                     -- permanecer na zona (CombatSystem aplica o bônus se ativo).
                     Loci.Commands.set_property(id, "mag_def_bonus", tostring(skill_data.mag_def_bonus))

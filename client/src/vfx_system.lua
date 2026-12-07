@@ -322,6 +322,7 @@ function VfxSystem.add_floating_damage(entity_or_pos, damage, opts)
         is_critical = opts.is_critical == true,
         is_shield = opts.is_shield == true,
         is_heal = opts.is_heal == true,
+        is_mana = opts.is_mana == true,
     })
 end
 
@@ -1178,7 +1179,10 @@ function VfxSystem.draw_floating_damage()
         love.graphics.translate(text_x, text_y)
         love.graphics.scale(text_scale, text_scale)
 
-        if fd.is_heal then
+        if fd.is_mana then
+            love.graphics.setColor(0.45, 0.65, 1.0, alpha)
+            if config.font_damage_normal then love.graphics.setFont(config.font_damage_normal) end
+        elseif fd.is_heal then
             love.graphics.setColor(0.35, 1.0, 0.45, alpha)
             if config.font_damage_normal then love.graphics.setFont(config.font_damage_normal) end
         elseif fd.is_shield then
@@ -1192,7 +1196,8 @@ function VfxSystem.draw_floating_damage()
             if config.font_damage_normal then love.graphics.setFont(config.font_damage_normal) end
         end
 
-        local damage_text = fd.is_heal and string.format("+%d", fd.value) or string.format("%d", fd.value)
+        local damage_text = fd.is_mana and string.format("+%d MP", fd.value)
+            or (fd.is_heal and string.format("+%d", fd.value) or string.format("%d", fd.value))
         local cur_font = love.graphics.getFont and love.graphics.getFont() or nil
         local tw = (cur_font and cur_font.getWidth) and cur_font:getWidth(damage_text) or (#damage_text * 10)
         love.graphics.print(damage_text, -tw / 2, 0)

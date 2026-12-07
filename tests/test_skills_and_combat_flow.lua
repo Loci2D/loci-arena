@@ -1288,6 +1288,8 @@ run_test("cleric kit: healing_light, sacred_ground zone regen + mag_def bonus, d
     local enemy = env.spawn_entity(3, "mage", "2", 24, 0)
     cleric.props.hp_regen = "0"
     ally.props.hp_regen = "0"
+    ally.props.mana = "50"
+    ally.props.mana_regen = "0"
 
     -- Slot 2: healing_light cura o aliado mais ferido no cone de mira (+500 HP)
     ally.props.hp = "3000"
@@ -1305,7 +1307,13 @@ run_test("cleric kit: healing_light, sacred_ground zone regen + mag_def bonus, d
     assert(CF.execute_skill(1, "sacred_ground", 1, 0) == true)
     env.step_ticks(401, 430) -- 1º pulso no tick 430: +80 HP e +20 mag_def_bonus
     assert(ally.props.hp == "3580", "sacred_ground must pulse +80 HP on allies inside zone")
+    assert(ally.props.mana == "70", "sacred_ground must pulse +20 mana on allies inside zone")
     assert(ally.props.mag_def_bonus == "20", "sacred_ground must grant +20 mag_def_bonus")
+
+    -- Restauração de mana respeita max_mana (default: 150)
+    ally.props.mana = "145"
+    env.step_ticks(431, 460) -- 2º pulso: restaura apenas 5 de mana
+    assert(ally.props.mana == "150", "sacred_ground mana restore must clamp to max_mana")
 
     -- Dano mágico contra ally deve usar mag_def=60 + 20 = 80 -> 180 * (100/180) = 100
     with_fixed_random(0.99, function()
@@ -1334,8 +1342,10 @@ run_test("enchanter kit: aegis_barrier, gravity_surge pull+stun (no corpse pull)
 
     env.step_ticks(1, 50)
     -- Slot 2: aegis_barrier aplica 850 de escudo ao aliado no cone
+    p3.props.mana = "40"
     assert(on_action(1, 2, 1, 0) == true)
     assert(p3.props.shield == "850", "aegis_barrier must grant 850 shield to ally in cone")
+    assert(p3.props.mana == "90", "aegis_barrier must restore 50 mana to protected ally")
 
     -- Slot 3: gravity_surge em (32, 0) r=10 pega p2 (vivo) e p4 (hit letal)
     env.step_ticks(51, 80)

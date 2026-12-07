@@ -1,6 +1,7 @@
 -- Aegis Barrier Skill Data (Habilidade 2 do Enchanter)
 -- Projeta uma barreira protetora sobre o aliado mais próximo dentro do cone
 -- de mira; se nenhum aliado estiver no alcance/ângulo, protege a si mesmo.
+-- Também restaura 50 de mana no alvo protegido.
 local CombatSystem = require("core.combat_system")
 local CharacterFactory = require("systems.character_factory")
 local TeamUtils = require("core.team_utils")
@@ -8,12 +9,13 @@ local TeamUtils = require("core.team_utils")
 return {
     id = "aegis_barrier",
     name = "Barreira de Égide",
-    description = "Concede escudo de absorção ao aliado na mira (ou a si mesmo).",
+    description = "Concede escudo de absorção e restaura 50 de mana ao aliado na mira (ou a si mesmo).",
     mana_cost = 35,
     cooldown = 210,        -- 7.0s a 30Hz
     cast_lock_ticks = 12,  -- 0.4s a 30Hz
     range = 36.0,          -- unidades do mundo
     shield_amount = 850,
+    mana_restore = 50,
     shield_duration_ticks = 120, -- 4.0s a 30Hz
     cone_dot = 0.2,
     aoe_radius = 1.5,      -- raio do indicador de mira (alvo único)
@@ -39,6 +41,7 @@ return {
         local existing_shield = tonumber(Loci.get_entity_property(target_id, "shield")) or 0
         local shield_amount = math.max(existing_shield, skill_data.shield_amount)
         CombatSystem.apply_shield(target_id, shield_amount, skill_data.shield_duration_ticks, current_tick)
+        TeamUtils.restore_mana(target_id, skill_data.mana_restore)
 
         if Loci and Loci.Log then
             Loci.Log.info(string.format(
