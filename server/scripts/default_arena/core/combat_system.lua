@@ -3,6 +3,7 @@ local CombatSystem = {}
 -- Estado transitório por tick para garantir visibilidade imediata antes do flush do CommandBuffer
 local pending_slow_state = {} -- [entity_id] = { tick = number, expected_prop_until = string|nil, slowed_until = number, slow_multiplier = number }
 local pending_velocity = {}   -- [entity_id] = { tick = number, expected_vx = number, expected_vy = number, vx = number, vy = number }
+local pending_hp = {}         -- [entity_id] = { tick = number, hp = number }
 
 local function read_raw_velocity_xy(entity_id)
     if not (Loci and Loci.get_velocity and entity_id) then
@@ -92,8 +93,35 @@ function CombatSystem.init_entity(entity_id, max_hp, phys_def, mag_def)
     Loci.Commands.set_property(entity_id, "slow_multiplier", "1")
     pending_slow_state[entity_id] = nil
     pending_velocity[entity_id] = nil
+    pending_hp[entity_id] = nil
     
     Loci.Log.info("[Combat] Atributos base definidos para " .. tostring(entity_id))
+end
+
+-- HP efetivo no tick atual, considerando escritas de HP ainda não descarregadas
+-- no CommandBuffer (set_property só é aplicado no fim do tick Lua).
+function CombatSystem.get_effective_hp(entity_id, current_tick)
+    local raw_hp = tonumber(Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "hp")) or 0
+    local p = pending_hp[entity_id]
+    local cur = resolve_current_tick(current_tick)
+    if p then
+        -- Só vale se o HP bruto não mudou desde a escrita pendente
+        -- (mesmo padrão de validação do pending_slow_state)
+        if p.tick == cur and raw_hp == p.base then
+            return p.hp
+        end
+        pending_hp[entity_id] = nil
+    end
+    return raw_hp
+end
+
+-- Enfileira uma escrita de HP e a registra como pendente para o tick atual,
+-- garantindo que leituras subsequentes no mesmo tick vejam o valor pretendido.
+function CombatSystem.write_hp(entity_id, hp, current_tick)
+    hp = math.max(0, tonumber(hp) or 0)
+    Loci.Commands.set_property(entity_id, "hp", tostring(hp))
+    local base = tonumber(Loci.get_entity_property(entity_id, "hp")) or 0
+    pending_hp[entity_id] = { tick = resolve_current_tick(current_tick), base = base, hp = hp }
 end
 
 -- Retorna (is_slowed, slow_multiplier, slowed_until) considerando estado pendente do mesmo tick
@@ -127,12 +155,15 @@ end
 function CombatSystem.apply_slow(entity_id, slow_multiplier, duration_ticks, current_tick)
     if not entity_id then return false end
 
+    local RespawnSystem = require("respawn_system")
+    if RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id) then
+        return false
+    end
     local is_dead = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "is_dead")
     if is_dead == "true" or is_dead == true or is_dead == "1" or is_dead == 1 then
         return false
     end
-    local hp_raw = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "hp")
-    if hp_raw ~= nil and (tonumber(hp_raw) or 0) <= 0 then
+    if CombatSystem.get_effective_hp(entity_id, current_tick) <= 0 then
         return false
     end
 
@@ -209,6 +240,10 @@ end
 
 -- Helper para aplicar escudo temporário em uma entidade
 function CombatSystem.apply_shield(entity_id, amount, duration_ticks, current_tick)
+    local RespawnSystem = require("respawn_system")
+    if RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id) then
+        return false
+    end
     current_tick = current_tick or 0
     local end_tick = current_tick + (duration_ticks or 0)
     Loci.Commands.set_property(entity_id, "shield", tostring(amount))
@@ -236,11 +271,20 @@ end
 -- Processa um ataque passando pelas regras do jogo
 -- Retorna uma tabela com o resultado do ataque
 function CombatSystem.process_hit(attacker_id, target_id, base_damage, dmg_type, force_crit)
-    
-    -- 1. Obter HP atual
-    local target_hp = tonumber(Loci.get_entity_property(target_id, "hp"))
-    if not target_hp or target_hp <= 0 then 
-        return { success = false, reason = "target_dead" } 
+    local RespawnSystem = require("respawn_system")
+
+    -- 0. Verificar estado de morte, incluindo mortes do mesmo tick ainda não
+    -- descarregadas no CommandBuffer (RespawnSystem.is_dead reflete mark_dead imediato)
+    local is_dead_prop = Loci.get_entity_property(target_id, "is_dead")
+    if is_dead_prop == "true" or is_dead_prop == true or is_dead_prop == "1" or is_dead_prop == 1
+        or (RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(target_id)) then
+        return { success = false, reason = "target_dead" }
+    end
+
+    -- 1. Obter HP efetivo no tick (dano/cura pendentes do mesmo tick já contabilizados)
+    local target_hp = CombatSystem.get_effective_hp(target_id)
+    if target_hp <= 0 then
+        return { success = false, reason = "target_dead" }
     end
 
     -- 2. Identificar qual Defesa usar
@@ -303,7 +347,7 @@ function CombatSystem.process_hit(attacker_id, target_id, base_damage, dmg_type,
 
     -- 6. Aplicar Dano no HP (mantendo no mínimo 0)
     target_hp = math.max(0, target_hp - final_damage)
-    Loci.Commands.set_property(target_id, "hp", tostring(target_hp))
+    CombatSystem.write_hp(target_id, target_hp)
 
     if Loci and Loci.Log then
         Loci.Log.info(string.format("[Combat] Dano %d (Mitig: %.1f%%, Escudo: %d) causado em %s", 

@@ -4,6 +4,7 @@
 local CombatSystem = require("core.combat_system")
 local CharacterFactory = require("systems.character_factory")
 local ArenaBounds = require("core.arena_bounds")
+local RespawnSystem = require("respawn_system")
 
 local ProjectileSystem = {}
 
@@ -42,7 +43,14 @@ local function get_entity_xy(entity_id)
 end
 
 local function is_entity_dead(entity_id)
-    if not (Loci and Loci.get_entity_property and entity_id) then
+    if not entity_id then
+        return false
+    end
+    -- Mortes do mesmo tick já registradas no RespawnSystem, antes do flush do CommandBuffer
+    if RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id) then
+        return true
+    end
+    if not (Loci and Loci.get_entity_property) then
         return false
     end
     local dead_prop = Loci.get_entity_property(entity_id, "is_dead")

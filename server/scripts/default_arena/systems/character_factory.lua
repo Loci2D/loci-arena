@@ -1,6 +1,7 @@
 -- Character Factory
 -- Responsável por carregar tabelas de dados e instanciar personagens e habilidades.
 local CombatSystem = require("core.combat_system")
+local RespawnSystem = require("respawn_system")
 local ok_bounds, ArenaBounds = pcall(require, "core.arena_bounds")
 if not ok_bounds then
     ArenaBounds = nil
@@ -28,15 +29,15 @@ function CharacterFactory.update_tick(tick)
             local entity_id = active_entities[i]
             
             local is_dead = Loci.get_entity_property(entity_id, "is_dead") == "true"
+                or (RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id))
             if not is_dead then
                 -- HP Regen
-                local hp = tonumber(Loci.get_entity_property(entity_id, "hp")) or 0
+                local hp = CombatSystem.get_effective_hp(entity_id, current_tick)
                 local max_hp = tonumber(Loci.get_entity_property(entity_id, "max_hp")) or 100
                 local hp_regen = tonumber(Loci.get_entity_property(entity_id, "hp_regen")) or 0
                 
                 if hp > 0 and hp < max_hp and hp_regen > 0 then
-                    hp = math.min(max_hp, hp + hp_regen)
-                    Loci.Commands.set_property(entity_id, "hp", tostring(hp))
+                    CombatSystem.write_hp(entity_id, math.min(max_hp, hp + hp_regen), current_tick)
                 end
                 
                 -- Mana Regen
@@ -56,6 +57,7 @@ function CharacterFactory.update_tick(tick)
     for i = #active_entities, 1, -1 do
         local entity_id = active_entities[i]
         local is_dead = Loci.get_entity_property(entity_id, "is_dead") == "true"
+            or (RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id))
         if not is_dead then
             local stunned_until = tonumber(Loci.get_entity_property(entity_id, "stunned_until")) or 0
             if stunned_until > 0 and current_tick >= stunned_until then
@@ -311,6 +313,7 @@ function CharacterFactory.on_entity_die(dead_entity_id)
     for i = 1, #active_entities do
         local entity_id = active_entities[i]
         local is_dead = Loci.get_entity_property(entity_id, "is_dead") == "true"
+            or (RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id))
         
         if not is_dead and entity_id ~= dead_entity_id then
             local team = Loci.get_entity_property(entity_id, "team")

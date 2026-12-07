@@ -1746,6 +1746,9 @@ local function draw_combat_hud(my_entity)
     if my_entity then
         local hp = tonumber(my_entity:get("hp", 100)) or 100
         local max_hp = tonumber(my_entity:get("max_hp", 100)) or 100
+        local raw_dead = my_entity:get("is_dead")
+        local is_dead = raw_dead == true or raw_dead == "true" or raw_dead == 1 or raw_dead == "1"
+        if is_dead then hp = 0 end
         local mana = tonumber(my_entity:get("mana", 100)) or 100
         local max_mana = tonumber(my_entity:get("max_mana", 100)) or 100
         local shield = tonumber(my_entity:get("shield", 0)) or 0
@@ -2516,6 +2519,7 @@ function draw_entity(ent, is_me)
     -- Barra de HP posicionada acima da cabeça do modelo de 32px (top_y = py - sprite_height * scale)
     local hp = tonumber(ent.hp or (ent.properties and ent.properties["hp"]) or 100) or 100
     local max_hp = tonumber(ent.max_hp or (ent.properties and ent.properties["max_hp"]) or 100) or 100
+    if is_dead then hp = 0 end
     local bar_w = 44
     local bar_h = 5
     local bar_x = px - bar_w / 2

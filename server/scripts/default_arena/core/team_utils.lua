@@ -4,6 +4,9 @@
 
 local TeamUtils = {}
 
+local RespawnSystem = require("respawn_system")
+local CombatSystem = require("core.combat_system")
+
 local function get_coords(pos)
     if not pos then return 0, 0 end
     if type(pos.x_float) == "function" then
@@ -55,7 +58,14 @@ function TeamUtils.get_entity_xy(entity_id)
 end
 
 function TeamUtils.is_entity_dead(entity_id)
-    if not (Loci and Loci.get_entity_property and entity_id) then
+    if not entity_id then
+        return false
+    end
+    -- Mortes do mesmo tick já registradas no RespawnSystem, antes do flush do CommandBuffer
+    if RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id) then
+        return true
+    end
+    if not (Loci and Loci.get_entity_property) then
         return false
     end
     local dead_prop = Loci.get_entity_property(entity_id, "is_dead")
@@ -171,12 +181,14 @@ function TeamUtils.heal(entity_id, amount)
     if not entity_id or (amount or 0) <= 0 then return 0 end
     if TeamUtils.is_entity_dead(entity_id) then return 0 end
 
-    local hp = tonumber(Loci.get_entity_property(entity_id, "hp")) or 0
+    -- Usa o HP efetivo do tick (inclui dano/cura pendentes ainda não descarregados)
+    -- e registra a escrita para que outros sistemas no mesmo tick vejam o novo valor.
+    local hp = CombatSystem.get_effective_hp(entity_id)
     local max_hp = tonumber(Loci.get_entity_property(entity_id, "max_hp")) or hp
     if hp >= max_hp then return 0 end
 
     local healed = math.min(max_hp - hp, amount)
-    Loci.Commands.set_property(entity_id, "hp", tostring(hp + healed))
+    CombatSystem.write_hp(entity_id, hp + healed)
     return healed
 end
 
