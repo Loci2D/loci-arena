@@ -616,7 +616,7 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         love.graphics.setLineWidth(8)
         love.graphics.arc("line", "open", fx_start_x, fx_start_y, radius * 0.85, angle - 0.6, angle + 0.6)
     elseif skill_name == "fury_reward" then
-        local hit_dist = range_px * 0.45
+        local hit_dist = range_px * 0.5
         local hit_x = fx_start_x + fx.dir_x * hit_dist
         local hit_y = fx_start_y + fx.dir_y * hit_dist
         local angle = math.atan2(fx.dir_y or 0, fx.dir_x or 1)

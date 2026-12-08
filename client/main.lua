@@ -2508,18 +2508,28 @@ function draw_entity(ent, is_me)
         if fury_val == true or fury_val == "true" then active_badges[#active_badges + 1] = "fury_passive" end
 
         local status_y = label_y - 13
+        local drew_any_badge = false
         if #active_badges > 0 and AssetCatalog.is_available() then
-            local badge_size = 18
-            local gap = 4
-            local total_w = (#active_badges * badge_size) + ((#active_badges - 1) * gap)
-            local start_bx = px - (total_w / 2) + (badge_size / 2)
-            for idx, bname in ipairs(active_badges) do
+            local badge_imgs = {}
+            for _, bname in ipairs(active_badges) do
                 local bimg = AssetCatalog.status_badge(bname)
                 if bimg then
-                    AssetCatalog.draw_centered(bimg, start_bx + (idx - 1) * (badge_size + gap), status_y, badge_size, badge_size, 0, 1, 1, 1, 0.96)
+                    badge_imgs[#badge_imgs + 1] = bimg
                 end
             end
-        else
+            if #badge_imgs > 0 then
+                local badge_size = 18
+                local gap = 4
+                local total_w = (#badge_imgs * badge_size) + ((#badge_imgs - 1) * gap)
+                local start_bx = px - (total_w / 2) + (badge_size / 2)
+                for idx, bimg in ipairs(badge_imgs) do
+                    if AssetCatalog.draw_centered(bimg, start_bx + (idx - 1) * (badge_size + gap), status_y, badge_size, badge_size, 0, 1, 1, 1, 0.96) then
+                        drew_any_badge = true
+                    end
+                end
+            end
+        end
+        if not drew_any_badge then
             local text_y = label_y - 14
             if is_tick_active(stunned_until) then
                 love.graphics.setColor(1.0, 0.9, 0.2, 0.95)
