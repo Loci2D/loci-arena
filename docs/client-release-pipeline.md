@@ -12,7 +12,7 @@ Este documento descreve como o cliente **Loci Arena** é empacotado e distribuí
 | **Linux (x86_64)** | `loci-arena-<versao>-linux-x86_64.AppImage` | AppImage autocontido (`love 11.5` + `game.love` + `pb.so` compilado em C99 com glibc <= 2.14) |
 | **Windows (x64)** | `loci-arena-<versao>-win64-setup.exe` | Instalador NSIS (instalação por usuário em `%LOCALAPPDATA%\Loci Arena`, atalhos e desinstalador) |
 | **Windows (x64 portátil)** | `loci-arena-<versao>-win64-portable.zip` | Pasta portátil pronta para extrair e executar `LociArena.exe` |
-| **macOS (Universal)** | `loci-arena-<versao>-macos-universal.dmg` | Imagem DMG com `Loci Arena.app` Universal (`arm64` + `x86_64`), `pb.dylib` e assinatura *ad-hoc* |
+| **macOS (Universal)** | `loci-arena-<versao>-macos-universal.zip` | `Loci Arena.app` Universal (`arm64` + `x86_64`) com `pb.dylib`, gerado no `ubuntu-latest` (ou `.dmg` via `--format dmg` no macOS) |
 | **Multiplataforma** | `loci-arena-<versao>.love` | Pacote Love2D puro para quem já possui `love` 11.5+ instalado |
 | **Integridade** | `SHA256SUMS.txt` | Checksums SHA-256 unificados de todos os artefatos |
 
@@ -45,13 +45,13 @@ Este documento descreve como o cliente **Loci Arena** é empacotado e distribuí
 # 3. Gerar Windows portátil (.zip) e, se `makensis` estiver instalado, instalador NSIS (.exe)
 ./scripts/package_windows.sh dist/loci-arena-0.4.1.love dist/release
 
-# 4. Gerar macOS DMG Universal (requer macOS)
-./scripts/package_macos.sh dist/loci-arena-0.4.1.love dist/release
+# 4. Gerar macOS Universal ZIP (funciona no Linux) ou DMG (no macOS com --format dmg)
+./scripts/package_macos.sh --format zip dist/loci-arena-0.4.1.love dist/release
 ```
 
 ---
 
 ## 4. Observações de Distribuição (macOS Gatekeeper & Windows SmartScreen)
 
-- **macOS:** O `.app` é assinado com assinatura *ad-hoc* (`codesign --force --deep --sign -`), sem certificado Apple Developer pago nem notarização. Na primeira execução após baixar o `.dmg`, o Gatekeeper pode exibir aviso de desenvolvedor não identificado — abra com **Botão direito → Abrir** (ou `xattr -cr "/Applications/Loci Arena.app"`).
+- **macOS:** O `Loci Arena.app` usa os binários universais (`arm64` + `x86_64`) com assinatura *ad-hoc* linker-signed no `arm64`, sem certificado Apple Developer pago nem notarização. Na primeira execução após extrair o `.zip` (ou montar `.dmg`), o Gatekeeper pode exibir aviso de desenvolvedor não identificado — abra com **Botão direito → Abrir** (ou `xattr -cr "/Applications/Loci Arena.app"`).
 - **Windows:** O instalador NSIS (`LociArena.exe` e `setup.exe`) não possui assinatura Authenticode comercial, portanto o Windows SmartScreen pode pedir confirmação ("Mais informações → Executar assim mesmo").
