@@ -2,7 +2,15 @@
 -- Entrypoint for the game client connecting to the authoritative loci2d server.
 
 package.path = package.path .. ";./loci2d/?.lua;./loci2d/lib/?.lua;./client/loci2d/?.lua;./client/loci2d/lib/?.lua;./src/?.lua;./client/src/?.lua;./?.lua;./lib/?.lua"
-package.cpath = package.cpath .. ";./loci2d/lib/?.so;./loci2d/?.so;./client/loci2d/lib/?.so;./client/loci2d/?.so;./?.so;./lib/?.so"
+package.cpath = package.cpath .. ";./loci2d/lib/?.so;./loci2d/?.so;./client/loci2d/lib/?.so;./client/loci2d/?.so;./?.so;./lib/?.so;./loci2d/lib/?.dylib;./client/loci2d/lib/?.dylib;./?.dylib;./lib/?.dylib;./loci2d/lib/?.dll;./client/loci2d/lib/?.dll;./?.dll;./lib/?.dll"
+
+local ok_rp, RuntimePaths = pcall(require, "src.runtime_paths")
+if not ok_rp then
+    ok_rp, RuntimePaths = pcall(require, "runtime_paths")
+end
+if ok_rp and RuntimePaths and RuntimePaths.apply_native_cpaths then
+    RuntimePaths.apply_native_cpaths()
+end
 
 local ok, loci = pcall(require, "loci_client")
 if not ok then
@@ -858,14 +866,27 @@ function love.load(arg)
     local random_suffix = tostring(love.math and love.math.random(1000, 9999) or math.random(1000, 9999))
     local default_name = "Player_" .. random_suffix
 
-    local force_connect_ui = (os.getenv("LOCI_CONNECT_UI") == "1")
-    if type(arg) == "table" then
-        for _, v in ipairs(arg) do
-            if v == "--connect-ui" then
-                force_connect_ui = true
-                break
+    local is_fused = (love.filesystem and love.filesystem.isFused and love.filesystem.isFused() == true) or false
+    local show_connect_screen = false
+    if RuntimePaths and RuntimePaths.should_show_connect_screen then
+        show_connect_screen = RuntimePaths.should_show_connect_screen({
+            is_mobile = is_mobile_os,
+            is_fused = is_fused,
+            env_connect_ui = os.getenv("LOCI_CONNECT_UI"),
+            env_server_ip = os.getenv("LOCI_SERVER_IP"),
+            arg = arg,
+        })
+    else
+        local force_connect_ui = (os.getenv("LOCI_CONNECT_UI") == "1")
+        if type(arg) == "table" then
+            for _, v in ipairs(arg) do
+                if v == "--connect-ui" then
+                    force_connect_ui = true
+                    break
+                end
             end
         end
+        show_connect_screen = is_mobile_os or is_fused or force_connect_ui
     end
 
     local apk_updater, version
@@ -898,7 +919,7 @@ function love.load(arg)
         end,
     })
 
-    if is_mobile_os or force_connect_ui then
+    if show_connect_screen then
         client_state = "connect_screen"
     else
         -- Fast-path desktop: conecta imediatamente sem abrir tela de IP
