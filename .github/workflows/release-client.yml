@@ -1,0 +1,524 @@
+name: Release Client (Android & Desktop)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Tipo de build Android (debug ou release)'
+        required: true
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release
+      version_name:
+        description: 'Version name customizado (opcional)'
+        required: false
+        type: string
+      platforms:
+        description: 'Plataformas para gerar'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - android
+          - desktop
+          - linux
+          - windows
+          - macos
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Prepare Client Bundle (.love & SDK)
+    runs-on: ubuntu-latest
+    outputs:
+      build_type: ${{ steps.meta.outputs.build_type }}
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      tag: ${{ steps.meta.outputs.tag }}
+      is_tag: ${{ steps.meta.outputs.is_tag }}
+      run_android: ${{ steps.meta.outputs.run_android }}
+      run_linux: ${{ steps.meta.outputs.run_linux }}
+      run_windows: ${{ steps.meta.outputs.run_windows }}
+      run_macos: ${{ steps.meta.outputs.run_macos }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine build metadata and target platforms
+        id: meta
+        env:
+          INPUT_BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_PLATFORMS: ${{ inputs.platforms || 'all' }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            VERSION_NAME="${TAG#v}"
+            BUILD_TYPE="release"
+            IS_TAG="true"
+            PLATFORMS="all"
+          else
+            BUILD_TYPE="$INPUT_BUILD_TYPE"
+            VERSION_NAME="$INPUT_VERSION_NAME"
+            if [[ -z "$VERSION_NAME" ]]; then
+              VERSION_NAME="$(cat client/version.txt | tr -d '[:space:]')"
+            fi
+            TAG="v${VERSION_NAME}"
+            IS_TAG="false"
+            PLATFORMS="$INPUT_PLATFORMS"
+          fi
+          if [[ ! "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
+            echo "::error::Nome de versão inválido: $VERSION_NAME"
+            exit 1
+          fi
+
+          RUN_ANDROID="false"
+          RUN_LINUX="false"
+          RUN_WINDOWS="false"
+          RUN_MACOS="false"
+          case "$PLATFORMS" in
+            all)
+              RUN_ANDROID="true"; RUN_LINUX="true"; RUN_WINDOWS="true"; RUN_MACOS="true"
+              ;;
+            android)
+              RUN_ANDROID="true"
+              ;;
+            desktop)
+              RUN_LINUX="true"; RUN_WINDOWS="true"; RUN_MACOS="true"
+              ;;
+            linux)
+              RUN_LINUX="true"
+              ;;
+            windows)
+              RUN_WINDOWS="true"
+              ;;
+            macos)
+              RUN_MACOS="true"
+              ;;
+            *)
+              echo "::error::Plataforma inválida: $PLATFORMS"
+              exit 1
+              ;;
+          esac
+
+          echo "build_type=${BUILD_TYPE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "is_tag=${IS_TAG}" >> "$GITHUB_OUTPUT"
+          echo "run_android=${RUN_ANDROID}" >> "$GITHUB_OUTPUT"
+          echo "run_linux=${RUN_LINUX}" >> "$GITHUB_OUTPUT"
+          echo "run_windows=${RUN_WINDOWS}" >> "$GITHUB_OUTPUT"
+          echo "run_macos=${RUN_MACOS}" >> "$GITHUB_OUTPUT"
+          echo "Build: type=${BUILD_TYPE}, version=${VERSION_NAME} (${{ github.run_number }}), platforms=${PLATFORMS}"
+
+      - name: Install utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl unzip zip
+
+      - name: Download Loci2D Love2D SDK
+        run: ./scripts/setup_sdk.sh --download
+
+      - name: Stage lua-protobuf sources and desktop binaries
+        run: |
+          mkdir -p client-bundle/pb-src client-bundle/pb-desktop
+          if [[ -f client/loci2d/lib/src/pb.c && -f client/loci2d/lib/src/pb.h ]]; then
+            cp -R client/loci2d/lib/src/. client-bundle/pb-src/
+            echo "[OK] Usando pb.c/pb.h do bundle do SDK."
+          else
+            SDK_VERSION="$(cat .loci2d-sdk-version | tr -d '[:space:]')"
+            echo "-> Bundle do SDK (${SDK_VERSION}) ainda nao inclui lib/src; baixando pb.c/pb.h de Loci2D/sdk-love2d..."
+            curl -fSL "https://raw.githubusercontent.com/Loci2D/sdk-love2d/${SDK_VERSION}/lib/src/pb.c" -o client-bundle/pb-src/pb.c
+            curl -fSL "https://raw.githubusercontent.com/Loci2D/sdk-love2d/${SDK_VERSION}/lib/src/pb.h" -o client-bundle/pb-src/pb.h
+          fi
+
+          if [[ -f client/loci2d/lib/pb.dll ]]; then
+            cp client/loci2d/lib/pb.dll client-bundle/pb-desktop/pb.dll
+          fi
+          if [[ -f client/loci2d/lib/pb.dylib ]]; then
+            cp client/loci2d/lib/pb.dylib client-bundle/pb-desktop/pb.dylib
+          fi
+
+      - name: Package game.love
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.version_name }}
+        run: |
+          chmod +x scripts/package_love.sh
+          ./scripts/package_love.sh "client-bundle/loci-arena-${APP_VERSION}.love"
+
+      - name: Upload client-bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-bundle
+          path: client-bundle/**
+          retention-days: 1
+
+  build-android:
+    name: Build Android APK (love-android 11.5a)
+    needs: prepare
+    if: needs.prepare.outputs.run_android == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download client-bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: client-bundle
+          path: client-bundle
+
+      - name: Install utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl unzip zip
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Android NDK 25.2.9519653 & Build Tools
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "ndk;25.2.9519653" "build-tools;34.0.0" "platforms;android-34"
+
+      - name: Checkout love2d/love-android (11.5a)
+        run: |
+          git clone --depth 1 --branch 11.5a --recurse-submodules --shallow-submodules \
+            https://github.com/love2d/love-android.git love-android
+
+      - name: Inject game.love, native modules and app metadata
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+        run: |
+          # 1. Embed game.love
+          mkdir -p love-android/app/src/embed/assets
+          cp "client-bundle/loci-arena-${VERSION_NAME}.love" love-android/app/src/embed/assets/game.love
+
+          # 2. Inject lua-protobuf (libpb.so) native module
+          mkdir -p love-android/love/src/jni/lua-modules/libpb
+          cp android/lua-modules/libpb/Android.mk love-android/love/src/jni/lua-modules/libpb/
+          cp client-bundle/pb-src/pb.c client-bundle/pb-src/pb.h love-android/love/src/jni/lua-modules/libpb/
+
+          # 3. Register the APK updater with love-android's Lua module build.
+          cp -R android/lua-modules/libarena_updater love-android/love/src/jni/lua-modules/
+          mkdir -p love-android/love/src/main/res
+          cp -R android/updater/res/. love-android/love/src/main/res/
+          python3 - <<'PY'
+          from xml.etree import ElementTree as ET
+
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          target = "love-android/love/src/main/AndroidManifest.xml"
+          manifest = ET.parse(target)
+          updater = ET.parse("android/updater/AndroidManifest.xml")
+          for permission in updater.findall("uses-permission"):
+              manifest.getroot().append(permission)
+          application = manifest.find("application")
+          if application is None:
+              application = ET.SubElement(manifest.getroot(), "application")
+          application.extend(updater.find("application"))
+          manifest.write(target, encoding="utf-8", xml_declaration=True)
+          PY
+          printf '\n-keep class org.loci2d.arena.update.ApkUpdater { *; }\n' >> love-android/app/proguard-rules.pro
+
+          # 4. Configure gradle.properties (replace app.name_byte_array with app.name)
+          sed -i '/^app\.name_byte_array=/d' love-android/gradle.properties
+          sed -i '/^app\.name=/d' love-android/gradle.properties
+          sed -i 's|^app\.application_id=.*|app.application_id=org.loci2d.arena|' love-android/gradle.properties
+          sed -i 's|^app\.orientation=.*|app.orientation=sensorLandscape|' love-android/gradle.properties
+          sed -i "s|^app\.version_code=.*|app.version_code=${VERSION_CODE}|" love-android/gradle.properties
+          sed -i "s|^app\.version_name=.*|app.version_name=${VERSION_NAME}|" love-android/gradle.properties
+          printf '\napp.name=Loci Arena\n' >> love-android/gradle.properties
+
+      - name: Build Debug APK
+        if: needs.prepare.outputs.build_type == 'debug'
+        working-directory: love-android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleEmbedNoRecordDebug --no-daemon
+
+      - name: Build Release APK
+        if: needs.prepare.outputs.build_type == 'release'
+        working-directory: love-android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleEmbedNoRecordRelease --no-daemon
+
+      - name: Collect & Sign APK
+        id: package-apk
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          BUILD_TYPE: ${{ needs.prepare.outputs.build_type }}
+        run: |
+          mkdir -p release-assets
+
+          if [[ "$BUILD_TYPE" == "debug" ]]; then
+            SRC_APK="love-android/app/build/outputs/apk/embedNoRecord/debug/app-embed-noRecord-debug.apk"
+            OUT_APK="release-assets/loci-arena-${VERSION_NAME}-debug.apk"
+            cp "$SRC_APK" "$OUT_APK"
+          else
+            UNSIGNED_APK="love-android/app/build/outputs/apk/embedNoRecord/release/app-embed-noRecord-release-unsigned.apk"
+            ALIGNED_APK="release-assets/aligned.apk"
+            OUT_APK="release-assets/loci-arena-${VERSION_NAME}-release.apk"
+
+            if [[ -z "$ANDROID_KEYSTORE_BASE64" ]]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 secret nao configurado para build release."
+              exit 1
+            fi
+
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > keystore.jks
+            trap 'rm -f keystore.jks "$ALIGNED_APK"' EXIT
+
+            BUILD_TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n1)"
+            "$BUILD_TOOLS_DIR/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks keystore.jks \
+              --ks-pass "env:ANDROID_KEYSTORE_PASS" \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --key-pass "env:ANDROID_KEY_PASS" \
+              --out "$OUT_APK" \
+              "$ALIGNED_APK"
+            "$BUILD_TOOLS_DIR/apksigner" verify "$OUT_APK"
+          fi
+
+          echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate APK update manifest
+        if: needs.prepare.outputs.is_tag == 'true'
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+          APK_PATH: ${{ steps.package-apk.outputs.apk_path }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          apk = Path(os.environ["APK_PATH"])
+          with apk.open("rb") as stream:
+              digest = hashlib.file_digest(stream, "sha256").hexdigest()
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["TAG"]
+          manifest = {
+              "versionName": os.environ["VERSION_NAME"],
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "url": f"https://github.com/{repo}/releases/download/{tag}/{apk.name}",
+              "size": apk.stat().st_size,
+              "sha256": digest,
+          }
+          apk.with_name("version.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+
+      - name: Upload Android Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: release-assets/*
+          retention-days: 14
+
+  build-linux:
+    name: Build Linux AppImage (x86_64)
+    needs: prepare
+    if: needs.prepare.outputs.run_linux == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download client-bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: client-bundle
+          path: client-bundle
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl gcc
+
+      - name: Package Linux AppImage
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+        run: |
+          chmod +x scripts/package_linux_appimage.sh
+          PB_SRC_DIR="$PWD/client-bundle/pb-src" \
+          APP_VERSION="$VERSION_NAME" \
+            ./scripts/package_linux_appimage.sh "client-bundle/loci-arena-${VERSION_NAME}.love" release-assets
+
+      - name: Smoke-test Linux AppImage contents
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+        run: |
+          APPIMAGE="release-assets/loci-arena-${VERSION_NAME}-linux-x86_64.AppImage"
+          test -x "$APPIMAGE"
+          TMP_EXT="$(mktemp -d)"
+          trap 'rm -rf "$TMP_EXT"' EXIT
+          (cd "$TMP_EXT" && APPIMAGE_EXTRACT_AND_RUN=1 "$OLDPWD/$APPIMAGE" --appimage-extract >/dev/null)
+          test -f "$TMP_EXT/squashfs-root/game.love"
+          test -f "$TMP_EXT/squashfs-root/lib/lua/5.1/pb.so"
+          test -f "$TMP_EXT/squashfs-root/loci-arena.desktop"
+          test -x "$TMP_EXT/squashfs-root/AppRun"
+
+      - name: Upload Linux Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: release-assets/*
+          retention-days: 14
+
+  build-windows:
+    name: Build Windows Installer & Portable (win64)
+    needs: prepare
+    if: needs.prepare.outputs.run_windows == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download client-bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: client-bundle
+          path: client-bundle
+
+      - name: Install NSIS, Pillow and archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl unzip zip nsis python3-pil
+
+      - name: Package Windows Installer & Portable ZIP
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+        run: |
+          chmod +x scripts/package_windows.sh
+          PB_DLL="$PWD/client-bundle/pb-desktop/pb.dll" \
+          APP_VERSION="$VERSION_NAME" \
+            ./scripts/package_windows.sh --require-installer "client-bundle/loci-arena-${VERSION_NAME}.love" release-assets
+
+      - name: Smoke-test Windows outputs
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+        run: |
+          SETUP_EXE="release-assets/loci-arena-${VERSION_NAME}-win64-setup.exe"
+          PORTABLE_ZIP="release-assets/loci-arena-${VERSION_NAME}-win64-portable.zip"
+          test -s "$SETUP_EXE"
+          file "$SETUP_EXE" | grep -q "PE32"
+          unzip -l "$PORTABLE_ZIP" | grep -q "LociArena.exe"
+          unzip -l "$PORTABLE_ZIP" | grep -q "pb.dll"
+          unzip -l "$PORTABLE_ZIP" | grep -q "love.dll"
+          unzip -l "$PORTABLE_ZIP" | grep -q "lua51.dll"
+          unzip -l "$PORTABLE_ZIP" | grep -q "SDL2.dll"
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release-assets/*
+          retention-days: 14
+
+  build-macos:
+    name: Build macOS Universal DMG
+    needs: prepare
+    if: needs.prepare.outputs.run_macos == 'true'
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download client-bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: client-bundle
+          path: client-bundle
+
+      - name: Package macOS DMG
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+        run: |
+          chmod +x scripts/package_macos.sh
+          PB_DYLIB="$PWD/client-bundle/pb-desktop/pb.dylib" \
+          APP_VERSION="$VERSION_NAME" \
+          BUILD_NUMBER="$VERSION_CODE" \
+            ./scripts/package_macos.sh "client-bundle/loci-arena-${VERSION_NAME}.love" release-assets
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: release-assets/*
+          retention-days: 14
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [prepare, build-android, build-linux, build-windows, build-macos]
+    if: needs.prepare.outputs.is_tag == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download platform release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: final-release
+          merge-multiple: true
+
+      - name: Download client-bundle (.love)
+        uses: actions/download-artifact@v4
+        with:
+          name: client-bundle
+          path: bundle-tmp
+
+      - name: Assemble release assets and SHA256SUMS.txt
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+        run: |
+          cp "bundle-tmp/loci-arena-${VERSION_NAME}.love" final-release/
+          (
+            cd final-release
+            rm -f SHA256SUMS.txt
+            sha256sum *.apk *.AppImage *.exe *.zip *.dmg *.love > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          gh release create "$TAG" final-release/* \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Loci Arena ${TAG}" \
+            --generate-notes || \
+          gh release upload "$TAG" final-release/* \
+            --repo "${{ github.repository }}" \
+            --clobber

@@ -1485,4 +1485,97 @@ run_test("VirtualJoystick, ConnectScreen, and kda_ui render cleanly with V2 spri
     assert(ok, err)
 end)
 
+-- ---------------------------------------------------------------------------
+-- RuntimePaths: resolucao de bibliotecas nativas e politica de ConnectScreen
+-- ---------------------------------------------------------------------------
+run_test("RuntimePaths builds deduplicated native cpaths for Linux AppImage, macOS .app and Windows .exe", function()
+    package.loaded["src.runtime_paths"] = nil
+    local RuntimePaths = require("src.runtime_paths")
+
+    local linux_paths = RuntimePaths.build_native_cpaths({
+        os_name = "Linux",
+        appdir = "/tmp/.mount_Loci123/",
+        source_base = "/home/user/Downloads/",
+        source = "/tmp/.mount_Loci123/game.love",
+    })
+    assert(linux_paths[1] == "/tmp/.mount_Loci123/lib/lua/5.1/?.so", "AppImage lua/5.1 cpath must be first, got " .. tostring(linux_paths[1]))
+    assert(linux_paths[2] == "/tmp/.mount_Loci123/lib/?.so", "AppImage lib/ cpath expected second")
+    local seen_linux = {}
+    for _, p in ipairs(linux_paths) do
+        assert(not seen_linux[p], "duplicate linux cpath: " .. p)
+        seen_linux[p] = true
+    end
+    assert(seen_linux["/home/user/Downloads/?.so"], "source_base linux cpath expected")
+
+    local mac_paths = RuntimePaths.build_native_cpaths({
+        os_name = "OS X",
+        source = "/Applications/Loci Arena.app/Contents/Resources/game.love",
+        source_base = "/Applications/Loci Arena.app/Contents/Resources",
+        appdir = "",
+    })
+    assert(mac_paths[1] == "/Applications/Loci Arena.app/Contents/Frameworks/?.dylib", "macOS Frameworks dylib expected first, got " .. tostring(mac_paths[1]))
+    assert(mac_paths[2] == "/Applications/Loci Arena.app/Contents/Frameworks/?.so", "macOS Frameworks so expected second")
+    local has_res_dylib = false
+    for _, p in ipairs(mac_paths) do
+        if p == "/Applications/Loci Arena.app/Contents/Resources/?.dylib" then
+            has_res_dylib = true
+        end
+    end
+    assert(has_res_dylib, "macOS Resources dylib expected")
+
+    local win_paths = RuntimePaths.build_native_cpaths({
+        os_name = "Windows",
+        source = "C:\\Games\\Loci Arena\\LociArena.exe",
+        source_base = "C:\\Games\\Loci Arena\\",
+        appdir = "",
+    })
+    assert(win_paths[1] == "C:\\Games\\Loci Arena\\?.dll", "Windows source_base dll expected first, got " .. tostring(win_paths[1]))
+    local seen_win = {}
+    for _, p in ipairs(win_paths) do
+        assert(not seen_win[p], "duplicate windows cpath: " .. p)
+        seen_win[p] = true
+    end
+
+    local prev_cpath = package.cpath
+    local prev_love = _G.love
+    _G.love = nil
+    local ok, err = pcall(function()
+        package.cpath = "/existing/?.so"
+        RuntimePaths.apply_native_cpaths({
+            os_name = "Linux",
+            appdir = "/opt/loci",
+            source_base = "/opt/loci",
+            source = "/opt/loci/game.love",
+        })
+        assert(package.cpath:find("^/opt/loci/lib/lua/5%.1/%?%.so;"), "apply_native_cpaths must prepend new cpaths")
+        assert(package.cpath:find("/existing/%?%.so$"), "apply_native_cpaths must preserve existing package.cpath")
+        local before_second = package.cpath
+        RuntimePaths.apply_native_cpaths({
+            os_name = "Linux",
+            appdir = "/opt/loci",
+            source_base = "/opt/loci",
+            source = "/opt/loci/game.love",
+        })
+        assert(package.cpath == before_second, "apply_native_cpaths must be idempotent")
+    end)
+    _G.love = prev_love
+    package.cpath = prev_cpath
+    assert(ok, err)
+end)
+
+run_test("RuntimePaths.should_show_connect_screen enforces mobile/fused/CLI/env precedence", function()
+    package.loaded["src.runtime_paths"] = nil
+    local RuntimePaths = require("src.runtime_paths")
+
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = true, is_fused = false }) == true, "mobile always shows connect screen")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true }) == true, "fused desktop defaults to connect screen")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, env_server_ip = "10.0.0.5" }) == false, "fused desktop with LOCI_SERVER_IP fast-paths")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = false }) == false, "unfused desktop defaults to fast-path")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = false, arg = { "--connect-ui" } }) == true, "--connect-ui forces connect screen")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = false, env_connect_ui = "1" }) == true, "LOCI_CONNECT_UI=1 forces connect screen")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = true, is_fused = true, arg = { "--quick-connect" } }) == false, "--quick-connect overrides mobile/fused")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, env_connect_ui = "0" }) == false, "LOCI_CONNECT_UI=0 overrides fused")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, arg = { "--connect-ui", "--quick-connect" } }) == true, "--connect-ui beats --quick-connect")
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))
