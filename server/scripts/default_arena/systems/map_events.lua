@@ -21,6 +21,14 @@ local function map_name()
     return ArenaMap.NAME
 end
 
+--- Replica imediatamente o mapa ativo ao jogador recém-conectado (ou reconectado),
+--- garantindo que o cliente ajuste limites e arte antes do primeiro tick/spawn.
+function MapEvents.on_player_join(entity_id)
+    if entity_id == nil then return end
+    map_name_sync:forget(entity_id)
+    map_name_sync:flush({ entity_id }, map_name)
+end
+
 --- Por tick, antes da física.
 --- player_ids: lista ordenada dos jogadores conectados (ordem determinística)
 --- is_alive(entity_id) -> bool; get_xy(entity_id) -> x, y (ou nil)

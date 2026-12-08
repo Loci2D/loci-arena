@@ -247,17 +247,32 @@ local function apply_map_layout()
 end
 apply_map_layout()
 
+local unknown_map_logged = nil
+
+local function reset_client_map_state()
+    ArenaMap.reset_crates()
+    MapFx.reset()
+    MapQuake.reset()
+    BushStealth.reset()
+    unknown_map_logged = nil
+end
+
 -- Carrega o mapa que o servidor está usando, se for outro.
 local function follow_server_map(my_entity)
     local name = MapView.prop(my_entity, "map_name")
-    if not name or name == ArenaMap.NAME then return end
+    if not name or name == "" or name == ArenaMap.NAME then return end
     if not ArenaMap.use(name) then
-        print("[Mapa] mapa do servidor desconhecido: " .. tostring(name))
+        if unknown_map_logged ~= name then
+            unknown_map_logged = name
+            print("[Mapa] mapa do servidor desconhecido: " .. tostring(name))
+        end
         return
     end
+    unknown_map_logged = nil
     apply_map_layout()
     MapFx.reset()
     MapQuake.reset()
+    BushStealth.reset()
     print("[Mapa] usando " .. name)
 end
 
@@ -779,6 +794,7 @@ local function return_to_connect_screen(status_msg, is_error)
     AudioSystem.stop_bgm()
     virtual_joystick.reset()
     clear_keyboard_aim()
+    reset_client_map_state()
     kda_ui.hide()
     is_connection_lost = false
     connection_status = "Disconnected"
@@ -917,9 +933,10 @@ function love.load(arg)
         print(string.format("[Event] Entity spawned: ID %s at (%.1f, %.1f)", tostring(entity.id), entity.x, entity.y))
         VfxSystem.on_entity_spawned(entity)
 
-        -- Iniciar BGM quando o jogador local spawnar
+        -- Iniciar BGM e alinhar mapa quando o jogador local spawnar
         local my_entity = loci.get_my_entity()
         if my_entity and entity.id == my_entity.id then
+            follow_server_map(entity)
             AudioSystem.play_bgm("arena")
         end
     end
@@ -1039,6 +1056,11 @@ function love.load(arg)
             local my_entity = loci.get_my_entity()
             if entity and my_entity and entity.id == my_entity.id then
                 reset_cooldown_slots()
+            end
+        elseif key == "map_name" then
+            local my_entity = loci.get_my_entity()
+            if entity and (not my_entity or entity.id == my_entity.id) then
+                follow_server_map(entity)
             end
         end
     end
@@ -1321,6 +1343,9 @@ function love.update(dt)
         end
     end
 
+    -- Sincroniza o mapa do servidor antes de input, clamp de entidades e câmera
+    follow_server_map(my_entity)
+
     if show_touch_controls then
         virtual_joystick.set_hud_state({
             audio_enabled = AudioSystem.is_enabled(),
@@ -1479,8 +1504,7 @@ function love.update(dt)
         cam_y = clamp_camera_axis(cam_y, MAP_ORIGIN_Y, MAP_SCREEN_H, GAME_HEIGHT)
     end
 
-    -- Mapa do servidor, efeitos do mapa (caixas, moitas, árvores, terremoto) e relógio do esconderijo
-    follow_server_map(my_entity)
+    -- Efeitos do mapa (caixas, moitas, árvores, terremoto) e relógio do esconderijo
     local entities = loci.get_entities()
     BushStealth.update(dt)
     MapFx.update(dt, entities, my_entity)

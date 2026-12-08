@@ -76,6 +76,16 @@ function M.use(id)
     return true
 end
 
+--- Restaura todas as caixas para o estado inteiro (limpa células abertas).
+function M.reset_crates()
+    M.open_cells = {}
+    if M.crates then
+        for _, c in ipairs(M.crates) do
+            c.broken = false
+        end
+    end
+end
+
 -- Mapa inicial: o do core/map_config.lua (só existe no servidor) ou o padrão.
 do
     local ok, config = pcall(require, "core.map_config")

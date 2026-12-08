@@ -207,6 +207,7 @@ end
 --- Esquece a arte e os efeitos do mapa anterior (o próximo desenho carrega o mapa em uso).
 function MapFx.reset()
     art = nil
+    active_wells_state = nil
     debris, leaves, dust, stir, pushers = {}, {}, {}, {}, {}
 end
 

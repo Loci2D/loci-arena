@@ -16,36 +16,44 @@ ArenaBounds.SAFE_MIN = ArenaBounds.ARENA_MIN + ArenaBounds.PLAYER_COLLIDER_RADIU
 ArenaBounds.SAFE_MAX = ArenaBounds.ARENA_MAX - ArenaBounds.PLAYER_COLLIDER_RADIUS
 
 -- Limites do mapa principal, por eixo (centro do colisor do jogador)
-ArenaBounds.SAFE_MIN_X = ArenaMap.MIN_X + ArenaBounds.PLAYER_COLLIDER_RADIUS
-ArenaBounds.SAFE_MAX_X = ArenaMap.MAX_X - ArenaBounds.PLAYER_COLLIDER_RADIUS
-ArenaBounds.SAFE_MIN_Y = ArenaMap.MIN_Y + ArenaBounds.PLAYER_COLLIDER_RADIUS
-ArenaBounds.SAFE_MAX_Y = ArenaMap.MAX_Y - ArenaBounds.PLAYER_COLLIDER_RADIUS
+local function current_bounds()
+    local r = ArenaBounds.PLAYER_COLLIDER_RADIUS
+    return ArenaMap.MIN_X + r, ArenaMap.MAX_X - r, ArenaMap.MIN_Y + r, ArenaMap.MAX_Y - r
+end
+
+--- Atualiza os campos SAFE_MIN_*/SAFE_MAX_* a partir do mapa ativo em ArenaMap.
+function ArenaBounds.refresh()
+    ArenaBounds.SAFE_MIN_X, ArenaBounds.SAFE_MAX_X, ArenaBounds.SAFE_MIN_Y, ArenaBounds.SAFE_MAX_Y = current_bounds()
+end
+ArenaBounds.refresh()
 
 --- Clampa coordenadas (x, y) ao retângulo seguro do mapa.
 function ArenaBounds.clamp_xy(x, y)
-    local cx = math.max(ArenaBounds.SAFE_MIN_X, math.min(ArenaBounds.SAFE_MAX_X, x or 0))
-    local cy = math.max(ArenaBounds.SAFE_MIN_Y, math.min(ArenaBounds.SAFE_MAX_Y, y or 0))
+    local min_x, max_x, min_y, max_y = current_bounds()
+    local cx = math.max(min_x, math.min(max_x, x or 0))
+    local cy = math.max(min_y, math.min(max_y, y or 0))
     return cx, cy
 end
 
 --- Projeta o vetor de velocidade (vx, vy) a partir de (x, y) contra os limites do mapa e,
 --- em seguida, contra muros e abismo (ArenaMap.project_step), preservando deslize tangencial.
 function ArenaBounds.project_velocity(x, y, vx, vy)
+    local min_x, max_x, min_y, max_y = current_bounds()
     local px = x or 0
     local py = y or 0
     local out_vx = vx or 0
     local out_vy = vy or 0
 
-    if out_vx > 0 and px + out_vx > ArenaBounds.SAFE_MAX_X then
-        out_vx = math.max(0.0, ArenaBounds.SAFE_MAX_X - px)
-    elseif out_vx < 0 and px + out_vx < ArenaBounds.SAFE_MIN_X then
-        out_vx = math.min(0.0, ArenaBounds.SAFE_MIN_X - px)
+    if out_vx > 0 and px + out_vx > max_x then
+        out_vx = math.max(0.0, max_x - px)
+    elseif out_vx < 0 and px + out_vx < min_x then
+        out_vx = math.min(0.0, min_x - px)
     end
 
-    if out_vy > 0 and py + out_vy > ArenaBounds.SAFE_MAX_Y then
-        out_vy = math.max(0.0, ArenaBounds.SAFE_MAX_Y - py)
-    elseif out_vy < 0 and py + out_vy < ArenaBounds.SAFE_MIN_Y then
-        out_vy = math.min(0.0, ArenaBounds.SAFE_MIN_Y - py)
+    if out_vy > 0 and py + out_vy > max_y then
+        out_vy = math.max(0.0, max_y - py)
+    elseif out_vy < 0 and py + out_vy < min_y then
+        out_vy = math.min(0.0, min_y - py)
     end
 
     if out_vx ~= 0 or out_vy ~= 0 then

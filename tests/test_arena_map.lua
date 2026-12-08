@@ -180,6 +180,72 @@ do
         x, y = x + dx, y + dy
     end
     check(G.circle_free(x, y) and y > G.MIN_Y, string.format("andar para o norte para antes da borda (y=%.1f)", y))
+
+    -- Obstáculos do mapa grande (engine: jogadores e projéteis) batem com a grade sólida
+    local obs_g = dofile("server/scripts/default_arena/data/maps/mata_mata_grande_obstacles.lua")
+    local area_g = 0
+    for _, o in ipairs(obs_g) do area_g = area_g + o.dimensions.width * o.dimensions.height end
+    local solid_g = 0
+    for cy = 0, G.ROWS - 1 do
+        for cx = 0, G.COLS - 1 do
+            if G.cell_at(cx, cy) == G.SOLID then solid_g = solid_g + 1 end
+        end
+    end
+    check(area_g == solid_g and #obs_g == 81,
+        string.format("81 obstáculos do mapa grande cobrem exatamente as %d células sólidas", solid_g))
+end
+
+-- ArenaBounds acompanha ArenaMap.use(...) dinamicamente + ArenaMap.reset_crates()
+do
+    local AM = require("core.arena_map")
+    local AB2 = require("core.arena_bounds")
+
+    assert(AM.use("mata_mata_grande"))
+    local gx, gy = AB2.clamp_xy(-300, 200)
+    check(gx == -223 and gy == 148, "ArenaBounds.clamp_xy acompanha mata_mata_grande dinamicamente")
+    local pvx, pvy = AB2.project_velocity(-220, 0, -10, 0)
+    check(math.abs(pvx - (-3)) < 1e-6 and pvy == 0, "ArenaBounds.project_velocity acompanha mata_mata_grande dinamicamente")
+
+    assert(AM.use("mata_mata"))
+    local sx, sy = AB2.clamp_xy(-300, 200)
+    check(sx == -148 and sy == 98, "ArenaBounds.clamp_xy acompanha volta para mata_mata dinamicamente")
+
+    assert(AM.set_crate_broken(1, true) and AM.crates[1].broken == true)
+    AM.reset_crates()
+    check(AM.crates[1].broken == false and next(AM.open_cells) == nil,
+        "ArenaMap.reset_crates() restaura caixas e limpa open_cells")
+end
+
+-- MapEvents.on_player_join envia map_name imediatamente no join e no re-join
+do
+    local AM = require("core.arena_map")
+    assert(AM.use("mata_mata_grande"))
+    local sent_props = {}
+    local saved_loci = _G.Loci
+    _G.Loci = {
+        get_entity_property = function(id, k) return sent_props[id] and sent_props[id][k] end,
+        get_entity_position = function() return { x = 0, y = 0 } end,
+        Commands = {
+            set_property = function(id, k, v)
+                sent_props[id] = sent_props[id] or {}
+                sent_props[id][k] = v
+            end,
+            set_velocity = function() end,
+            spawn_static_obstacle = function() return 1 end,
+            destroy_static_obstacle = function() end,
+        },
+        Log = { info = function() end },
+    }
+    package.loaded["systems.map_events"] = nil
+    local MapEvents = require("systems.map_events")
+    MapEvents.on_player_join(42)
+    check(sent_props[42] and sent_props[42].map_name == "mata_mata_grande",
+        "MapEvents.on_player_join envia map_name imediatamente no join")
+    sent_props[42].map_name = nil
+    MapEvents.on_player_join(42)
+    check(sent_props[42].map_name == "mata_mata_grande",
+        "MapEvents.on_player_join reenvia map_name no re-join")
+    _G.Loci = saved_loci
 end
 
 print("\n>>> Mapa principal: todos os testes passaram <<<")

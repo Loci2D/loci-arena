@@ -9,13 +9,15 @@ local ArenaObstacles = {}
 -- scripts/build_arena_map.py em data/maps/<mapa>_obstacles.lua. Os obstáculos bloqueiam projéteis; o movimento dos jogadores
 -- usa a mesma grade em core/arena_map.lua (muros + abismo). As caixas ("crate_NN") podem ser
 -- destruídas e recriadas em jogo (systems/crates.lua).
-ArenaObstacles.obstacle_list = require("data.maps." .. require("core.arena_map").NAME .. "_obstacles")
-
--- Índice por nome para consultas e testes
-ArenaObstacles.blueprints = {}
-for _, blueprint in ipairs(ArenaObstacles.obstacle_list) do
-    ArenaObstacles.blueprints[blueprint.name] = blueprint
+--- Recarrega a lista de obstáculos e o índice de blueprints para o mapa atualmente ativo em ArenaMap.
+function ArenaObstacles.reload()
+    ArenaObstacles.obstacle_list = require("data.maps." .. require("core.arena_map").NAME .. "_obstacles")
+    ArenaObstacles.blueprints = {}
+    for _, blueprint in ipairs(ArenaObstacles.obstacle_list) do
+        ArenaObstacles.blueprints[blueprint.name] = blueprint
+    end
 end
+ArenaObstacles.reload()
 
 ArenaObstacles.created_ids = {}  -- [nome] = id da engine
 ArenaObstacles.created_list = {} -- ids na ordem de criação

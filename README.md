@@ -62,6 +62,16 @@ Abra um terminal e execute:
 ```bash
 ./scripts/run_server.sh
 ```
+Para escolher entre as arenas disponíveis (`mata_mata` ou `mata_mata_grande`) sem editar arquivos versionados:
+```bash
+./scripts/run_server.sh --list-arenas
+./scripts/run_server.sh --arena mata_mata
+# ou via variável de ambiente:
+ARENA_MAP=mata_mata_grande ./scripts/run_server.sh
+# ou duas arenas simultâneas em portas diferentes:
+BIND_ADDR=0.0.0.0:8081 ./scripts/run_server.sh --arena mata_mata
+```
+*(A decisão arquitetural e os detalhes operacionais estão documentados em [`docs/adr/0001-multi-arena-shared-rules-wrapper.md`](docs/adr/0001-multi-arena-shared-rules-wrapper.md)).*
 
 ### 4. Rodar o Cliente
 Em outro terminal (ou múltiplos para testar mais de um jogador):

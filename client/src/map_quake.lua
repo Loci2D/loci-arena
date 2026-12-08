@@ -157,21 +157,27 @@ local function load_art()
     if img.ready then return true end
     if not View.ready() then return false end
     if not (love and love.image and love.image.newImageData) then return false end
-    img.btn, img.btn_top = button_image(false)
-    img.btn_sunk, img.btn_sunk_top = button_image(true)
-    img.rune = rune_image()
-    img.glow, img.glow_n = glow_image(GLOW_R)
-    img.small_glow, img.small_glow_n = glow_image(SMALL_GLOW_R)
-    img.bx, img.by = View.to_px(0, 0)
-    img.ring = {}
-    for i = 0, RING_MARKS - 1 do
-        local a = -math.pi / 2 + i / RING_MARKS * math.pi * 2
-        img.ring[#img.ring + 1] = {
-            math.floor(img.bx + math.cos(a) * RING_RADIUS + 0.5),
-            math.floor(img.by + math.sin(a) * RING_RADIUS + 0.5),
-        }
+    if not img.art_ready then
+        img.btn, img.btn_top = button_image(false)
+        img.btn_sunk, img.btn_sunk_top = button_image(true)
+        img.rune = rune_image()
+        img.glow, img.glow_n = glow_image(GLOW_R)
+        img.small_glow, img.small_glow_n = glow_image(SMALL_GLOW_R)
+        img.font = love.graphics.newFont(HUD_FONT_SIZE)
+        img.art_ready = true
     end
-    img.font = love.graphics.newFont(HUD_FONT_SIZE)
+    if not img.map_ready then
+        img.bx, img.by = View.to_px(0, 0)
+        img.ring = {}
+        for i = 0, RING_MARKS - 1 do
+            local a = -math.pi / 2 + i / RING_MARKS * math.pi * 2
+            img.ring[#img.ring + 1] = {
+                math.floor(img.bx + math.cos(a) * RING_RADIUS + 0.5),
+                math.floor(img.by + math.sin(a) * RING_RADIUS + 0.5),
+            }
+        end
+        img.map_ready = true
+    end
     img.ready = true
     return true
 end
@@ -179,8 +185,12 @@ end
 --- Esquece o estado do mapa anterior: botão, anel e fendas são refeitos para o mapa em uso.
 function MapQuake.reset()
     img.ready = false
+    img.map_ready = false
     fissures, rocks, dust, sparks, flashes = {}, {}, {}, {}, {}
     st.raw, st.fraw = nil, nil
+    st.phase, st.seq, st.phase_end, st.phase_total, st.waves = PHASE.READY, 0, 0, 0, 0
+    st.press_flash, st.ready_flash = 0, 0
+    st.me_px, st.me_py = nil, nil
     shake_amp, shake_kick = 0, 0
 end
 
