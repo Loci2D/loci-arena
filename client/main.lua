@@ -2433,6 +2433,11 @@ function draw_entity(ent, is_me)
     local team = raw_team ~= nil and tostring(raw_team) or nil
     draw_team_shadow(px, py, shadow_radius_x, shadow_radius_y, team, is_dead)
 
+    -- Aura persistente de escudo ao redor do personagem protegido (plano do chão 3/4)
+    if not is_dead and shield_active and shield_value > 0 then
+        VfxSystem.draw_entity_shield_aura(px, py - 10, math.max(76, sprite_h * scale * 1.25), char_name)
+    end
+
     -- Pivô nos pés (base central inferior: ox = w/2, oy = h)
     ox = ox or (sprite_w / 2)
     oy = oy or sprite_h
@@ -2485,11 +2490,6 @@ function draw_entity(ent, is_me)
         love.graphics.setLineWidth(3)
         love.graphics.line(px - cross_size, cy - cross_size, px + cross_size, cy + cross_size)
         love.graphics.line(px + cross_size, cy - cross_size, px - cross_size, cy + cross_size)
-    end
-
-    -- Aura persistente de escudo ao redor do personagem protegido (plano do chão 3/4)
-    if not is_dead and shield_active and shield_value > 0 then
-        VfxSystem.draw_entity_shield_aura(px, py - 10, math.max(76, sprite_h * scale * 1.25), char_name)
     end
 
     -- Barra de HP posicionada acima da cabeça do modelo de 32px (top_y = py - sprite_height * scale)
