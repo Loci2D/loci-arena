@@ -24,3 +24,6 @@ Thumbs.db
 .idea/
 *.swp
 *~
+
+# Pacote Love2D gerado por scripts/package_love.sh
+/dist/

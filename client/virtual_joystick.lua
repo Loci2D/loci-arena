@@ -1,6 +1,11 @@
 -- Virtual Joystick System - Sistema de controles virtuais simplificado
 local VirtualJoystick = {}
 local push = nil
+local ok_ac, AssetCatalog = pcall(require, "src.asset_catalog")
+if not ok_ac or not AssetCatalog then
+    local ok_ac2, mod_ac = pcall(require, "asset_catalog")
+    AssetCatalog = ok_ac2 and mod_ac or nil
+end
 
 function VirtualJoystick.set_push(push_module)
     push = push_module
@@ -20,8 +25,8 @@ local SKILL_BUTTON_CONFIGS = {
     },
     {
         skill_id = 2,
-        right_offset = 128,    -- Acima do botão 1
-        bottom_offset = 288,   -- 720 * (1 - 0.60)
+        right_offset = 320,    -- 1280 * (1 - 0.75) (À esquerda do botão 1)
+        bottom_offset = 108,   -- 720 * (1 - 0.85)
         radius = 50,
         color_bg = {0.2, 0.4, 0.6, 0.6},
         color_pressed = {0.3, 0.7, 0.9, 0.9},
@@ -38,8 +43,8 @@ local SKILL_BUTTON_CONFIGS = {
     },
     {
         skill_id = 4,
-        right_offset = 320,    -- 1280 * (1 - 0.75) (À esquerda do botão 1)
-        bottom_offset = 108,   -- 720 * (1 - 0.85)
+        right_offset = 128,    -- Acima do botão 1
+        bottom_offset = 288,   -- 720 * (1 - 0.60)
         radius = 50,
         color_bg = {0.6, 0.6, 0.2, 0.6},
         color_pressed = {0.9, 0.9, 0.3, 0.9},
@@ -187,6 +192,19 @@ end
 
 function Joystick:draw()
     if self.dynamic and not self.active then return end
+    local base_img = AssetCatalog and AssetCatalog.hud("joystick_base_ring") or nil
+    local knob_img = AssetCatalog and AssetCatalog.hud("joystick_knob") or nil
+    if base_img and knob_img then
+        local r = self.config.radius
+        AssetCatalog.draw_centered(base_img, self.center_x, self.center_y, r * 2.15, r * 2.15, 0, 1, 1, 1, 0.85)
+        if self.active and (math.abs(self.dx) > 0.1 or math.abs(self.dy) > 0.1) then
+            love.graphics.setColor(0.35, 0.88, 1.0, 0.7)
+            love.graphics.line(self.center_x, self.center_y, self.handle_x, self.handle_y)
+        end
+        AssetCatalog.draw_centered(knob_img, self.handle_x, self.handle_y, r * 0.92, r * 0.92, 0, 1, 1, 1, 0.95)
+        love.graphics.setColor(1, 1, 1, 1)
+        return
+    end
     love.graphics.setColor(self.config.color_bg)
     love.graphics.circle("fill", self.center_x, self.center_y, self.config.radius)
     love.graphics.setColor(1, 1, 1, 0.3)
@@ -372,72 +390,162 @@ end
 function ActionButton:draw()
     local is_on_cd = (self.cooldown_remaining and self.cooldown_remaining > 0)
     local is_locked = (self.locked_reason ~= nil and self.locked_reason ~= "")
+    local r = self.config.radius
+    local frame_img = AssetCatalog and AssetCatalog.hud(self.config.skill_id == 4 and "skill_btn_ultimate" or "skill_btn_normal") or nil
+    local icon_img = (AssetCatalog and self.skill_name) and AssetCatalog.skill_icon(self.skill_name) or nil
+    local lock_img = AssetCatalog and AssetCatalog.hud("skill_btn_locked") or nil
 
-    -- Cor do botão: desabilitado, cancelado, aiming, em cooldown/bloqueado ou normal
-    if not self.enabled then
-        love.graphics.setColor(0.12, 0.12, 0.16, 0.35)
-    elseif self.is_cancelled then
-        love.graphics.setColor(0.8, 0.2, 0.2, 0.95) -- Vermelho quando cancelado
-    elseif self.is_aiming then
-        love.graphics.setColor(0.9, 0.9, 0.9, 0.95) -- Branco brilhante quando aiming
-    elseif is_on_cd or is_locked then
-        love.graphics.setColor(0.18, 0.18, 0.24, 0.75)
-    else
-        love.graphics.setColor(self.active and self.config.color_pressed or self.config.color_bg)
-    end
-    love.graphics.circle("fill", self.center_x, self.center_y, self.config.radius)
+    if frame_img or icon_img then
+        -- Fundo escuro circular para contraste do ícone contra a arena
+        love.graphics.setColor(0.06, 0.08, 0.12, self.enabled and 0.75 or 0.40)
+        love.graphics.circle("fill", self.center_x, self.center_y, r * 0.92)
 
-    -- Overlay radial de progresso de cooldown real
-    if self.enabled and is_on_cd then
-        local dur = (self.cooldown_duration and self.cooldown_duration > 0) and self.cooldown_duration or self.action_cooldown
-        local ratio = (dur and dur > 0) and math.max(0, math.min(1, self.cooldown_remaining / dur)) or 1
-        if love.graphics.arc then
-            love.graphics.setColor(0.05, 0.05, 0.08, 0.65)
-            love.graphics.arc("fill", self.center_x, self.center_y, self.config.radius, -math.pi / 2, -math.pi / 2 + 2 * math.pi * ratio)
+        if icon_img then
+            local icon_sz = r * 1.28 * (self.active and 1.06 or 1.0)
+            local ir, ig, ib, ia = 1, 1, 1, 1
+            if not self.enabled then
+                ir, ig, ib, ia = 0.25, 0.25, 0.30, 0.45
+            elseif self.is_cancelled then
+                ir, ig, ib, ia = 1.0, 0.35, 0.35, 0.95
+            elseif self.is_aiming then
+                ir, ig, ib, ia = 1.0, 0.98, 0.82, 1.0
+            elseif is_on_cd or is_locked then
+                ir, ig, ib, ia = 0.45, 0.45, 0.55, 0.75
+            end
+            AssetCatalog.draw_centered(icon_img, self.center_x, self.center_y, icon_sz, icon_sz, 0, ir, ig, ib, ia)
         end
-    end
 
-    if not self.enabled then
-        love.graphics.setColor(0.4, 0.4, 0.45, 0.3)
-    elseif is_on_cd then
-        love.graphics.setColor(0.95, 0.85, 0.35, 0.85)
+        -- Overlay radial de progresso de cooldown real
+        if self.enabled and is_on_cd and love.graphics.arc then
+            local dur = (self.cooldown_duration and self.cooldown_duration > 0) and self.cooldown_duration or self.action_cooldown
+            local ratio = (dur and dur > 0) and math.max(0, math.min(1, self.cooldown_remaining / dur)) or 1
+            love.graphics.setColor(0.05, 0.05, 0.08, 0.65)
+            love.graphics.arc("fill", self.center_x, self.center_y, r * 0.92, -math.pi / 2, -math.pi / 2 + 2 * math.pi * ratio)
+        end
+
+        if frame_img then
+            local fr, fg, fb, fa = 1, 1, 1, 0.95
+            if not self.enabled then
+                fr, fg, fb, fa = 0.45, 0.45, 0.50, 0.45
+            elseif self.is_cancelled then
+                fr, fg, fb, fa = 1.0, 0.35, 0.35, 1.0
+            elseif self.is_aiming then
+                fr, fg, fb, fa = 1.0, 0.95, 0.65, 1.0
+            elseif is_on_cd or is_locked then
+                fr, fg, fb, fa = 0.65, 0.65, 0.72, 0.75
+            end
+            AssetCatalog.draw_centered(frame_img, self.center_x, self.center_y, r * 2.16, r * 2.16, 0, fr, fg, fb, fa)
+        else
+            love.graphics.setColor(1, 1, 1, self.enabled and 0.6 or 0.3)
+            love.graphics.circle("line", self.center_x, self.center_y, r)
+        end
+
+        local font = love.graphics.getFont()
+        local fh = font and font:getHeight() or 14
+        if not self.enabled then
+            love.graphics.setColor(0.55, 0.55, 0.65, 0.6)
+            local label = "-"
+            local tw = font and font:getWidth(label) or 8
+            love.graphics.print(label, self.center_x - tw / 2, self.center_y - fh / 2)
+        elseif is_on_cd then
+            local cd_text = string.format("%.1fs", self.cooldown_remaining)
+            local tw_cd = font and font:getWidth(cd_text) or 24
+            love.graphics.setColor(0, 0, 0, 0.85)
+            love.graphics.print(cd_text, self.center_x - tw_cd / 2 + 1, self.center_y - fh / 2 + 1)
+            love.graphics.setColor(0.98, 0.88, 0.40, 1.0)
+            love.graphics.print(cd_text, self.center_x - tw_cd / 2, self.center_y - fh / 2)
+        elseif is_locked then
+            if lock_img then
+                AssetCatalog.draw_centered(lock_img, self.center_x, self.center_y - 6, r * 0.70, r * 0.70, 0, 1, 1, 1, 0.95)
+            end
+            local tw_lock = font and font:getWidth(self.locked_reason) or 28
+            love.graphics.setColor(0, 0, 0, 0.85)
+            love.graphics.print(self.locked_reason, self.center_x - tw_lock / 2 + 1, self.center_y + r * 0.25 + 1)
+            love.graphics.setColor(0.95, 0.60, 0.60, 1.0)
+            love.graphics.print(self.locked_reason, self.center_x - tw_lock / 2, self.center_y + r * 0.25)
+        elseif icon_img then
+            local slot_txt = tostring(self.config.skill_id or 1)
+            local px = self.center_x + r * 0.56
+            local py = self.center_y + r * 0.54
+            love.graphics.setColor(0.06, 0.08, 0.14, 0.88)
+            love.graphics.circle("fill", px, py, 10)
+            love.graphics.setColor(0.92, 0.94, 1.0, 0.95)
+            local tw = font and font:getWidth(slot_txt) or 8
+            love.graphics.print(slot_txt, px - tw / 2, py - fh / 2)
+        else
+            love.graphics.setColor(1, 1, 1, 0.9)
+            local label = tostring(self.config.skill_id or 1)
+            local tw = font and font:getWidth(label) or 8
+            love.graphics.print(label, self.center_x - tw / 2, self.center_y - fh / 2)
+        end
+        love.graphics.setColor(1, 1, 1, 1)
     else
-        love.graphics.setColor(1, 1, 1, 0.5)
-    end
-    love.graphics.circle("line", self.center_x, self.center_y, self.config.radius)
+        -- Cor do botão: desabilitado, cancelado, aiming, em cooldown/bloqueado ou normal
+        if not self.enabled then
+            love.graphics.setColor(0.12, 0.12, 0.16, 0.35)
+        elseif self.is_cancelled then
+            love.graphics.setColor(0.8, 0.2, 0.2, 0.95) -- Vermelho quando cancelado
+        elseif self.is_aiming then
+            love.graphics.setColor(0.9, 0.9, 0.9, 0.95) -- Branco brilhante quando aiming
+        elseif is_on_cd or is_locked then
+            love.graphics.setColor(0.18, 0.18, 0.24, 0.75)
+        else
+            love.graphics.setColor(self.active and self.config.color_pressed or self.config.color_bg)
+        end
+        love.graphics.circle("fill", self.center_x, self.center_y, r)
 
-    -- Desenhar o rótulo/número da habilidade e o contador de cooldown real
-    local font = love.graphics.getFont()
-    local fh = font:getHeight()
-    if not self.enabled then
-        love.graphics.setColor(0.55, 0.55, 0.65, 0.5)
-        local label = "-"
-        local tw = font:getWidth(label)
-        love.graphics.print(label, self.center_x - tw / 2, self.center_y - fh / 2)
-    elseif is_on_cd then
-        local top_label = self.skill_label or tostring(self.config.skill_id or 1)
-        love.graphics.setColor(1, 1, 1, 0.55)
-        local tw_top = font:getWidth(top_label)
-        love.graphics.print(top_label, self.center_x - tw_top / 2, self.center_y - fh - 1)
+        -- Overlay radial de progresso de cooldown real
+        if self.enabled and is_on_cd then
+            local dur = (self.cooldown_duration and self.cooldown_duration > 0) and self.cooldown_duration or self.action_cooldown
+            local ratio = (dur and dur > 0) and math.max(0, math.min(1, self.cooldown_remaining / dur)) or 1
+            if love.graphics.arc then
+                love.graphics.setColor(0.05, 0.05, 0.08, 0.65)
+                love.graphics.arc("fill", self.center_x, self.center_y, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * ratio)
+            end
+        end
 
-        local cd_text = string.format("%.1fs", self.cooldown_remaining)
-        love.graphics.setColor(0.95, 0.85, 0.4, 1.0)
-        local tw_cd = font:getWidth(cd_text)
-        love.graphics.print(cd_text, self.center_x - tw_cd / 2, self.center_y + 1)
-    elseif is_locked then
-        local top_label = self.skill_label or tostring(self.config.skill_id or 1)
-        love.graphics.setColor(1, 1, 1, 0.55)
-        local tw_top = font:getWidth(top_label)
-        love.graphics.print(top_label, self.center_x - tw_top / 2, self.center_y - fh - 1)
+        if not self.enabled then
+            love.graphics.setColor(0.4, 0.4, 0.45, 0.3)
+        elseif is_on_cd then
+            love.graphics.setColor(0.95, 0.85, 0.35, 0.85)
+        else
+            love.graphics.setColor(1, 1, 1, 0.5)
+        end
+        love.graphics.circle("line", self.center_x, self.center_y, r)
 
-        love.graphics.setColor(0.85, 0.55, 0.55, 0.95)
-        local tw_lock = font:getWidth(self.locked_reason)
-        love.graphics.print(self.locked_reason, self.center_x - tw_lock / 2, self.center_y + 1)
-    else
-        love.graphics.setColor(1, 1, 1, 0.9)
-        local label = tostring(self.config.skill_id or 1)
-        local tw = font:getWidth(label)
-        love.graphics.print(label, self.center_x - tw / 2, self.center_y - fh / 2)
+        -- Desenhar o rótulo/número da habilidade e o contador de cooldown real
+        local font = love.graphics.getFont()
+        local fh = font:getHeight()
+        if not self.enabled then
+            love.graphics.setColor(0.55, 0.55, 0.65, 0.5)
+            local label = "-"
+            local tw = font:getWidth(label)
+            love.graphics.print(label, self.center_x - tw / 2, self.center_y - fh / 2)
+        elseif is_on_cd then
+            local top_label = self.skill_label or tostring(self.config.skill_id or 1)
+            love.graphics.setColor(1, 1, 1, 0.55)
+            local tw_top = font:getWidth(top_label)
+            love.graphics.print(top_label, self.center_x - tw_top / 2, self.center_y - fh - 1)
+
+            local cd_text = string.format("%.1fs", self.cooldown_remaining)
+            love.graphics.setColor(0.95, 0.85, 0.4, 1.0)
+            local tw_cd = font:getWidth(cd_text)
+            love.graphics.print(cd_text, self.center_x - tw_cd / 2, self.center_y + 1)
+        elseif is_locked then
+            local top_label = self.skill_label or tostring(self.config.skill_id or 1)
+            love.graphics.setColor(1, 1, 1, 0.55)
+            local tw_top = font:getWidth(top_label)
+            love.graphics.print(top_label, self.center_x - tw_top / 2, self.center_y - fh - 1)
+
+            love.graphics.setColor(0.85, 0.55, 0.55, 0.95)
+            local tw_lock = font:getWidth(self.locked_reason)
+            love.graphics.print(self.locked_reason, self.center_x - tw_lock / 2, self.center_y + 1)
+        else
+            love.graphics.setColor(1, 1, 1, 0.9)
+            local label = tostring(self.config.skill_id or 1)
+            local tw = font:getWidth(label)
+            love.graphics.print(label, self.center_x - tw / 2, self.center_y - fh / 2)
+        end
     end
 
     -- Indicador visual de arrasto (quando aiming)
@@ -865,17 +973,28 @@ function VirtualJoystick.draw()
     -- Barra superior compacta de paridade touch (KDA, Trocar Herói, Som/Mudo, Sair)
     local font = love.graphics.getFont()
     local text_h = font and font:getHeight() or 14
+    local btn_frame = AssetCatalog and AssetCatalog.hud("btn_primary_frame") or nil
     for _, btn in ipairs(get_hud_buttons()) do
-        if btn.active then
-            love.graphics.setColor(0.22, 0.45, 0.78, 0.9)
-        elseif btn.id == "disconnect" then
-            love.graphics.setColor(0.45, 0.18, 0.18, 0.78)
+        if btn_frame then
+            local tr, tg, tb, ta = 0.85, 0.90, 1.0, 0.92
+            if btn.active then
+                tr, tg, tb, ta = 0.65, 0.88, 1.0, 1.0
+            elseif btn.id == "disconnect" then
+                tr, tg, tb, ta = 1.0, 0.60, 0.60, 0.95
+            end
+            AssetCatalog.draw_9slice(btn_frame, btn.x, btn.y, btn.w, btn.h, 8, 5, tr, tg, tb, ta)
         else
-            love.graphics.setColor(0.1, 0.13, 0.19, 0.78)
+            if btn.active then
+                love.graphics.setColor(0.22, 0.45, 0.78, 0.9)
+            elseif btn.id == "disconnect" then
+                love.graphics.setColor(0.45, 0.18, 0.18, 0.78)
+            else
+                love.graphics.setColor(0.1, 0.13, 0.19, 0.78)
+            end
+            love.graphics.rectangle("fill", btn.x, btn.y, btn.w, btn.h, 6, 6)
+            love.graphics.setColor(1, 1, 1, 0.45)
+            love.graphics.rectangle("line", btn.x, btn.y, btn.w, btn.h, 6, 6)
         end
-        love.graphics.rectangle("fill", btn.x, btn.y, btn.w, btn.h, 6, 6)
-        love.graphics.setColor(1, 1, 1, 0.45)
-        love.graphics.rectangle("line", btn.x, btn.y, btn.w, btn.h, 6, 6)
         love.graphics.setColor(1, 1, 1, 0.95)
         love.graphics.printf(btn.label, btn.x, btn.y + (btn.h - text_h) / 2, btn.w, "center")
     end

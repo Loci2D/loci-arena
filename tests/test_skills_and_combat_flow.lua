@@ -5,6 +5,7 @@
 -- on_action CC/death/slot guards, character swap (999), and end-to-end duel + KDA + passive + respawn.
 
 package.path = "./server/scripts/default_arena/?.lua;./client/src/?.lua;./?.lua;" .. package.path
+require("tests.lua54_format_guard").install()
 
 local function assert_near(actual, expected, eps, msg)
     eps = eps or 1e-4
@@ -167,6 +168,9 @@ local function make_server_env(load_main)
         end
     end
 
+    -- Estes testes de combate assumem campo aberto: ignora muros e abismo do mapa
+    require("core.arena_map").cell_at = function() return 0 end
+
     local CombatSystem = require("core.combat_system")
     local CharacterFactory = require("systems.character_factory")
     local ProjectileSystem = require("systems.projectile_system")
@@ -176,6 +180,10 @@ local function make_server_env(load_main)
 
     if load_main then
         dofile("server/scripts/default_arena/main.lua")
+        -- os testes lutam em volta de (0, 0): sem o terremoto do botão central do mapa
+        require("systems.map_quake").ENABLED = false
+        -- a zona de lentidão de teste [20,30]x[20,30] fica desligada no jogo; aqui ela é testada
+        require("systems.slow_zone").ENABLED = true
     end
 
     local function spawn_entity(id, char_name, team, x, y)
@@ -209,6 +217,9 @@ local function make_server_env(load_main)
             props = {},
         }
         on_player_join(id)
+        -- o servidor põe o jogador no ponto de nascimento do time (beira do mapa);
+        -- os testes querem a posição pedida
+        entities[id].x, entities[id].y = x or 0, y or 0
         return entities[id]
     end
 
@@ -956,13 +967,16 @@ run_test("ArenaObstacles.initialize() and cleanup() work without global pairs()"
 
     local ok_init, init_res = pcall(ArenaObstacles.initialize)
     assert(ok_init and init_res == true, "ArenaObstacles.initialize() failed without pairs(): " .. tostring(init_res))
-    assert(#ArenaObstacles.created_list == 7, "Expected 7 obstacles, got " .. tostring(#ArenaObstacles.created_list))
+    -- obstáculos do mapa Mata-mata (muros + caixas), gerados por scripts/build_arena_map.py
+    local expected = #ArenaObstacles.obstacle_list
+    assert(expected > 0 and #ArenaObstacles.created_list == expected,
+        "Expected " .. expected .. " obstacles, got " .. tostring(#ArenaObstacles.created_list))
 
     local ok_clean, removed = pcall(ArenaObstacles.cleanup)
     _G.pairs = saved_pairs
 
-    assert(ok_clean and removed == 7, "ArenaObstacles.cleanup() must remove 7 obstacles")
-    for i = 1, 7 do
+    assert(ok_clean and removed == expected, "ArenaObstacles.cleanup() must remove all obstacles")
+    for i = 1, expected do
         assert(destroyed[i] == true, "Obstacle ID " .. i .. " should be destroyed")
     end
 end)
@@ -1149,6 +1163,95 @@ run_test("lethal hit stops a moving player immediately and prevents post-death d
     env.step_ticks(5, 11)
     assert(p2.vx == 0 and p2.vy == 0, "dead player velocity must remain zero")
     assert_near(p2.x, x_before_kill, 1e-6, "dead player must not drift after death")
+end)
+
+run_test("Arya passive paralysis zeroes residual velocity and prevents sliding during grief animation", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)     -- Time 1 (aliado que vai morrer)
+    local p2 = env.join_player(2, 50, 0)    -- Time 2 (inimigo)
+    local arya = env.join_player(3, 10, 0)  -- Time 1 (Arya)
+
+    env.step_ticks(1, 5)
+    -- Arya andando para a direita
+    assert(on_move_intent(3, 1, 0) == true)
+    assert(arya.vx > 0, "arya must be moving before ally death")
+
+    env.step_ticks(6, 8)
+    local x_before_death = arya.x
+    assert(arya.x > 10.0, "arya must have moved while walking")
+
+    -- Knockback/dano residual instantes antes da morte do aliado
+    arya.vx = 4.0
+    arya.vy = -2.0
+
+    -- Aliado morre por hit letal -> dispara a passiva da Arya (paralisia + fúria)
+    p1.props.hp = "10"
+    with_fixed_random(0.99, function()
+        local res = env.CombatSystem.process_hit(2, 1, 1000, env.CombatSystem.DamageType.TRUE)
+        assert(res.success and res.lethal == true, "hit must be lethal")
+    end)
+
+    assert(tonumber(arya.props.paralyzed_until) > 8, "ally death must paralyze Arya")
+    assert(arya.props.fury_active == "true", "fury must activate on ally death")
+    assert(arya.vx == 0 and arya.vy == 0, "residual velocity must be zeroed immediately")
+
+    -- Durante a paralisia a Arya não desliza pelo mapa
+    env.step_ticks(9, 40)
+    assert_near(arya.x, x_before_death, 1e-6, "paralyzed Arya must not drift from knockback/walk residue")
+    assert(arya.vx == 0 and arya.vy == 0, "velocity must stay zero during paralysis")
+
+    -- Velocidade residual surgindo durante a paralisia também é zerada pelo on_tick
+    arya.vx = 3.5
+    arya.vy = 1.5
+    env.step_ticks(41, 45)
+    assert(arya.vx == 0 and arya.vy == 0, "on_tick must zero residual velocity injected during paralysis")
+    assert_near(arya.x, x_before_death, 1e-6, "paralyzed Arya must not drift on injected velocity")
+    assert_near(arya.y, 0.0, 1e-6, "paralyzed Arya y must stay at 0")
+
+    -- Após o fim da paralisia (tick 8 + 90 = 98), o intent antigo não deve retomar caminhada
+    env.step_ticks(46, 105)
+    assert(arya.props.paralyzed_until == "0", "paralysis must expire after 90 ticks")
+    assert(arya.vx == 0 and arya.vy == 0, "discarded intent must not resume walking after paralysis ends")
+    assert_near(arya.x, x_before_death, 1e-6, "Arya must remain stopped after paralysis expires without new input")
+end)
+
+run_test("Arya passive paralysis preserves active dash/pull and stops immediately when dash ends", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)     -- Time 1 (aliado que vai morrer)
+    local p2 = env.join_player(2, 50, 0)    -- Time 2 (inimigo)
+    local arya = env.join_player(3, 10, 0)  -- Time 1 (Arya)
+
+    env.step_ticks(1, 5)
+
+    -- Simula dash/puxão ativo (ex.: gravity_surge) em andamento na Arya
+    arya.props.dashing_until = "11"
+    arya.vx = 3.0
+    arya.vy = 0.0
+
+    -- Aliado morre no tick 5 -> ativa paralisia (5 + 90 = 95) e fúria, preservando o dash
+    p1.props.hp = "10"
+    with_fixed_random(0.99, function()
+        local res = env.CombatSystem.process_hit(2, 1, 1000, env.CombatSystem.DamageType.TRUE)
+        assert(res.success and res.lethal == true, "hit must be lethal")
+    end)
+
+    assert(tonumber(arya.props.paralyzed_until) == 95, "ally death must set paralyzed_until to tick 95")
+    assert(arya.props.fury_active == "true", "fury must activate on ally death")
+    assert_near(arya.vx, 3.0, 1e-6, "active dash velocity must be preserved on paralysis trigger")
+
+    -- Durante os ticks 6..10 (dash ativo), a Arya conclui o deslocamento do dash
+    env.step_ticks(6, 10)
+    assert(arya.x > 10.0, "Arya must complete active dash displacement")
+
+    -- No tick 11 (current_tick >= dashing_until), o dash termina e a velocidade é zerada
+    env.step_ticks(11, 11)
+    assert(arya.props.dashing_until == "0", "dashing_until must expire at tick 11")
+    assert(arya.vx == 0 and arya.vy == 0, "velocity must be zeroed immediately when dash ends under paralysis")
+
+    local x_after_dash = arya.x
+    env.step_ticks(12, 30)
+    assert_near(arya.x, x_after_dash, 1e-6, "Arya must stay stopped for the remainder of paralysis after dash ends")
+    assert(arya.vx == 0 and arya.vy == 0, "velocity must remain zero after dash ends")
 end)
 
 run_test("slot 1 basic attacks cost zero mana and cast at 0 mana for all characters", function()
@@ -1413,11 +1516,11 @@ run_test("TeamUtils.resolve_aim_and_range and ground_aoe skills support partial 
     assert(CF.execute_skill(8, "sacred_ground", 0.5, 0) == true)
     env.step_ticks(901, 935)
     assert(tonumber(ally_mid.props.hp) > 1000, "sacred_ground at 0.5x range must heal ally at 12u")
-
+    -- 5. gravity_surge com meia distância (0.5 => x=16); y=-70 fica dentro do mapa atual (y de -100 a 100)
     -- 5. gravity_surge com meia distância (0.5 => x=16)
-    local enchanter = env.spawn_entity(10, "enchanter", "1", 0, -200)
-    local g_mid = env.spawn_entity(11, "default", "2", 16, -200)
-    local g_far = env.spawn_entity(12, "default", "2", 34, -200)
+    local enchanter = env.spawn_entity(10, "enchanter", "1", 0, -70)
+    local g_mid = env.spawn_entity(11, "default", "2", 16, -70)
+    local g_far = env.spawn_entity(12, "default", "2", 34, -70)
     g_mid.props.hp_regen = "0"
     g_far.props.hp_regen = "0"
     enchanter.props.mana = "200"
@@ -1426,10 +1529,10 @@ run_test("TeamUtils.resolve_aim_and_range and ground_aoe skills support partial 
     assert(tonumber(g_mid.props.hp) < 5000, "gravity_surge at 0.5x range must hit enemy at 16u")
     assert(g_far.props.hp == "5000", "gravity_surge at 0.5x range must NOT hit enemy at 34u")
 
-    -- 6. earthquake_slam com meia distância (0.5 => x=14)
-    local warrior = env.spawn_entity(13, "warrior", "1", 0, 200)
-    local w_mid = env.spawn_entity(14, "default", "2", 14, 200)
-    local w_far = env.spawn_entity(15, "default", "2", 32, 200)
+    -- 6. earthquake_slam com meia distância (0.5 => x=14); y=70 fica dentro do mapa atual
+    local warrior = env.spawn_entity(13, "warrior", "1", 0, 70)
+    local w_mid = env.spawn_entity(14, "default", "2", 14, 70)
+    local w_far = env.spawn_entity(15, "default", "2", 32, 70)
     w_mid.props.hp_regen = "0"
     w_far.props.hp_regen = "0"
     warrior.props.mana = "200"

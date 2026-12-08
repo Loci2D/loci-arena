@@ -62,6 +62,16 @@ Abra um terminal e execute:
 ```bash
 ./scripts/run_server.sh
 ```
+Para escolher entre as arenas disponíveis (`mata_mata` ou `mata_mata_grande`) sem editar arquivos versionados:
+```bash
+./scripts/run_server.sh --list-arenas
+./scripts/run_server.sh --arena mata_mata
+# ou via variável de ambiente:
+ARENA_MAP=mata_mata_grande ./scripts/run_server.sh
+# ou duas arenas simultâneas em portas diferentes:
+BIND_ADDR=0.0.0.0:8081 ./scripts/run_server.sh --arena mata_mata
+```
+*(A decisão arquitetural e os detalhes operacionais estão documentados em [`docs/adr/0001-multi-arena-shared-rules-wrapper.md`](docs/adr/0001-multi-arena-shared-rules-wrapper.md)).*
 
 ### 4. Rodar o Cliente
 Em outro terminal (ou múltiplos para testar mais de um jogador):
@@ -77,12 +87,15 @@ Para executar todas as suítes de testes em Lua (combate, respawn, skills, netco
 ```
 *(Caso queira rodar apenas os testes unitários sem o SDK do cliente, use `./scripts/run_tests.sh --unit`).*
 
-### 6. Empacotamento `.love` e Build Android (APK)
-Para gerar o pacote `dist/game.love` localmente:
+### 6. Empacotamento `.love` e Releases (Android & Desktop)
+Para gerar o pacote `dist/game.love` e os empacotamentos desktop localmente:
 ```bash
 ./scripts/package_love.sh
+./scripts/package_linux_appimage.sh   # AppImage x86_64
+./scripts/package_windows.sh          # ZIP portátil (+ instalador NSIS se makensis estiver instalado)
+./scripts/package_macos.sh            # DMG Universal (executar no macOS)
 ```
-O planejamento de arquitetura mobile, compilação de `libpb.so` via NDK e pipeline de release do APK no GitHub Actions está documentado em [`docs/android-apk-architecture.md`](docs/android-apk-architecture.md).
+O pipeline unificado de release (Android APK + Linux AppImage + Windows NSIS/portátil + macOS DMG + `.love`) está documentado em [`docs/client-release-pipeline.md`](docs/client-release-pipeline.md) e [`docs/android-apk-architecture.md`](docs/android-apk-architecture.md).
 
 No Android, a **v0.4.0** é a primeira release com o botão **Atualizar** na tela de conexão. Quem estiver em uma versão anterior instala o APK assinado da v0.4.0 uma vez. Quando sair uma nova release, o botão baixa o APK e mostra **Instalar** para abrir a confirmação do Android. Use a mesma chave de assinatura nas releases de playtest para atualizar a instalação existente e preservar os dados locais.
 

@@ -12,6 +12,9 @@ Este é um jogo multiplayer 2D usando:
 ### Servidor
 ```bash
 ./scripts/run_server.sh
+# Selecionar arena específica (ver ./scripts/run_server.sh --list-arenas):
+./scripts/run_server.sh --arena mata_mata
+ARENA_MAP=mata_mata_grande ./scripts/run_server.sh
 ```
 
 ### Cliente
@@ -36,6 +39,7 @@ Este é um jogo multiplayer 2D usando:
   - `respawn_system.lua`: Rastreamento de morte e temporizador de reviver jogadores.
   - `data/characters/*.lua`: Tabelas de atributos dos heróis (ex: warrior, mage, arya, default).
   - `data/skills/*.lua`: Definições e lógica de execução das habilidades.
+  - `core/maps/*.lua` e `data/maps/*_obstacles.lua`: Dados por arena (`mata_mata`, `mata_mata_grande`), selecionados em `core/map_config.lua` ou via `--arena` em `scripts/run_server.sh` (ver `docs/adr/0001-multi-arena-shared-rules-wrapper.md`).
 
 ## API do Servidor (Loci.Commands)
 

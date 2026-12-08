@@ -2,6 +2,11 @@
 -- Suporta presets rapidos, teclado virtual (Android/iOS), feedback de erro e Session Resume.
 
 local ConnectScreen = {}
+local ok_ac, AssetCatalog = pcall(require, "src.asset_catalog")
+if not ok_ac or not AssetCatalog then
+    local ok_ac2, mod_ac = pcall(require, "asset_catalog")
+    AssetCatalog = ok_ac2 and mod_ac or nil
+end
 
 local PRESETS = {
     { label = "IFMS (10.3.17.201)", ip = "10.3.17.201", port = 8080 },
@@ -326,11 +331,23 @@ function ConnectScreen.draw(sw, sh)
     love.graphics.rectangle("fill", 0, 0, sw, sh)
 
     -- Card central
-    love.graphics.setColor(0.11, 0.13, 0.19, 0.98)
-    love.graphics.rectangle("fill", CARD_X, CARD_Y, CARD_W, CARD_H, 12, 12)
-    love.graphics.setColor(0.25, 0.35, 0.55, 0.85)
-    love.graphics.setLineWidth(2)
-    love.graphics.rectangle("line", CARD_X, CARD_Y, CARD_W, CARD_H, 12, 12)
+    local panel_img = AssetCatalog and AssetCatalog.hud("hud_panel_frame") or nil
+    local btn_frame = AssetCatalog and AssetCatalog.hud("btn_primary_frame") or nil
+    if panel_img then
+        AssetCatalog.draw_9slice(panel_img, CARD_X, CARD_Y, CARD_W, CARD_H, 10, 10, 1, 1, 1, 0.98)
+    else
+        love.graphics.setColor(0.11, 0.13, 0.19, 0.98)
+        love.graphics.rectangle("fill", CARD_X, CARD_Y, CARD_W, CARD_H, 12, 12)
+        love.graphics.setColor(0.25, 0.35, 0.55, 0.85)
+        love.graphics.setLineWidth(2)
+        love.graphics.rectangle("line", CARD_X, CARD_Y, CARD_W, CARD_H, 12, 12)
+    end
+
+    -- Emblema da arena ao lado do título
+    local emblem_img = AssetCatalog and AssetCatalog.hud("connect_logo_emblem") or nil
+    if emblem_img then
+        AssetCatalog.draw_centered(emblem_img, CARD_X + CARD_W / 2 - 122, CARD_Y + 38, 52, 52, 0, 1, 1, 1, 1)
+    end
 
     -- Titulo
     love.graphics.setFont(fonts.title)
@@ -345,11 +362,19 @@ function ConnectScreen.draw(sw, sh)
     for i, preset in ipairs(PRESETS) do
         local r = RECTS.presets[i]
         local selected = (state.ip == preset.ip and tonumber(state.port) == preset.port)
-        love.graphics.setColor(selected and {0.2, 0.38, 0.65, 0.95} or {0.16, 0.2, 0.28, 0.95})
-        love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
-        love.graphics.setColor(selected and {0.45, 0.75, 1.0, 1} or {0.3, 0.36, 0.48, 0.9})
-        love.graphics.setLineWidth(1)
-        love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+        if btn_frame then
+            if selected then
+                AssetCatalog.draw_9slice(btn_frame, r.x, r.y, r.w, r.h, 8, 6, 0.55, 0.85, 1.0, 1.0)
+            else
+                AssetCatalog.draw_9slice(btn_frame, r.x, r.y, r.w, r.h, 8, 6, 0.68, 0.74, 0.88, 0.92)
+            end
+        else
+            love.graphics.setColor(selected and {0.2, 0.38, 0.65, 0.95} or {0.16, 0.2, 0.28, 0.95})
+            love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 6, 6)
+            love.graphics.setColor(selected and {0.45, 0.75, 1.0, 1} or {0.3, 0.36, 0.48, 0.9})
+            love.graphics.setLineWidth(1)
+            love.graphics.rectangle("line", r.x, r.y, r.w, r.h, 6, 6)
+        end
         love.graphics.setColor(0.95, 0.97, 1, 1)
         love.graphics.printf(preset.label, r.x, r.y + 11, r.w, "center")
     end
@@ -375,8 +400,16 @@ function ConnectScreen.draw(sw, sh)
     -- Botao Conectar
     local bc = RECTS.btn_connect
     local connect_w = state.can_resume and bc.w or (CARD_W - 72)
-    love.graphics.setColor(state.is_connecting and {0.2, 0.3, 0.45, 0.8} or {0.18, 0.58, 0.35, 1})
-    love.graphics.rectangle("fill", bc.x, bc.y, connect_w, bc.h, 8, 8)
+    if btn_frame then
+        if state.is_connecting then
+            AssetCatalog.draw_9slice(btn_frame, bc.x, bc.y, connect_w, bc.h, 8, 6, 0.55, 0.65, 0.85, 0.85)
+        else
+            AssetCatalog.draw_9slice(btn_frame, bc.x, bc.y, connect_w, bc.h, 8, 6, 0.45, 1.0, 0.65, 1.0)
+        end
+    else
+        love.graphics.setColor(state.is_connecting and {0.2, 0.3, 0.45, 0.8} or {0.18, 0.58, 0.35, 1})
+        love.graphics.rectangle("fill", bc.x, bc.y, connect_w, bc.h, 8, 8)
+    end
     love.graphics.setFont(fonts.input)
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.printf(state.is_connecting and "CONECTANDO..." or "CONECTAR", bc.x, bc.y + 14, connect_w, "center")
@@ -384,8 +417,16 @@ function ConnectScreen.draw(sw, sh)
     -- Botao Retomar Sessao (quando ha token valido)
     if state.can_resume then
         local br = RECTS.btn_resume
-        love.graphics.setColor(state.is_connecting and {0.2, 0.25, 0.35, 0.7} or {0.22, 0.45, 0.78, 1})
-        love.graphics.rectangle("fill", br.x, br.y, br.w, br.h, 8, 8)
+        if btn_frame then
+            if state.is_connecting then
+                AssetCatalog.draw_9slice(btn_frame, br.x, br.y, br.w, br.h, 8, 6, 0.50, 0.58, 0.72, 0.78)
+            else
+                AssetCatalog.draw_9slice(btn_frame, br.x, br.y, br.w, br.h, 8, 6, 0.55, 0.82, 1.0, 1.0)
+            end
+        else
+            love.graphics.setColor(state.is_connecting and {0.2, 0.25, 0.35, 0.7} or {0.22, 0.45, 0.78, 1})
+            love.graphics.rectangle("fill", br.x, br.y, br.w, br.h, 8, 8)
+        end
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.printf("RETOMAR SESSAO", br.x, br.y + 14, br.w, "center")
     end
@@ -393,8 +434,16 @@ function ConnectScreen.draw(sw, sh)
     if state.apk_updater then
         local r = RECTS.btn_update
         local disabled = state.is_connecting or state.update_mode == "busy"
-        love.graphics.setColor(disabled and {0.22, 0.29, 0.39, 1} or {0.24, 0.42, 0.68, 1})
-        love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 8, 8)
+        if btn_frame then
+            if disabled then
+                AssetCatalog.draw_9slice(btn_frame, r.x, r.y, r.w, r.h, 8, 6, 0.55, 0.62, 0.72, 0.90)
+            else
+                AssetCatalog.draw_9slice(btn_frame, r.x, r.y, r.w, r.h, 8, 6, 0.60, 0.82, 1.0, 1.0)
+            end
+        else
+            love.graphics.setColor(disabled and {0.22, 0.29, 0.39, 1} or {0.24, 0.42, 0.68, 1})
+            love.graphics.rectangle("fill", r.x, r.y, r.w, r.h, 8, 8)
+        end
         love.graphics.setColor(0.95, 0.97, 1.0, 1)
         love.graphics.printf(state.update_mode == "ready" and "Instalar" or "Atualizar",
             r.x, r.y + 12, r.w, "center")

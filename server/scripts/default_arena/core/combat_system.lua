@@ -216,7 +216,7 @@ function CombatSystem.apply_shield(entity_id, amount, duration_ticks, current_ti
     Loci.Commands.set_property(entity_id, "shield_end_tick", tostring(end_tick))
     if Loci and Loci.Log then
         Loci.Log.info(string.format("[Combat] Escudo de %d aplicado a %s ate tick %d",
-            amount, tostring(entity_id), end_tick))
+            math.floor(amount or 0), tostring(entity_id), math.floor(end_tick)))
     end
 end
 

@@ -2,7 +2,15 @@
 -- Entrypoint for the game client connecting to the authoritative loci2d server.
 
 package.path = package.path .. ";./loci2d/?.lua;./loci2d/lib/?.lua;./client/loci2d/?.lua;./client/loci2d/lib/?.lua;./src/?.lua;./client/src/?.lua;./?.lua;./lib/?.lua"
-package.cpath = package.cpath .. ";./loci2d/lib/?.so;./loci2d/?.so;./client/loci2d/lib/?.so;./client/loci2d/?.so;./?.so;./lib/?.so"
+package.cpath = package.cpath .. ";./loci2d/lib/?.so;./loci2d/?.so;./client/loci2d/lib/?.so;./client/loci2d/?.so;./?.so;./lib/?.so;./loci2d/lib/?.dylib;./client/loci2d/lib/?.dylib;./?.dylib;./lib/?.dylib;./loci2d/lib/?.dll;./client/loci2d/lib/?.dll;./?.dll;./lib/?.dll"
+
+local ok_rp, RuntimePaths = pcall(require, "src.runtime_paths")
+if not ok_rp then
+    ok_rp, RuntimePaths = pcall(require, "runtime_paths")
+end
+if ok_rp and RuntimePaths and RuntimePaths.apply_native_cpaths then
+    RuntimePaths.apply_native_cpaths()
+end
 
 local ok, loci = pcall(require, "loci_client")
 if not ok then
@@ -25,6 +33,13 @@ local AutoAim = require("src.auto_aim")
 local SessionStore = require("src.session_store")
 local ConnectScreen = require("src.ui.connect_screen")
 local VfxSystem = require("src.vfx_system")
+local AssetCatalog = require("src.asset_catalog")
+local PlayerName = require("src.player_name")
+local ArenaMap = require("src.arena_map")
+local BushStealth = require("src.bush_stealth")
+local MapView = require("src.map.view")
+local MapFx = require("src.map_fx")
+local MapQuake = require("src.map_quake")
 local BASE_GAME_WIDTH, BASE_GAME_HEIGHT = 1280, 720
 local GAME_WIDTH, GAME_HEIGHT = BASE_GAME_WIDTH, BASE_GAME_HEIGHT
 local safe_insets = { left = 0, top = 0, right = 0, bottom = 0 }
@@ -205,30 +220,70 @@ local cam_x, cam_y = 0, 0
 
 local VISUAL_SCALE = 8 -- Pixels per Meter (escala para desenho)
 
--- Server authoritative arena boundaries: [-500, +500] (1000x1000 pixels)
-local ARENA_MIN = -500
-local ARENA_MAX = 500
-local ARENA_SIZE = ARENA_MAX - ARENA_MIN
+-- Mapa da arena (src/arena_map.lua, cópia de server/.../core/arena_map.lua), centrado na origem.
+-- O servidor diz qual mapa usa (propriedade map_name): 1200x800 px = 300x200u ou 1800x1200 px =
+-- 450x300u. 1 px do mapa = 2 px na tela, a mesma densidade dos sprites (SPRITE_SCALE = 2).
+-- As medidas abaixo são recalculadas por apply_map_layout() quando o mapa muda.
+local MAP_SCREEN_SCALE, MAP_ORIGIN_X, MAP_ORIGIN_Y, MAP_SCREEN_W, MAP_SCREEN_H
+local MAP_VOID_COLOR = { 28 / 255, 32 / 255, 48 / 255, 1 }
+local MAP_VOID_MARGIN = 4000 -- px de vazio pintados em volta do mapa (só aparece em telas enormes)
 
--- Área de teste de Slow CC no mapa: retângulo (20,20), (30,20), (20,30), (30,30)
-local SLOW_TEST_ZONE = {
-    min_x = 20,
-    max_x = 30,
-    min_y = 20,
-    max_y = 30,
-}
-
--- A engine clampa o centro do colisor circular (raio 2.0) dentro de [-500, +500].
+-- O servidor clampa o centro do colisor circular (raio 2.0) dentro dos limites do mapa.
 -- A predição local do cliente precisa respeitar o mesmo limite seguro para não
 -- desenhar o próprio jogador além da barreira enquanto a tecla fica pressionada.
 -- Espelha intencionalmente `server/scripts/default_arena/core/arena_bounds.lua`
 -- porque o cliente Love2D e o VFS sandbox do servidor não compartilham módulos Lua;
 -- manter sincronizado se o mapa ou o raio do colisor mudarem.
 local PLAYER_COLLIDER_RADIUS = 2.0
-local PREDICTED_SAFE_MIN_X = ARENA_MIN + PLAYER_COLLIDER_RADIUS
-local PREDICTED_SAFE_MAX_X = ARENA_MAX - PLAYER_COLLIDER_RADIUS
-local PREDICTED_SAFE_MIN_Y = ARENA_MIN + PLAYER_COLLIDER_RADIUS
-local PREDICTED_SAFE_MAX_Y = ARENA_MAX - PLAYER_COLLIDER_RADIUS
+local PREDICTED_SAFE_MIN_X, PREDICTED_SAFE_MAX_X, PREDICTED_SAFE_MIN_Y, PREDICTED_SAFE_MAX_Y
+
+-- Configuração dos efeitos do mapa (src/map/view.lua); origem e escala acompanham o mapa em uso
+local map_view_config = { map = ArenaMap }
+
+local function apply_map_layout()
+    MAP_SCREEN_SCALE = VISUAL_SCALE / ArenaMap.PX_PER_UNIT
+    MAP_ORIGIN_X = ArenaMap.MIN_X * VISUAL_SCALE
+    MAP_ORIGIN_Y = ArenaMap.MIN_Y * VISUAL_SCALE
+    MAP_SCREEN_W = ArenaMap.WIDTH_PX * MAP_SCREEN_SCALE
+    MAP_SCREEN_H = ArenaMap.HEIGHT_PX * MAP_SCREEN_SCALE
+    PREDICTED_SAFE_MIN_X = ArenaMap.MIN_X + PLAYER_COLLIDER_RADIUS
+    PREDICTED_SAFE_MAX_X = ArenaMap.MAX_X - PLAYER_COLLIDER_RADIUS
+    PREDICTED_SAFE_MIN_Y = ArenaMap.MIN_Y + PLAYER_COLLIDER_RADIUS
+    PREDICTED_SAFE_MAX_Y = ArenaMap.MAX_Y - PLAYER_COLLIDER_RADIUS
+    map_view_config.origin_x = MAP_ORIGIN_X
+    map_view_config.origin_y = MAP_ORIGIN_Y
+    map_view_config.scale = MAP_SCREEN_SCALE
+end
+apply_map_layout()
+
+local unknown_map_logged = nil
+
+local function reset_client_map_state()
+    ArenaMap.reset_crates()
+    MapFx.reset()
+    MapQuake.reset()
+    BushStealth.reset()
+    unknown_map_logged = nil
+end
+
+-- Carrega o mapa que o servidor está usando, se for outro.
+local function follow_server_map(my_entity)
+    local name = MapView.prop(my_entity, "map_name")
+    if not name or name == "" or name == ArenaMap.NAME then return end
+    if not ArenaMap.use(name) then
+        if unknown_map_logged ~= name then
+            unknown_map_logged = name
+            print("[Mapa] mapa do servidor desconhecido: " .. tostring(name))
+        end
+        return
+    end
+    unknown_map_logged = nil
+    apply_map_layout()
+    MapFx.reset()
+    MapQuake.reset()
+    BushStealth.reset()
+    print("[Mapa] usando " .. name)
+end
 
 -- Espelha `BODYBLOCK_DIST` e `FRONTAL_LOCK_DOT` de `server/scripts/default_arena/main.lua`
 -- (6.5u = 52px centro-a-centro = largura da sombra na base do sprite 64x64px).
@@ -440,7 +495,11 @@ local function predict_local_movement(ent, dx, dy, dt)
         cur_tick = tonumber(loci._last_state_tick) or 0,
         tick_rate = (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30.0,
         default_speed = loci.netcode and loci.netcode.default_move_speed,
-        project_step = project_predicted_step_bodyblock,
+        project_step = function(e, sx, sy)
+            -- Bodyblock primeiro, depois muros e abismo do mapa (mesma grade do servidor)
+            local bx, by = project_predicted_step_bodyblock(e, sx, sy)
+            return ArenaMap.project_step(e.x or 0, e.y or 0, bx, by, PLAYER_COLLIDER_RADIUS)
+        end,
         clamp = function(e) clamp_entity_to_arena(e, true, false) end,
     })
 end
@@ -744,6 +803,7 @@ local function return_to_connect_screen(status_msg, is_error)
     AudioSystem.stop_bgm()
     virtual_joystick.reset()
     clear_keyboard_aim()
+    reset_client_map_state()
     kda_ui.hide()
     is_connection_lost = false
     connection_status = "Disconnected"
@@ -806,14 +866,27 @@ function love.load(arg)
     local random_suffix = tostring(love.math and love.math.random(1000, 9999) or math.random(1000, 9999))
     local default_name = "Player_" .. random_suffix
 
-    local force_connect_ui = (os.getenv("LOCI_CONNECT_UI") == "1")
-    if type(arg) == "table" then
-        for _, v in ipairs(arg) do
-            if v == "--connect-ui" then
-                force_connect_ui = true
-                break
+    local is_fused = (love.filesystem and love.filesystem.isFused and love.filesystem.isFused() == true) or false
+    local show_connect_screen = false
+    if RuntimePaths and RuntimePaths.should_show_connect_screen then
+        show_connect_screen = RuntimePaths.should_show_connect_screen({
+            is_mobile = is_mobile_os,
+            is_fused = is_fused,
+            env_connect_ui = os.getenv("LOCI_CONNECT_UI"),
+            env_server_ip = os.getenv("LOCI_SERVER_IP"),
+            arg = arg,
+        })
+    else
+        local force_connect_ui = (os.getenv("LOCI_CONNECT_UI") == "1")
+        if type(arg) == "table" then
+            for _, v in ipairs(arg) do
+                if v == "--connect-ui" then
+                    force_connect_ui = true
+                    break
+                end
             end
         end
+        show_connect_screen = is_mobile_os or is_fused or force_connect_ui
     end
 
     local apk_updater, version
@@ -846,7 +919,7 @@ function love.load(arg)
         end,
     })
 
-    if is_mobile_os or force_connect_ui then
+    if show_connect_screen then
         client_state = "connect_screen"
     else
         -- Fast-path desktop: conecta imediatamente sem abrir tela de IP
@@ -882,9 +955,10 @@ function love.load(arg)
         print(string.format("[Event] Entity spawned: ID %s at (%.1f, %.1f)", tostring(entity.id), entity.x, entity.y))
         VfxSystem.on_entity_spawned(entity)
 
-        -- Iniciar BGM quando o jogador local spawnar
+        -- Iniciar BGM e alinhar mapa quando o jogador local spawnar
         local my_entity = loci.get_my_entity()
         if my_entity and entity.id == my_entity.id then
+            follow_server_map(entity)
             AudioSystem.play_bgm("arena")
         end
     end
@@ -902,7 +976,15 @@ function love.load(arg)
             local old_hp = tonumber(old_val) or 0
             local new_hp = tonumber(new_val) or 0
             local damage = old_hp - new_hp
+            if damage > 0 and entity then BushStealth.reveal(entity.id) end
 
+            local regen = tonumber(MapView.prop(entity, "hp_regen")) or 0
+            local min_heal_display = math.max(regen + 1, 25)
+            if damage < 0 and old_hp > 0 and (-damage) >= min_heal_display
+                and not BushStealth.is_hidden(entity, loci.get_my_entity()) then
+                -- Cura (poço de vida, Luz Curativa...): número verde (ignora hp_regen passivo)
+                VfxSystem.add_floating_damage(entity, -damage, { is_heal = true })
+            end
             if damage > 0 then
                 local is_critical = damage >= 350
                 AudioSystem.play(is_critical and "critical" or "hit")
@@ -925,6 +1007,7 @@ function love.load(arg)
             local damage = old_shield - new_shield
 
             if damage > 0 then
+                if entity then BushStealth.reveal(entity.id) end
                 AudioSystem.play("shield_hit")
 
                 local my_entity = loci.get_my_entity()
@@ -965,8 +1048,24 @@ function love.load(arg)
                     respawn_state.active = false
                 end
             end
+        elseif key == "paralyzed_until" then
+            if entity then
+                local cur_tick = tonumber(loci._last_state_tick) or 0
+                local paralyzed_until = tonumber(new_val) or 0
+                local dashing_until = get_entity_prop_number(entity, "dashing_until")
+                if paralyzed_until > cur_tick and cur_tick >= dashing_until then
+                    entity.vx = 0
+                    entity.vy = 0
+                end
+            end
         elseif key == "fury_active" then
             if (new_val == true or new_val == "true") and entity then
+                local cur_tick = tonumber(loci._last_state_tick) or 0
+                local dashing_until = get_entity_prop_number(entity, "dashing_until")
+                if cur_tick >= dashing_until then
+                    entity.vx = 0
+                    entity.vy = 0
+                end
                 local cname = (entity.get and entity:get("character_name"))
                     or entity.character_name
                     or (entity.properties and entity.properties["character_name"])
@@ -980,6 +1079,11 @@ function love.load(arg)
             if entity and my_entity and entity.id == my_entity.id then
                 reset_cooldown_slots()
             end
+        elseif key == "map_name" then
+            local my_entity = loci.get_my_entity()
+            if entity and (not my_entity or entity.id == my_entity.id) then
+                follow_server_map(entity)
+            end
         end
     end
 
@@ -988,6 +1092,8 @@ function love.load(arg)
         if ability_id == 999 then
             return
         end
+        -- atacar ou usar habilidade revela quem está escondido na moita
+        if entity then BushStealth.reveal(entity.id) end
 
         -- Alinha direção padrão (1, 0) com o servidor quando a mira for nula e preserva dist_ratio
         local dx = tonumber(dir_x) or 0
@@ -1030,8 +1136,8 @@ function love.load(arg)
             end
         end
 
-        -- Fallback procedural para personagens sem sprite OU skills com efeito de mundo/área/telegraph
-        if not has_sprite_anim or VfxSystem.requires_world_fx(effective_skill) then
+        -- Fallback procedural para personagens sem sprite OU skills com efeito de mundo/área/telegraph/sprite externo
+        if not has_sprite_anim or VfxSystem.requires_world_fx(effective_skill) or VfxSystem.has_sprite_cast_fx(effective_skill) then
             VfxSystem.spawn_skill_fx({
                 x = entity and entity.x or 0,
                 y = entity and entity.y or 0,
@@ -1149,12 +1255,30 @@ end
 -- 2) direção de movimento atual (joystick/teclado);
 -- 3) última direção/facing do personagem (fallback dinâmico, evitando norte fixo).
 -- Quando `preview_only` é true, não muta o facing durante o render do preview.
+-- Entidades que o jogador local enxerga (sem inimigos escondidos em moitas)
+local function visible_entities(my_entity)
+    local out = {}
+    for _, e in ipairs(loci.get_entities() or {}) do
+        if not BushStealth.is_hidden(e, my_entity) then out[#out + 1] = e end
+    end
+    return out
+end
+
+-- Câmera presa à arte do mapa num eixo (centraliza se a tela for maior que o mapa).
+local function clamp_camera_axis(cam, map_origin, map_size, screen_size)
+    if map_size <= screen_size then
+        return map_origin + map_size / 2
+    end
+    local half = screen_size / 2
+    return math.max(map_origin + half, math.min(map_origin + map_size - half, cam))
+end
+
 local function resolve_quick_cast_aim(my_entity, slot, preview_only)
     local skill_name = SkillRanges.resolve_entity_skill(my_entity, slot) or get_entity_skill_by_slot(my_entity, slot)
     local policy = skill_name and SkillRanges.target_policy(skill_name) or "enemy_nearest"
     local range = auto_aim_range_for_slot(my_entity, slot)
     local aaim_dx, aaim_dy, target, _, target_dist_ratio =
-        AutoAim.aim_for_policy(my_entity, loci.get_entities(), range, policy)
+        AutoAim.aim_for_policy(my_entity, visible_entities(my_entity), range, policy)
     local move_dx, move_dy = read_move_input()
 
     local dx, dy
@@ -1240,6 +1364,9 @@ function love.update(dt)
             return
         end
     end
+
+    -- Sincroniza o mapa do servidor antes de input, clamp de entidades e câmera
+    follow_server_map(my_entity)
 
     if show_touch_controls then
         virtual_joystick.set_hud_state({
@@ -1394,7 +1521,16 @@ function love.update(dt)
         -- Direct camera binding eliminates lag jitter between camera and player
         cam_x = my_entity.x * VISUAL_SCALE
         cam_y = my_entity.y * VISUAL_SCALE
+        -- Não mostra o vazio além da arte do mapa
+        cam_x = clamp_camera_axis(cam_x, MAP_ORIGIN_X, MAP_SCREEN_W, GAME_WIDTH)
+        cam_y = clamp_camera_axis(cam_y, MAP_ORIGIN_Y, MAP_SCREEN_H, GAME_HEIGHT)
     end
+
+    -- Efeitos do mapa (caixas, moitas, árvores, terremoto) e relógio do esconderijo
+    local entities = loci.get_entities()
+    BushStealth.update(dt)
+    MapFx.update(dt, entities, my_entity)
+    MapQuake.update(dt, entities, my_entity)
 
     -- Update rejection message timer
     if rejection_timer > 0 then
@@ -1614,49 +1750,65 @@ local function draw_combat_hud(my_entity)
         local max_mana = tonumber(my_entity:get("max_mana", 100)) or 100
         local shield = tonumber(my_entity:get("shield", 0)) or 0
 
-        local bar_width = 200
-        local bar_height = 12
+        local bar_width = 216
+        local bar_height = 18
         local x = 20 + safe_insets.left
         local y = 20 + safe_insets.top
+        local hp_frame = AssetCatalog.hud("hud_hp_bar_frame")
+        local mana_frame = AssetCatalog.hud("hud_mana_bar_frame")
 
         -- Barra de HP
         local hp_pct = math.max(0, math.min(1, max_hp > 0 and (hp / max_hp) or 0))
-        love.graphics.setColor(0.2, 0.1, 0.1, 0.8)
-        love.graphics.rectangle("fill", x, y, bar_width, bar_height)
-        love.graphics.setColor(0.85, 0.2, 0.2, 1)
-        love.graphics.rectangle("fill", x, y, bar_width * hp_pct, bar_height)
-        love.graphics.setColor(1, 1, 1, 0.85)
-        love.graphics.print(string.format("HP: %d/%d", hp, max_hp), x + bar_width + 10, y - 1)
+        love.graphics.setColor(0.16, 0.08, 0.10, 0.85)
+        love.graphics.rectangle("fill", x + 3, y + 3, bar_width - 6, bar_height - 6)
+        love.graphics.setColor(0.88, 0.22, 0.24, 1)
+        love.graphics.rectangle("fill", x + 3, y + 3, (bar_width - 6) * hp_pct, bar_height - 6)
+        if hp_frame then
+            AssetCatalog.draw_9slice(hp_frame, x, y, bar_width, bar_height, 8, 5, 1, 1, 1, 1)
+        end
+        love.graphics.setColor(1, 1, 1, 0.90)
+        love.graphics.print(string.format("HP: %d/%d", hp, max_hp), x + bar_width + 10, y + 1)
 
         -- Barra de Escudo (se houver)
         if shield > 0 then
-            y = y + 16
+            y = y + 24
             local shield_pct = math.max(0.05, math.min(1, max_hp > 0 and (shield / max_hp) or 1))
-            love.graphics.setColor(0.1, 0.1, 0.2, 0.8)
-            love.graphics.rectangle("fill", x, y, bar_width, bar_height)
-            love.graphics.setColor(0.4, 0.6, 0.95, 1)
-            love.graphics.rectangle("fill", x, y, bar_width * shield_pct, bar_height)
-            love.graphics.setColor(1, 1, 1, 0.85)
-            love.graphics.print(string.format("Escudo: %d", shield), x + bar_width + 10, y - 1)
+            love.graphics.setColor(0.08, 0.12, 0.20, 0.85)
+            love.graphics.rectangle("fill", x + 3, y + 3, bar_width - 6, bar_height - 6)
+            love.graphics.setColor(0.35, 0.72, 0.98, 1)
+            love.graphics.rectangle("fill", x + 3, y + 3, (bar_width - 6) * shield_pct, bar_height - 6)
+            if mana_frame then
+                AssetCatalog.draw_9slice(mana_frame, x, y, bar_width, bar_height, 7, 5, 0.85, 0.98, 1.0, 1)
+            end
+            love.graphics.setColor(1, 1, 1, 0.90)
+            love.graphics.print(string.format("Escudo: %d", shield), x + bar_width + 10, y + 1)
         end
 
         -- Barra de Mana
-        y = y + 16
+        y = y + 24
         local mana_pct = math.max(0, math.min(1, max_mana > 0 and (mana / max_mana) or 0))
-        love.graphics.setColor(0.1, 0.1, 0.2, 0.8)
-        love.graphics.rectangle("fill", x, y, bar_width, bar_height)
-        love.graphics.setColor(0.2, 0.4, 0.9, 1)
-        love.graphics.rectangle("fill", x, y, bar_width * mana_pct, bar_height)
-        love.graphics.setColor(1, 1, 1, 0.85)
-        love.graphics.print(string.format("Mana: %d/%d", mana, max_mana), x + bar_width + 10, y - 1)
+        love.graphics.setColor(0.08, 0.10, 0.20, 0.85)
+        love.graphics.rectangle("fill", x + 3, y + 3, bar_width - 6, bar_height - 6)
+        love.graphics.setColor(0.20, 0.48, 0.95, 1)
+        love.graphics.rectangle("fill", x + 3, y + 3, (bar_width - 6) * mana_pct, bar_height - 6)
+        if mana_frame then
+            AssetCatalog.draw_9slice(mana_frame, x, y, bar_width, bar_height, 7, 5, 1, 1, 1, 1)
+        end
+        love.graphics.setColor(1, 1, 1, 0.90)
+        love.graphics.print(string.format("Mana: %d/%d", mana, max_mana), x + bar_width + 10, y + 1)
     end
 
     -- Status de conexão e controles (somente desktop para não sobrepor o joystick no mobile)
     if not is_mobile_os then
         local info_x = 10 + safe_insets.left
         local info_y = sh - 62 - safe_insets.bottom
-        love.graphics.setColor(0, 0, 0, 0.55)
-        love.graphics.rectangle("fill", info_x, info_y, 680, 52, 6, 6)
+        local panel_frame = AssetCatalog.hud("hud_panel_frame")
+        if panel_frame then
+            AssetCatalog.draw_9slice(panel_frame, info_x, info_y, 680, 56, 10, 7, 1, 1, 1, 0.86)
+        else
+            love.graphics.setColor(0, 0, 0, 0.55)
+            love.graphics.rectangle("fill", info_x, info_y, 680, 52, 6, 6)
+        end
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.print("Loci Arena", info_x + 10, info_y + 7)
         love.graphics.setColor(0.7, 0.7, 0.85, 1)
@@ -1686,19 +1838,26 @@ local function draw_hotbar(my_entity)
     local prev_font = love.graphics.getFont()
     local prev_line_width = love.graphics.getLineWidth and love.graphics.getLineWidth() or 1
 
-    local slot_width = 62
-    local slot_height = 54
+    local slot_width = 60
+    local slot_height = 60
     local padding = 10
     local start_x = 20 + safe_insets.left
-    local start_y = 92 + safe_insets.top
+    local start_y = 104 + safe_insets.top
 
     local current_time = get_client_time()
     local cc_label, cc_remaining = get_active_cc(my_entity)
 
     if cc_label then
         love.graphics.setFont(font_hud_small)
+        local cc_badge_name = (cc_label == "STUN" and "stun") or (cc_label == "DESARME" and "disarm") or "slow"
+        local cc_badge = AssetCatalog.status_badge(cc_badge_name)
+        local text_x = start_x
+        if cc_badge then
+            AssetCatalog.draw_centered(cc_badge, start_x + 9, start_y - 11, 18, 18, 0, 1, 1, 1, 1)
+            text_x = start_x + 22
+        end
         love.graphics.setColor(0.95, 0.3, 0.3, 0.95)
-        love.graphics.print(string.format("CC ATIVO: %s (%.1fs)", cc_label, cc_remaining), start_x, start_y - 18)
+        love.graphics.print(string.format("CC ATIVO: %s (%.1fs)", cc_label, cc_remaining), text_x, start_y - 18)
     end
 
     local fury_value = my_entity:get("fury_active")
@@ -1763,57 +1922,106 @@ local function draw_hotbar(my_entity)
             local no_mana = mana < (meta.mana_cost or 0)
             local is_fury_locked = (skill_name == "fury_reward" and not fury_active and has_allies)
 
-            -- Fundo do slot
-            if cc_label then
-                love.graphics.setColor(0.55, 0.18, 0.18, 0.85)
-            elseif is_fury_locked then
-                love.graphics.setColor(0.12, 0.12, 0.16, 0.65)
-            elseif is_on_cooldown then
-                love.graphics.setColor(0.25, 0.25, 0.35, 0.85)
-            elseif no_mana then
-                love.graphics.setColor(0.25, 0.20, 0.28, 0.85)
-            elseif fury_active then
-                love.graphics.setColor(0.80, 0.40, 0.10, 0.85)
-            else
-                love.graphics.setColor(0.15, 0.15, 0.22, 0.85)
-            end
-            love.graphics.rectangle("fill", x, y, slot_width, slot_height, 4)
+            local panel_frame = AssetCatalog.hud("hud_panel_frame")
+            local icon_img = AssetCatalog.skill_icon(skill_name)
+            local lock_img = AssetCatalog.hud("skill_btn_locked")
 
-            -- Borda (destaque dourado enquanto Fúria está ativa)
-            if fury_active then
-                love.graphics.setColor(1.0, 0.65, 0.15, 0.95)
-            elseif cc_label then
-                love.graphics.setColor(0.95, 0.30, 0.30, 0.90)
-            elseif is_fury_locked then
-                love.graphics.setColor(0.32, 0.32, 0.38, 0.55)
+            if panel_frame then
+                local fr, fg, fb, fa = 0.85, 0.90, 1.0, 0.92
+                if fury_active then
+                    fr, fg, fb, fa = 1.0, 0.82, 0.38, 1.0
+                elseif cc_label then
+                    fr, fg, fb, fa = 1.0, 0.45, 0.45, 0.95
+                elseif is_fury_locked then
+                    fr, fg, fb, fa = 0.50, 0.50, 0.58, 0.72
+                elseif slot == 4 then
+                    fr, fg, fb, fa = 1.0, 0.90, 0.55, 0.96
+                end
+                AssetCatalog.draw_9slice(panel_frame, x, y, slot_width, slot_height, 10, 6, fr, fg, fb, fa)
             else
-                love.graphics.setColor(0.45, 0.45, 0.55, 0.70)
-            end
-            love.graphics.setLineWidth(2)
-            love.graphics.rectangle("line", x, y, slot_width, slot_height, 4)
+                -- Fundo do slot
+                if cc_label then
+                    love.graphics.setColor(0.55, 0.18, 0.18, 0.85)
+                elseif is_fury_locked then
+                    love.graphics.setColor(0.12, 0.12, 0.16, 0.65)
+                elseif is_on_cooldown then
+                    love.graphics.setColor(0.25, 0.25, 0.35, 0.85)
+                elseif no_mana then
+                    love.graphics.setColor(0.25, 0.20, 0.28, 0.85)
+                elseif fury_active then
+                    love.graphics.setColor(0.80, 0.40, 0.10, 0.85)
+                else
+                    love.graphics.setColor(0.15, 0.15, 0.22, 0.85)
+                end
+                love.graphics.rectangle("fill", x, y, slot_width, slot_height, 4)
 
-            -- Nome da habilidade e estado (cooldown / falta de mana / bloqueada / pronta)
+                -- Borda (destaque dourado enquanto Fúria está ativa)
+                if fury_active then
+                    love.graphics.setColor(1.0, 0.65, 0.15, 0.95)
+                elseif cc_label then
+                    love.graphics.setColor(0.95, 0.30, 0.30, 0.90)
+                elseif is_fury_locked then
+                    love.graphics.setColor(0.32, 0.32, 0.38, 0.55)
+                else
+                    love.graphics.setColor(0.45, 0.45, 0.55, 0.70)
+                end
+                love.graphics.setLineWidth(2)
+                love.graphics.rectangle("line", x, y, slot_width, slot_height, 4)
+            end
+
             love.graphics.setFont(font_hud_small)
-            local label_alpha = (is_on_cooldown and 0.65) or (is_fury_locked and 0.45) or 0.95
-            love.graphics.setColor(1, 1, 1, label_alpha)
-            love.graphics.print(meta.label, x + 5, y + 5)
+            if icon_img then
+                local ir, ig, ib, ia = 1, 1, 1, 1
+                if is_on_cooldown or no_mana or is_fury_locked then
+                    ir, ig, ib, ia = 0.45, 0.45, 0.52, 0.75
+                end
+                AssetCatalog.draw_centered(icon_img, x + slot_width / 2, y + 24, 40, 40, 0, ir, ig, ib, ia)
 
-            if is_fury_locked then
-                love.graphics.setColor(0.75, 0.45, 0.45, 0.9)
-                love.graphics.print("BLOQ.", x + 5, y + 20)
-            elseif is_on_cooldown then
-                love.graphics.setColor(0.95, 0.85, 0.4, 1)
-                love.graphics.print(string.format("%.1fs", cd_remaining), x + 5, y + 20)
-            elseif no_mana then
-                love.graphics.setColor(0.65, 0.75, 1.0, 0.95)
-                love.graphics.print("MANA", x + 5, y + 20)
-            elseif fury_active and skill_name == "fury_reward" then
-                love.graphics.setColor(1.0, 0.95, 0.5, 1)
-                love.graphics.print("PRONTA!", x + 5, y + 20)
+                if is_fury_locked and lock_img then
+                    AssetCatalog.draw_centered(lock_img, x + slot_width / 2, y + 24, 24, 24, 0, 1, 1, 1, 0.95)
+                end
+
+                local status_txt, sr, sg, sb = nil, 1, 1, 1
+                if is_fury_locked then
+                    status_txt, sr, sg, sb = "BLOQ.", 0.92, 0.55, 0.55
+                elseif is_on_cooldown then
+                    status_txt, sr, sg, sb = string.format("%.1fs", cd_remaining), 0.98, 0.88, 0.40
+                elseif no_mana then
+                    status_txt, sr, sg, sb = "MANA", 0.65, 0.78, 1.0
+                elseif fury_active and skill_name == "fury_reward" then
+                    status_txt, sr, sg, sb = "PRONTA!", 1.0, 0.95, 0.50
+                end
+                if status_txt then
+                    love.graphics.setColor(0, 0, 0, 0.85)
+                    love.graphics.printf(status_txt, x + 1, y + 18, slot_width, "center")
+                    love.graphics.setColor(sr, sg, sb, 1)
+                    love.graphics.printf(status_txt, x, y + 17, slot_width, "center")
+                end
+            else
+                -- Nome da habilidade e estado (fallback sem ícone)
+                local label_alpha = (is_on_cooldown and 0.65) or (is_fury_locked and 0.45) or 0.95
+                love.graphics.setColor(1, 1, 1, label_alpha)
+                love.graphics.print(meta.label, x + 5, y + 5)
+
+                if is_fury_locked then
+                    love.graphics.setColor(0.75, 0.45, 0.45, 0.9)
+                    love.graphics.print("BLOQ.", x + 5, y + 20)
+                elseif is_on_cooldown then
+                    love.graphics.setColor(0.95, 0.85, 0.4, 1)
+                    love.graphics.print(string.format("%.1fs", cd_remaining), x + 5, y + 20)
+                elseif no_mana then
+                    love.graphics.setColor(0.65, 0.75, 1.0, 0.95)
+                    love.graphics.print("MANA", x + 5, y + 20)
+                elseif fury_active and skill_name == "fury_reward" then
+                    love.graphics.setColor(1.0, 0.95, 0.5, 1)
+                    love.graphics.print("PRONTA!", x + 5, y + 20)
+                end
             end
 
             -- Tecla
-            love.graphics.setColor(0.8, 0.8, 0.9, is_fury_locked and 0.45 or 0.85)
+            love.graphics.setColor(0, 0, 0, 0.80)
+            love.graphics.print(entry.key, x + 6, y + slot_height - 16)
+            love.graphics.setColor(0.88, 0.90, 0.98, is_fury_locked and 0.55 or 0.95)
             love.graphics.print(entry.key, x + 5, y + slot_height - 17)
         end
     end
@@ -1829,20 +2037,36 @@ end
 local function draw_respawn_timer()
     local prev_font = love.graphics.getFont()
     local sw, sh = GAME_WIDTH, GAME_HEIGHT
-    local box_w, box_h = 260, 76
+    local box_w, box_h = 340, 126
     local bx = (sw - box_w) / 2
     local by = (sh - box_h) / 2
 
     local remaining = math.max(0, respawn_state.duration - (get_client_time() - respawn_state.start_time))
 
-    love.graphics.setColor(0.05, 0.05, 0.08, 0.85)
-    love.graphics.rectangle("fill", bx, by, box_w, box_h, 8, 8)
-    love.graphics.setColor(0.85, 0.2, 0.2, 1)
+    local panel_frame = AssetCatalog.hud("hud_panel_frame")
+    if panel_frame then
+        AssetCatalog.draw_9slice(panel_frame, bx, by, box_w, box_h, 10, 10, 1, 0.80, 0.80, 0.94)
+    else
+        love.graphics.setColor(0.05, 0.05, 0.08, 0.85)
+        love.graphics.rectangle("fill", bx, by, box_w, box_h, 8, 8)
+    end
+
+    local defeat_banner = AssetCatalog.hud("banner_defeat")
+    if defeat_banner then
+        AssetCatalog.draw_centered(defeat_banner, sw / 2, by + 38, 260, 68, 0, 1, 1, 1, 0.95)
+    end
+
+    local skull = AssetCatalog.status_badge("dead_skull")
+    if skull then
+        AssetCatalog.draw_centered(skull, sw / 2 - 66, by + 40, 22, 22, 0, 1, 1, 1, 1)
+    end
+
+    love.graphics.setColor(1.0, 0.35, 0.35, 1)
     love.graphics.setFont(font_hud_normal)
-    love.graphics.printf("YOU DIED", 0, by + 12, sw, "center")
+    love.graphics.printf("YOU DIED", 0, by + 29, sw, "center")
     love.graphics.setColor(1, 1, 1, 0.95)
     love.graphics.setFont(font_hud_small)
-    love.graphics.printf(string.format("Respawn em %.1fs", remaining), 0, by + 44, sw, "center")
+    love.graphics.printf(string.format("Respawn em %.1fs", remaining), 0, by + 84, sw, "center")
 
     if prev_font then
         love.graphics.setFont(prev_font)
@@ -1869,7 +2093,8 @@ function love.draw()
 
     -- Apply screen shake offset when active (smooth linear damping over duration)
     local shake_offset_x, shake_offset_y = VfxSystem.get_shake_offset()
-    love.graphics.translate(-cam_x + shake_offset_x, -cam_y + shake_offset_y)
+    local quake_x, quake_y = MapQuake.get_shake()
+    love.graphics.translate(-cam_x + shake_offset_x + quake_x, -cam_y + shake_offset_y + quake_y)
 
     -- Draw background grid & physical collision boundaries
     draw_arena_grid()
@@ -1877,12 +2102,13 @@ function love.draw()
     -- Draw transient procedural fallback effects & despawn impact VFX
     VfxSystem.draw_world_effects()
 
-    -- Draw all network entities
+    -- Draw all network entities junto com os objetos do mapa, ordenados pela linha do chão (y)
     local my_entity = loci.get_my_entity()
     local entities = loci.get_entities()
-    for _, ent in ipairs(entities) do
-        draw_entity(ent, my_entity and (ent.id == my_entity.id))
-    end
+    draw_world_sorted(entities, my_entity)
+
+    -- Copas de árvores, moitas e topos de pilares/lampiões ficam por cima dos personagens
+    draw_map_overhead()
 
     -- Draw aim indicator (touch drag-to-aim OU teclado J/K/L segurado na direção de facing)
     if my_entity then
@@ -2012,6 +2238,9 @@ function love.draw()
         virtual_joystick.draw()
     end
 
+    -- Aviso do terremoto do botão central
+    MapQuake.draw_hud(sw, safe_insets and safe_insets.top or 0)
+
     -- 6. Banner de Perda de Conexão / Reconexão (ADR 0002)
     if is_connection_lost then
         local banner_w = 340
@@ -2031,62 +2260,70 @@ function love.draw()
     push:finish()
 end
 
+-- Jogador vivo (não projétil)
+local function is_alive_player(ent)
+    if not ent or VfxSystem.is_projectile_entity(ent) then return false end
+    local et = MapView.prop(ent, "entity_type")
+    if et ~= nil and string.lower(tostring(et)) ~= "player" then return false end
+    local dead = ent.is_dead or MapView.prop(ent, "is_dead")
+    return not (dead == true or dead == "true")
+end
+
+-- Arte e efeitos do mapa (src/map_fx.lua, src/map_quake.lua, src/bush_stealth.lua)
+map_view_config.is_player = is_alive_player
+map_view_config.tick_rate = function()
+    return (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30
+end
+MapView.init(map_view_config)
+
 function draw_arena_grid()
-    local v_min = ARENA_MIN * VISUAL_SCALE
-    local v_max = ARENA_MAX * VISUAL_SCALE
-    local v_size = ARENA_SIZE * VISUAL_SCALE
+    -- Vazio além do mapa (normalmente fora da câmera)
+    love.graphics.setColor(MAP_VOID_COLOR)
+    love.graphics.rectangle("fill", MAP_ORIGIN_X - MAP_VOID_MARGIN, MAP_ORIGIN_Y - MAP_VOID_MARGIN,
+        MAP_SCREEN_W + 2 * MAP_VOID_MARGIN, MAP_SCREEN_H + 2 * MAP_VOID_MARGIN)
 
-    -- Outer void background beyond map bounds
-    love.graphics.setColor(0.06, 0.07, 0.10, 1.0)
-    love.graphics.rectangle("fill", -1000 * VISUAL_SCALE, -1000 * VISUAL_SCALE, 2000 * VISUAL_SCALE, 2000 * VISUAL_SCALE)
-
-    -- Playable arena floor (matching server MapBounds: [-500, +500])
-    love.graphics.setColor(0.10, 0.12, 0.17, 1.0)
-    love.graphics.rectangle("fill", v_min, v_min, v_size, v_size)
-
-    -- Interior grid lines every 50 pixels
-    love.graphics.setColor(0.18, 0.22, 0.32, 0.35)
-    love.graphics.setLineWidth(1)
-    for x = v_min, v_max, 50 * VISUAL_SCALE do
-        love.graphics.line(x, v_min, x, v_max)
+    love.graphics.setColor(1, 1, 1, 1)
+    if not MapFx.draw_ground() then
+        love.graphics.setColor(0.10, 0.12, 0.17, 1.0)
+        love.graphics.rectangle("fill", MAP_ORIGIN_X, MAP_ORIGIN_Y, MAP_SCREEN_W, MAP_SCREEN_H)
     end
-    for y = v_min, v_max, 50 * VISUAL_SCALE do
-        love.graphics.line(v_min, y, v_max, y)
+    -- Terremoto do botão central: anel de recarga, avisos e rachaduras no chão
+    MapQuake.draw_ground()
+
+    -- Obstáculos físicos só no overlay de debug (a arte já mostra muros e caixas)
+    if show_debug_overlay then
+        draw_arena_obstacles()
     end
+end
 
-    -- Outer collision barrier glow
-    love.graphics.setColor(0.25, 0.55, 0.95, 0.25)
-    love.graphics.setLineWidth(5)
-    love.graphics.rectangle("line", v_min - 2, v_min - 2, v_size + 4, v_size + 4)
+-- Desenha objetos do mapa e entidades juntos, pela linha do chão (y). Na mesma linha, o objeto
+-- do mapa (k = 0) vem antes da entidade (k = 1); depois vale a ordem original (o).
+function draw_world_sorted(entities, my_entity)
+    local list = MapQuake.collect(MapFx.collect({}, my_entity))
+    local n = #list
+    for i, ent in ipairs(entities or {}) do
+        n = n + 1
+        list[n] = { y = (ent.y or 0) * VISUAL_SCALE, k = 1, o = i, ent = ent }
+    end
+    table.sort(list, function(a, b)
+        if a.y ~= b.y then return a.y < b.y end
+        if a.k ~= b.k then return a.k < b.k end
+        return a.o < b.o
+    end)
+    for _, item in ipairs(list) do
+        if item.draw then
+            item.draw()
+        else
+            draw_entity(item.ent, my_entity and (item.ent.id == my_entity.id))
+        end
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+end
 
-    -- Authoritative boundary wall line
-    love.graphics.setColor(0.35, 0.65, 1.0, 0.9)
-    love.graphics.setLineWidth(2)
-    love.graphics.rectangle("line", v_min, v_min, v_size, v_size)
-
-    -- Test Slow Zone [20, 30] x [20, 30]
-    local sz_x = SLOW_TEST_ZONE.min_x * VISUAL_SCALE
-    local sz_y = SLOW_TEST_ZONE.min_y * VISUAL_SCALE
-    local sz_w = (SLOW_TEST_ZONE.max_x - SLOW_TEST_ZONE.min_x) * VISUAL_SCALE
-    local sz_h = (SLOW_TEST_ZONE.max_y - SLOW_TEST_ZONE.min_y) * VISUAL_SCALE
-    love.graphics.setColor(0.15, 0.70, 0.95, 0.22)
-    love.graphics.rectangle("fill", sz_x, sz_y, sz_w, sz_h)
-    love.graphics.setColor(0.35, 0.85, 1.0, 0.80)
-    love.graphics.setLineWidth(2)
-    love.graphics.rectangle("line", sz_x, sz_y, sz_w, sz_h)
-    love.graphics.setColor(0.65, 0.92, 1.0, 0.85)
-    love.graphics.print("SLOW ZONE", sz_x + 4, sz_y + 4)
-
-    -- Origin crosshair at (0, 0)
-    love.graphics.setColor(0.4, 0.6, 0.85, 0.7)
-    love.graphics.setLineWidth(1.5)
-    love.graphics.line(-20, 0, 20, 0)
-    love.graphics.line(0, -20, 0, 20)
-    love.graphics.setColor(0.6, 0.75, 0.9, 0.6)
-    love.graphics.print("(0, 0)", 6, 6)
-
-    -- Draw arena obstacles
-    draw_arena_obstacles()
+function draw_map_overhead()
+    -- Estilhaços, moitas (com balanço), folhas, copas e luz dos lampiões
+    MapFx.draw_overhead()
+    MapQuake.draw_overhead()
 end
 
 function draw_arena_obstacles()
@@ -2169,6 +2406,13 @@ function draw_entity(ent, is_me)
         return
     end
 
+    -- Inimigo escondido numa moita: não aparece (nem sombra, barra de vida ou nome)
+    if not is_me and BushStealth.is_hidden(ent, loci.get_my_entity()) then
+        return
+    end
+    -- Você e seus aliados dentro da moita ficam meio apagados (sinal de "escondido")
+    local body_alpha = BushStealth.in_bush(ent) and 0.6 or 1
+
     local radius = 2 * VISUAL_SCALE
     local px = ent.x * VISUAL_SCALE
     local py = ent.y * VISUAL_SCALE
@@ -2210,6 +2454,11 @@ function draw_entity(ent, is_me)
     local team = raw_team ~= nil and tostring(raw_team) or nil
     draw_team_shadow(px, py, shadow_radius_x, shadow_radius_y, team, is_dead)
 
+    -- Aura persistente de escudo ao redor do personagem protegido (plano do chão 3/4)
+    if not is_dead and shield_active and shield_value > 0 then
+        VfxSystem.draw_entity_shield_aura(px, py - 10, math.max(76, sprite_h * scale * 1.25), char_name)
+    end
+
     -- Pivô nos pés (base central inferior: ox = w/2, oy = h)
     ox = ox or (sprite_w / 2)
     oy = oy or sprite_h
@@ -2221,7 +2470,7 @@ function draw_entity(ent, is_me)
         if is_dead then
             love.graphics.setColor(0.5, 0.5, 0.5, 0.75)
         else
-            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.setColor(1, 1, 1, body_alpha)
         end
 
         -- Para imagem única sem rotações, espelha via facing; para 8 direções do Pixelab, desenha direto sem distorção
@@ -2242,7 +2491,7 @@ function draw_entity(ent, is_me)
     else
         -- Renderizar placeholder padronizado de 32x32 com cor por arquétipo e indicador de facing
         local ph = get_placeholder_for_entity(ent, is_me, is_dead)
-        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.setColor(1, 1, 1, body_alpha)
         love.graphics.draw(
             ph,
             draw_x,
@@ -2292,7 +2541,7 @@ function draw_entity(ent, is_me)
 
     -- Player label
     love.graphics.setColor(1, 1, 1, 0.95)
-    local label = is_me and "YOU" or ("P" .. tostring(ent.id))
+    local label = PlayerName.resolve(ent)
     if is_dead then
         label = label .. " (DEAD)"
     end
@@ -2301,29 +2550,76 @@ function draw_entity(ent, is_me)
     local label_y = bar_y - 14
     love.graphics.print(label, px - tw / 2, label_y)
 
-    -- Status effects (Stun / Desarme / Slow)
+    -- Status effects (Badges V2: Stun / Desarme / Slow / Frágil / Escudo / Velocidade / Fúria / Morto)
+    local cur_tick = tonumber(loci._last_state_tick) or 0
+    local function is_tick_active(val)
+        return val > 0 and (cur_tick == 0 or val > cur_tick)
+    end
     local stunned_until = tonumber(ent.stunned_until or (ent.properties and ent.properties["stunned_until"])) or 0
     local disarmed_until = tonumber(ent.disarmed_until or (ent.properties and ent.properties["disarmed_until"])) or 0
     local slowed_until = tonumber(ent.slowed_until or (ent.properties and ent.properties["slowed_until"])) or 0
-    if not is_dead then
-        local status_y = label_y - 14
-        if stunned_until > 0 then
-            love.graphics.setColor(1.0, 0.9, 0.2, 0.95)
-            local txt = "* STUNNED *"
-            local tw_s = font:getWidth(txt)
-            love.graphics.print(txt, px - tw_s / 2, status_y)
-        elseif disarmed_until > 0 then
-            love.graphics.setColor(1.0, 0.4, 0.4, 0.95)
-            local txt = "[DESARMADA]"
-            local tw_d = font:getWidth(txt)
-            love.graphics.print(txt, px - tw_d / 2, status_y)
-        elseif slowed_until > 0 then
-            love.graphics.setColor(0.35, 0.85, 1.0, 0.95)
-            local txt = "* SLOW *"
-            local tw_sl = font:getWidth(txt)
-            love.graphics.print(txt, px - tw_sl / 2, status_y)
+    local speed_boost_until = tonumber(ent.speed_boost_until or (ent.properties and ent.properties["speed_boost_until"])) or 0
+    local fragile_val = tostring(ent.fragile or (ent.properties and ent.properties["fragile"]) or "0")
+    local fury_val = ent.fury_active or (ent.properties and ent.properties["fury_active"])
+
+    if is_dead then
+        local skull = AssetCatalog.status_badge("dead_skull")
+        if skull then
+            AssetCatalog.draw_centered(skull, px, label_y - 14, 20, 20, 0, 1, 1, 1, 0.95)
+        end
+    else
+        local active_badges = {}
+        if is_tick_active(stunned_until) then active_badges[#active_badges + 1] = "stun" end
+        if is_tick_active(disarmed_until) then active_badges[#active_badges + 1] = "disarm" end
+        if is_tick_active(slowed_until) then active_badges[#active_badges + 1] = "slow" end
+        if fragile_val == "1" then active_badges[#active_badges + 1] = "fragile" end
+        if shield_active and shield_value > 0 then active_badges[#active_badges + 1] = "shield_buff" end
+        if is_tick_active(speed_boost_until) then active_badges[#active_badges + 1] = "speed_boost" end
+        if fury_val == true or fury_val == "true" then active_badges[#active_badges + 1] = "fury_passive" end
+
+        local status_y = label_y - 13
+        local drew_any_badge = false
+        if #active_badges > 0 and AssetCatalog.is_available() then
+            local badge_imgs = {}
+            for _, bname in ipairs(active_badges) do
+                local bimg = AssetCatalog.status_badge(bname)
+                if bimg then
+                    badge_imgs[#badge_imgs + 1] = bimg
+                end
+            end
+            if #badge_imgs > 0 then
+                local badge_size = 18
+                local gap = 4
+                local total_w = (#badge_imgs * badge_size) + ((#badge_imgs - 1) * gap)
+                local start_bx = px - (total_w / 2) + (badge_size / 2)
+                for idx, bimg in ipairs(badge_imgs) do
+                    if AssetCatalog.draw_centered(bimg, start_bx + (idx - 1) * (badge_size + gap), status_y, badge_size, badge_size, 0, 1, 1, 1, 0.96) then
+                        drew_any_badge = true
+                    end
+                end
+            end
+        end
+        if not drew_any_badge then
+            local text_y = label_y - 14
+            if is_tick_active(stunned_until) then
+                love.graphics.setColor(1.0, 0.9, 0.2, 0.95)
+                local txt = "* STUNNED *"
+                local tw_s = font:getWidth(txt)
+                love.graphics.print(txt, px - tw_s / 2, text_y)
+            elseif is_tick_active(disarmed_until) then
+                love.graphics.setColor(1.0, 0.4, 0.4, 0.95)
+                local txt = "[DESARMADA]"
+                local tw_d = font:getWidth(txt)
+                love.graphics.print(txt, px - tw_d / 2, text_y)
+            elseif is_tick_active(slowed_until) then
+                love.graphics.setColor(0.35, 0.85, 1.0, 0.95)
+                local txt = "* SLOW *"
+                local tw_sl = font:getWidth(txt)
+                love.graphics.print(txt, px - tw_sl / 2, text_y)
+            end
         end
     end
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 function draw_debug(sw, sh)
@@ -2388,16 +2684,21 @@ function draw_character_sheet(sw, sh, my_entity)
     local x = 10 + safe_insets.left
     local y = 75 + safe_insets.top
     local w = 330
-    local h = 335
+    local h = 355
 
-    -- Background panel
-    love.graphics.setColor(0.07, 0.09, 0.14, 0.92)
-    love.graphics.rectangle("fill", x, y, w, h, 8, 8)
+    -- Background panel (9-slice pixel art ou fallback)
+    local panel_frame = AssetCatalog.hud("hud_panel_frame")
+    if panel_frame then
+        AssetCatalog.draw_9slice(panel_frame, x, y, w, h, 10, 10, 1, 1, 1, 0.95)
+    else
+        love.graphics.setColor(0.07, 0.09, 0.14, 0.92)
+        love.graphics.rectangle("fill", x, y, w, h, 8, 8)
 
-    -- Border
-    love.graphics.setColor(0.28, 0.45, 0.72, 0.8)
-    love.graphics.setLineWidth(1.5)
-    love.graphics.rectangle("line", x, y, w, h, 8, 8)
+        -- Border
+        love.graphics.setColor(0.28, 0.45, 0.72, 0.8)
+        love.graphics.setLineWidth(1.5)
+        love.graphics.rectangle("line", x, y, w, h, 8, 8)
+    end
 
     -- Header bar
     love.graphics.setColor(0.14, 0.19, 0.28, 0.95)
@@ -2427,15 +2728,20 @@ function draw_character_sheet(sw, sh, my_entity)
     local cur_y = y + 44
 
     -- Barra de Vida (HP)
+    local hp_frame = AssetCatalog.hud("hud_hp_bar_frame")
+    local mana_frame = AssetCatalog.hud("hud_mana_bar_frame")
     love.graphics.setColor(0.85, 0.9, 0.95, 1)
     love.graphics.print(string.format("Vida: %d / %d", hp, max_hp), x + 14, cur_y)
     cur_y = cur_y + 16
     local hp_pct = math.max(0, math.min(1, max_hp > 0 and (hp / max_hp) or 0))
     love.graphics.setColor(0.12, 0.14, 0.18, 1)
-    love.graphics.rectangle("fill", x + 14, cur_y, w - 28, 10, 3, 3)
+    love.graphics.rectangle("fill", x + 16, cur_y + 2, w - 32, 12, 3, 3)
     love.graphics.setColor(0.2, 0.85, 0.35, 1)
-    love.graphics.rectangle("fill", x + 14, cur_y, (w - 28) * hp_pct, 10, 3, 3)
-    cur_y = cur_y + 18
+    love.graphics.rectangle("fill", x + 16, cur_y + 2, (w - 32) * hp_pct, 12, 3, 3)
+    if hp_frame then
+        AssetCatalog.draw_9slice(hp_frame, x + 14, cur_y, w - 28, 16, 8, 5, 1, 1, 1, 1)
+    end
+    cur_y = cur_y + 22
 
     -- Barra de Mana
     love.graphics.setColor(0.85, 0.9, 0.95, 1)
@@ -2443,10 +2749,13 @@ function draw_character_sheet(sw, sh, my_entity)
     cur_y = cur_y + 16
     local mana_pct = math.max(0, math.min(1, max_mana > 0 and (mana / max_mana) or 0))
     love.graphics.setColor(0.12, 0.14, 0.18, 1)
-    love.graphics.rectangle("fill", x + 14, cur_y, w - 28, 10, 3, 3)
+    love.graphics.rectangle("fill", x + 16, cur_y + 2, w - 32, 12, 3, 3)
     love.graphics.setColor(0.25, 0.60, 0.95, 1)
-    love.graphics.rectangle("fill", x + 14, cur_y, (w - 28) * mana_pct, 10, 3, 3)
-    cur_y = cur_y + 20
+    love.graphics.rectangle("fill", x + 16, cur_y + 2, (w - 32) * mana_pct, 12, 3, 3)
+    if mana_frame then
+        AssetCatalog.draw_9slice(mana_frame, x + 14, cur_y, w - 28, 16, 7, 5, 1, 1, 1, 1)
+    end
+    cur_y = cur_y + 24
 
     -- Linha separadora
     love.graphics.setColor(0.25, 0.32, 0.45, 0.6)
@@ -2489,12 +2798,24 @@ function draw_character_sheet(sw, sh, my_entity)
     love.graphics.print(string.format("+%d HP/s | +%d MP/s", hp_regen, mana_regen), x + 135, cur_y)
     cur_y = cur_y + 20
 
-    -- Habilidades equipadas
+    -- Habilidades equipadas (+ ícones V2)
     love.graphics.setColor(1.0, 0.85, 0.35, 1)
-    love.graphics.print("Habilidade [Espaço]:", x + 14, cur_y)
-    love.graphics.setColor(0.9, 0.9, 0.9, 1)
-    love.graphics.print(skills_list, x + 160, cur_y)
-    cur_y = cur_y + 22
+    love.graphics.print("Habilidades:", x + 14, cur_y)
+    local icon_x = x + 110
+    local drew_any_icon = false
+    for slot = 1, 4 do
+        local sk = SkillRanges.resolve_entity_skill(my_entity, slot)
+        local sk_icon = sk and AssetCatalog.skill_icon(sk) or nil
+        if sk_icon then
+            AssetCatalog.draw_centered(sk_icon, icon_x + (slot - 1) * 28, cur_y + 7, 24, 24, 0, 1, 1, 1, 1)
+            drew_any_icon = true
+        end
+    end
+    if not drew_any_icon then
+        love.graphics.setColor(0.9, 0.9, 0.9, 1)
+        love.graphics.print(skills_list, x + 110, cur_y)
+    end
+    cur_y = cur_y + 26
 
     -- Status de combate
     if fragile then

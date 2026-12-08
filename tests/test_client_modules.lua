@@ -186,11 +186,11 @@ run_test("VirtualJoystick drag-to-aim, cancellation, quick tap, and non-aiming b
     assert(VJ.is_skill_1_active() == false, "button 1 must deactivate on release")
 
     -- Botão 2 (sem aiming e sem hold_to_cast) desativa ao sair do raio
-    assert(VJ.handle_mousepressed(1152, 432, 1) == true)
+    assert(VJ.handle_mousepressed(960, 612, 1) == true)
     assert(VJ.is_skill_2_active() == true)
-    VJ.handle_mousemoved(1152 + 100, 432)
+    VJ.handle_mousemoved(960 + 100, 612)
     assert(VJ.is_skill_2_active() == false, "button without aiming must deactivate when dragged outside radius")
-    assert(VJ.handle_mousepressed(1152, 612, 2) == false, "right-click must be ignored")
+    assert(VJ.handle_mousepressed(960, 612, 2) == false, "right-click must be ignored")
 end)
 
 run_test("VirtualJoystick cooldowns and push coordinate transform", function()
@@ -241,7 +241,7 @@ run_test("VirtualJoystick cooldowns and push coordinate transform", function()
     -- Unequipped slot (e.g. slot 4 on mage/default/warrior) blocks press activation and trigger
     VJ.sync_skill_slot(4, { enabled = false, skill_name = nil, cooldown_remaining = 0 })
     assert(VJ.can_trigger_skill(4, 20.0) == false, "disabled/unequipped slot must not trigger")
-    assert(VJ.handle_touchpress("t_dis", 960, 612) == true)
+    assert(VJ.handle_touchpress("t_dis", 1152, 432) == true)
     assert(VJ.is_skill_active(4) == false, "disabled slot must consume touch without activating")
 
     -- Slot with locked_reason ("MANA" or "BLOQ.") must block trigger and drag-to-aim
@@ -256,8 +256,8 @@ run_test("VirtualJoystick cooldowns and push coordinate transform", function()
     assert(VJ.can_trigger_skill(2, 30.0) == false, "slot with locked_reason must block trigger")
     local st2 = VJ.get_skill_state(2)
     assert(st2.locked_reason == "BLOQ.", "locked_reason must be preserved in state")
-    assert(VJ.handle_touchpress("t_lock_drag", 1152, 432) == true)
-    VJ.handle_touchmove("t_lock_drag", 1152 + 60, 432)
+    assert(VJ.handle_touchpress("t_lock_drag", 960, 612) == true)
+    VJ.handle_touchmove("t_lock_drag", 960 + 60, 612)
     assert(VJ.is_aiming(2) == false, "locked slot must not enter drag-to-aim")
     VJ.handle_touchrelease("t_lock_drag")
     VJ.pop_release_events()
@@ -968,9 +968,9 @@ run_test("VirtualJoystick dynamic slot aiming and ground_aoe distance ratio", fu
     -- Slot 4 habilitado para arrow_rain (ground_aoe)
     VJ.sync_skill_slot(4, { enabled = true, skill_name = "arrow_rain", aim_mode = "ground_aoe", support_aiming = true })
 
-    -- Slot 2 (1152, 432) agora suporta drag-to-aim com aim_distance fixo = 1.0
-    assert(VJ.handle_touchpress(10, 1152, 432) == true)
-    assert(VJ.handle_touchmove(10, 1152 + 60, 432) == true)
+    -- Slot 2 (960, 612) agora suporta drag-to-aim com aim_distance fixo = 1.0
+    assert(VJ.handle_touchpress(10, 960, 612) == true)
+    assert(VJ.handle_touchmove(10, 960 + 60, 612) == true)
     assert(VJ.is_aiming(2) == true, "Slot 2 with fireball must enter aiming state")
     assert_near(VJ.get_aim_distance(2), 1.0, 1e-4, "Directional skill keeps aim_distance=1.0")
     assert(VJ.handle_touchrelease(10) == true)
@@ -981,20 +981,20 @@ run_test("VirtualJoystick dynamic slot aiming and ground_aoe distance ratio", fu
     assert(VJ.is_aiming(3) == false, "Slot 3 with self skill must not enter aiming")
     VJ.pop_release_events() -- limpa evento do slot 2
 
-    -- Slot 4 (960, 612) com ground_aoe calcula aim_distance proporcional entre cancel_deadzone (37.5) e aim_max_radius (120)
-    assert(VJ.handle_touchpress(12, 960, 612) == true)
+    -- Slot 4 (1152, 432) com ground_aoe calcula aim_distance proporcional entre cancel_deadzone (37.5) e aim_max_radius (120)
+    assert(VJ.handle_touchpress(12, 1152, 432) == true)
     -- Arrasto parcial (~78.75px => ~0.50 da faixa [37.5, 120])
-    assert(VJ.handle_touchmove(12, 960 + 78.75, 612) == true)
+    assert(VJ.handle_touchmove(12, 1152 + 78.75, 432) == true)
     assert(VJ.is_aiming(4) == true, "Slot 4 ground_aoe must enter aiming")
     local partial_dist = VJ.get_aim_distance(4)
     assert(partial_dist > 0.45 and partial_dist < 0.55, string.format("Expected ~0.50 aim_distance, got %.3f", partial_dist))
 
     -- Arrasto além do máximo (180px) clampa em 1.0
-    assert(VJ.handle_touchmove(12, 960 + 180, 612) == true)
+    assert(VJ.handle_touchmove(12, 1152 + 180, 432) == true)
     assert_near(VJ.get_aim_distance(4), 1.0, 1e-4, "Drag past max radius must clamp aim_distance to 1.0")
 
     -- Volta para meia distância e solta
-    assert(VJ.handle_touchmove(12, 960 + 78.75, 612) == true)
+    assert(VJ.handle_touchmove(12, 1152 + 78.75, 432) == true)
     assert(VJ.handle_touchrelease(12) == true)
     assert_near(VJ.get_aim_distance(4), 1.0, 1e-4, "aim_distance must reset to 1.0 after release")
     local rel = VJ.pop_release_events()
@@ -1091,8 +1091,8 @@ run_test("VirtualJoystick micro-jitter inside button triggers reliable quick-tap
     VJ.sync_skill_slot(4, { enabled = true, skill_name = "arrow_rain", aim_mode = "ground_aoe", support_aiming = true })
 
     -- Micro-deslize de 20px (< cancel_deadzone = 37.5) não pode cancelar nem entrar em drag-to-aim
-    assert(VJ.handle_touchpress("qt", 960, 612) == true)
-    assert(VJ.handle_touchmove("qt", 960 + 20, 612) == true)
+    assert(VJ.handle_touchpress("qt", 1152, 432) == true)
+    assert(VJ.handle_touchmove("qt", 1152 + 20, 432) == true)
     assert(VJ.is_aiming(4) == false, "20px jitter must stay in quick-tap deadzone")
     assert(VJ.is_skill_cancelled(4) == false, "20px jitter must NOT mark skill cancelled")
     assert(VJ.handle_touchrelease("qt") == true)
@@ -1101,10 +1101,10 @@ run_test("VirtualJoystick micro-jitter inside button triggers reliable quick-tap
         "20px jitter release must emit clean quick-tap event")
 
     -- Arrastar para fora (60px) e voltar ao centro continua cancelando
-    assert(VJ.handle_touchpress("qt_cancel", 960, 612) == true)
-    VJ.handle_touchmove("qt_cancel", 960 + 60, 612)
+    assert(VJ.handle_touchpress("qt_cancel", 1152, 432) == true)
+    VJ.handle_touchmove("qt_cancel", 1152 + 60, 432)
     assert(VJ.is_aiming(4) == true)
-    VJ.handle_touchmove("qt_cancel", 960 + 5, 612)
+    VJ.handle_touchmove("qt_cancel", 1152 + 5, 432)
     assert(VJ.is_skill_cancelled(4) == true)
     VJ.handle_touchrelease("qt_cancel")
     local ev_c = VJ.pop_release_events()
@@ -1147,6 +1147,435 @@ run_test("VirtualJoystick allows immediate first cast right after boot (t=0.5s) 
     VJ.reset()
     VJ.sync_skill_slot(4, { enabled = true, skill_name = "blade_throw", cooldown = 14.0, cooldown_remaining = 0 })
     assert(VJ.can_trigger_skill(4, 0.5) == true, "reset() must allow immediate cast at t=0.5s")
+end)
+
+run_test("PlayerName resolves fallback chain without empty-string trap and truncates UTF-8 in KDA UI", function()
+    package.loaded["player_name"] = nil
+    package.loaded["src.player_name"] = nil
+    local PlayerName = require("src.player_name")
+
+    -- Prioridade: ent.name > ent:get("name") > ent.blueprint > P<id>
+    assert(PlayerName.resolve(nil) == "P?", "nil entity must return P?")
+    assert(PlayerName.resolve({ id = 1, name = "  Alice  ", blueprint = "Bp", get = function() return "Prop" end }) == "Alice")
+    assert(PlayerName.resolve({ id = 2, blueprint = "Bp", get = function(_, k) return k == "name" and "  Bob  " or nil end }) == "Bob")
+    assert(PlayerName.resolve({ id = 3, blueprint = "  Charlie  " }) == "Charlie")
+    assert(PlayerName.resolve({ id = 4 }) == "P4")
+
+    -- String vazia / espaços em ent.name ou ent:get("name") deve cair para ent.blueprint
+    assert(PlayerName.resolve({ id = 5, name = "", blueprint = "FallbackBp" }) == "FallbackBp")
+    assert(PlayerName.resolve({ id = 6, name = "   ", get = function() return "   " end, blueprint = "Bp6" }) == "Bp6")
+    assert(PlayerName.resolve({ id = 7, name = "   ", blueprint = "   " }) == "P7")
+
+    -- Truncamento respeitando largura e limites de caractere UTF-8
+    local mono_font = { getWidth = function(_, s) return #tostring(s) * 8 end }
+    assert(PlayerName.truncate_to_width("Curto", mono_font, 150) == "Curto")
+
+    local long_ascii = PlayerName.truncate_to_width("PlayerComNomeMuitoLongo24", mono_font, 100)
+    assert(long_ascii:sub(-3) == "..." and mono_font:getWidth(long_ascii) <= 100,
+        "ASCII name must truncate with ellipsis within max_width")
+
+    local utf8_name = "JoãoPedroÁtilaÉricoSuperLongo"
+    local trunc_utf8 = PlayerName.truncate_to_width(utf8_name, mono_font, 120)
+    assert(trunc_utf8:sub(-3) == "..." and mono_font:getWidth(trunc_utf8) <= 120,
+        "UTF-8 name must truncate with ellipsis within max_width")
+    local prefix = trunc_utf8:sub(1, -4)
+    assert(#prefix > 0, "truncated UTF-8 prefix must be non-empty")
+    -- Verifica que o prefixo termina em sequência UTF-8 completa (nenhum lead byte órfão no fim)
+    local i = 1
+    while i <= #prefix do
+        local b = prefix:byte(i)
+        local char_len = (b < 128 and 1) or (b < 224 and 2) or (b < 240 and 3) or 4
+        assert(i + char_len - 1 <= #prefix, "truncated UTF-8 prefix must not split multibyte character")
+        for j = i + 1, i + char_len - 1 do
+            local cb = prefix:byte(j)
+            assert(cb >= 128 and cb < 192, "invalid UTF-8 continuation byte in truncated prefix")
+        end
+        i = i + char_len
+    end
+
+    -- Integração com kda_ui.draw: nome de 24 chars é truncado dentro da largura da coluna (<= 150px)
+    local prev_love = _G.love
+    package.loaded["kda_ui"] = nil
+    local printed = {}
+    local font_stub = {
+        getWidth = function(_, s) return #tostring(s) * 8 end,
+        getHeight = function() return 14 end,
+    }
+    _G.love = {
+        graphics = {
+            newFont = function() return font_stub end,
+            getFont = function() return font_stub end,
+            setFont = function() end,
+            getLineWidth = function() return 1 end,
+            setLineWidth = function() end,
+            setColor = function() end,
+            rectangle = function() end,
+            line = function() end,
+            print = function(text) table.insert(printed, tostring(text)) end,
+        },
+    }
+
+    local ok, err = pcall(function()
+        local kda_ui = require("kda_ui")
+        kda_ui.show()
+        local long_24 = "NomeComExatos24Caractere" -- 24 chars * 8px = 192px > 150px
+        assert(#long_24 == 24)
+        local ent_long = { id = 10, blueprint = long_24, properties = { entity_type = "player", team = 1, character_name = "arya", kills = 2, deaths = 1 } }
+        kda_ui.draw({ ent_long }, ent_long, 1280, 720)
+
+        local found_trunc = nil
+        for _, txt in ipairs(printed) do
+            if txt:sub(1, 7) == "NomeCom" then
+                found_trunc = txt
+                break
+            end
+        end
+        assert(found_trunc ~= nil, "KDA UI must print truncated player name")
+        assert(found_trunc:sub(-3) == "...", "24-char player name must be truncated with ellipsis in KDA UI")
+        assert(font_stub:getWidth(found_trunc) <= 150, "truncated KDA player name must fit column max width (<= 150px)")
+    end)
+
+    package.loaded["kda_ui"] = nil
+    _G.love = prev_love
+    assert(ok, err)
+end)
+
+-- ----------------------------------------------------------------------------
+-- AssetCatalog V2 file integrity, caching, and 9-slice tests
+-- ----------------------------------------------------------------------------
+run_test("AssetCatalog verifies all 72 V2 PNG files, nearest filter caching, and 9-slice rendering", function()
+    package.loaded["src.asset_catalog"] = nil
+    package.loaded["asset_catalog"] = nil
+    local AssetCatalog = require("src.asset_catalog")
+    AssetCatalog.reset()
+
+    assert(#AssetCatalog.ALL_ASSET_PATHS == 72, "ALL_ASSET_PATHS must list 72 assets, got " .. tostring(#AssetCatalog.ALL_ASSET_PATHS))
+    for _, rel_path in ipairs(AssetCatalog.ALL_ASSET_PATHS) do
+        local f = assert(io.open("client/" .. rel_path, "rb"), "missing curated V2 asset: client/" .. rel_path)
+        local data = f:read("*a")
+        f:close()
+        assert(#data > 100, "asset too small: " .. rel_path)
+        assert(data:sub(1, 4) == "\137PNG", "invalid PNG header: " .. rel_path)
+    end
+
+    local prev_love = _G.love
+    _G.love = nil
+    assert(AssetCatalog.is_available() == false, "AssetCatalog must be unavailable without love.graphics")
+    assert(AssetCatalog.get(AssetCatalog.ALL_ASSET_PATHS[1]) == nil, "get() must return nil without love")
+
+    local new_image_calls = 0
+    local new_quad_calls = 0
+    local draw_calls = 0
+    local filter_calls = {}
+    _G.love = {
+        graphics = {
+            newImage = function(p)
+                new_image_calls = new_image_calls + 1
+                return {
+                    path = p,
+                    setFilter = function(_, minf, magf) filter_calls[#filter_calls + 1] = minf .. ":" .. magf end,
+                    getDimensions = function() return 128, 128 end,
+                }
+            end,
+            newQuad = function(x, y, w, h, sw, sh)
+                new_quad_calls = new_quad_calls + 1
+                return { x = x, y = y, w = w, h = h, sw = sw, sh = sh }
+            end,
+            draw = function() draw_calls = draw_calls + 1 end,
+            setColor = function() end,
+        },
+    }
+
+    local ok, err = pcall(function()
+        assert(AssetCatalog.is_available() == true)
+        local img1 = AssetCatalog.vfx("projectiles", "blade_throw_proj")
+        local img2 = AssetCatalog.vfx("projectiles", "blade_throw_proj")
+        assert(img1 ~= nil and img1 == img2, "image must be cached across calls")
+        assert(new_image_calls == 1, "cached lookup must only invoke newImage once")
+        assert(filter_calls[1] == "nearest:nearest", "must enforce nearest pixel-art filter")
+
+        assert(AssetCatalog.draw_centered(img1, 100, 100, 64, 64, 0.5) == true)
+        assert(draw_calls == 1)
+
+        local frame = AssetCatalog.hud("hud_panel_frame")
+        assert(AssetCatalog.draw_9slice(frame, 10, 10, 200, 120, 10, 10) == true)
+        assert(new_quad_calls == 9, "9-slice must build 9 quads once")
+        assert(draw_calls == 10, "9-slice must draw 9 regions")
+
+        assert(AssetCatalog.draw_9slice(frame, 10, 10, 220, 140, 10, 10) == true)
+        assert(new_quad_calls == 9, "9-slice quads must be reused across calls")
+        assert(draw_calls == 19)
+    end)
+
+    AssetCatalog.reset()
+    _G.love = prev_love
+    assert(ok, err)
+end)
+
+-- ----------------------------------------------------------------------------
+-- VfxSystem sprite rendering & extended projectile skills
+-- ----------------------------------------------------------------------------
+run_test("VfxSystem renders V2 sprites for projectiles, casts, AoEs, despawn impacts, and shield auras", function()
+    package.loaded["src.asset_catalog"] = nil
+    package.loaded["asset_catalog"] = nil
+    package.loaded["src.vfx_system"] = nil
+
+    local prev_love = _G.love
+    local draw_calls = 0
+    _G.love = {
+        timer = { getTime = function() return 1.5 end },
+        graphics = {
+            newImage = function(p)
+                return {
+                    path = p,
+                    setFilter = function() end,
+                    getDimensions = function() return 128, 128 end,
+                }
+            end,
+            draw = function() draw_calls = draw_calls + 1 end,
+            setColor = function() end,
+            setLineWidth = function() end,
+            circle = function() end,
+            line = function() end,
+            arc = function() end,
+        },
+    }
+
+    local ok, err = pcall(function()
+        local AssetCatalog = require("src.asset_catalog")
+        AssetCatalog.reset()
+        local VfxSystem = require("src.vfx_system")
+        VfxSystem.reset()
+        VfxSystem.configure({ visual_scale = 8.0, sprite_base_size = 32, sprite_scale = 2 })
+
+        -- Recognition of new projectile blueprints
+        for _, bp in ipairs({ "smite", "kinetic_pulse", "quick_shot", "piercing_arrow" }) do
+            local e = { id = 900, blueprint = bp, x = 0, y = 0, vx = 1, vy = 0 }
+            assert(VfxSystem.is_projectile_entity(e) == true, bp .. " must be recognized as projectile")
+            assert(VfxSystem.resolve_projectile_skill(e) == bp, bp .. " skill must resolve")
+        end
+
+        -- has_sprite_cast_fx vs requires_world_fx separation
+        assert(VfxSystem.requires_world_fx("slash") == false, "requires_world_fx('slash') contract preserved")
+        assert(VfxSystem.has_sprite_cast_fx("slash") == true, "has_sprite_cast_fx('slash') active with graphics")
+
+        -- All 7 projectile sprites
+        for idx, sk in ipairs({ "blade_throw", "fireball", "magic_missile", "quick_shot", "piercing_arrow", "smite", "kinetic_pulse" }) do
+            local before = draw_calls
+            VfxSystem.draw_projectile({ id = 1000 + idx, blueprint = sk, entity_type = "projectile", x = idx, y = 0, vx = 2, vy = 1 })
+            assert(draw_calls > before, "draw_projectile must draw sprite for " .. sk)
+        end
+
+        -- Cast/AoE/zone/aura skills
+        local all_cast_skills = {
+            "slash", "fury_reward", "whirlwind_dash", "heavy_strike",
+            "arrow_rain", "frost_nova", "sacred_ground", "gravity_surge",
+            "shield_bash", "earthquake_slam", "tactical_roll", "healing_light",
+            "divine_resurgence", "aegis_barrier", "bastion_overload",
+        }
+        for _, sk in ipairs(all_cast_skills) do
+            VfxSystem.spawn_skill_fx({ x = 0, y = 0, dir_x = 1, dir_y = 0, dist_ratio = 0.8, skill_name = sk, character_name = "arya" })
+        end
+        -- Meteor telegraph + late impact
+        VfxSystem.spawn_skill_fx({ x = 0, y = 0, dir_x = 1, dir_y = 0, dist_ratio = 0.8, skill_name = "meteor_strike", lifetime = 0.7, max_lifetime = 0.8 })
+        VfxSystem.spawn_skill_fx({ x = 0, y = 0, dir_x = 1, dir_y = 0, dist_ratio = 0.8, skill_name = "meteor_strike", lifetime = 0.1, max_lifetime = 0.8 })
+        -- Arrow rain active phase
+        VfxSystem.spawn_skill_fx({ x = 0, y = 0, dir_x = 1, dir_y = 0, dist_ratio = 0.8, skill_name = "arrow_rain", lifetime = 1.0, max_lifetime = 2.33 })
+
+        local before_world = draw_calls
+        VfxSystem.draw_world_effects()
+        assert(draw_calls >= before_world + #all_cast_skills + 3, "draw_world_effects must draw sprites for all cast skills")
+
+        -- Despawn impacts (blade_throw & fireball)
+        VfxSystem.reset()
+        VfxSystem.on_entity_despawned(501, { id = 501, blueprint = "blade_throw", entity_type = "projectile", x = 5, y = 5 })
+        VfxSystem.on_entity_despawned(502, { id = 502, blueprint = "fireball", entity_type = "projectile", x = -5, y = 5 })
+        local before_imp = draw_calls
+        VfxSystem.draw_world_effects()
+        assert(draw_calls >= before_imp + 2, "despawn impacts must draw sprites")
+
+        -- Shield aura helper
+        local before_aura = draw_calls
+        assert(VfxSystem.draw_entity_shield_aura(100, 100, 72, "warrior") == true)
+        assert(VfxSystem.draw_entity_shield_aura(120, 100, 72, "enchanter") == true)
+        assert(draw_calls == before_aura + 2)
+
+        AssetCatalog.reset()
+    end)
+
+    package.loaded["src.vfx_system"] = nil
+    _G.love = prev_love
+    assert(ok, err)
+end)
+
+-- ----------------------------------------------------------------------------
+-- VirtualJoystick, ConnectScreen & kda_ui V2 sprite draw smoke test
+-- ----------------------------------------------------------------------------
+run_test("VirtualJoystick, ConnectScreen, and kda_ui render cleanly with V2 sprites and 9-slice", function()
+    package.loaded["src.asset_catalog"] = nil
+    package.loaded["asset_catalog"] = nil
+    package.loaded["virtual_joystick"] = nil
+    package.loaded["src.ui.connect_screen"] = nil
+    package.loaded["kda_ui"] = nil
+
+    local prev_love = _G.love
+    local draw_calls = 0
+    local font_stub = {
+        getWidth = function(_, s) return #tostring(s) * 8 end,
+        getHeight = function() return 14 end,
+    }
+    _G.love = {
+        graphics = {
+            newImage = function(p)
+                return {
+                    path = p,
+                    setFilter = function() end,
+                    getDimensions = function() return 128, 128 end,
+                }
+            end,
+            newQuad = function(x, y, w, h, sw, sh) return { x = x, y = y, w = w, h = h, sw = sw, sh = sh } end,
+            draw = function() draw_calls = draw_calls + 1 end,
+            newFont = function() return font_stub end,
+            getFont = function() return font_stub end,
+            setFont = function() end,
+            getLineWidth = function() return 1 end,
+            setLineWidth = function() end,
+            setColor = function() end,
+            rectangle = function() end,
+            circle = function() end,
+            arc = function() end,
+            line = function() end,
+            polygon = function() end,
+            print = function() end,
+            printf = function() end,
+        },
+        keyboard = { setTextInput = function() end },
+    }
+
+    local ok, err = pcall(function()
+        local AssetCatalog = require("src.asset_catalog")
+        AssetCatalog.reset()
+        local VJ = require("virtual_joystick")
+        VJ.reset()
+        VJ.update(1280, 720)
+        VJ.sync_skill_slot(1, { enabled = true, skill_name = "slash", label = "Slash", cooldown = 0.5, cooldown_remaining = 0 })
+        VJ.sync_skill_slot(2, { enabled = true, skill_name = "fury_reward", label = "Fúria", cooldown = 5.0, locked_reason = "BLOQ." })
+        VJ.sync_skill_slot(4, { enabled = true, skill_name = "blade_throw", label = "Lâmina", cooldown = 14.0, cooldown_remaining = 3.2 })
+        VJ.handle_touchpress("move1", 200, 600)
+        VJ.draw()
+
+        local ConnectScreen = require("src.ui.connect_screen")
+        ConnectScreen.init({ initial_ip = "127.0.0.1", initial_port = 8080, initial_name = "Tester", can_resume = true, version = "0.1.0" })
+        ConnectScreen.draw(1280, 720)
+
+        local kda_ui = require("kda_ui")
+        kda_ui.show()
+        local me = { id = 1, blueprint = "Arya", properties = { entity_type = "player", team = 1, character_name = "arya", kills = 3, deaths = 0 } }
+        local dead_ally = { id = 2, blueprint = "Mage", properties = { entity_type = "player", team = 1, character_name = "mage", kills = 0, deaths = 2, is_dead = "true" } }
+        kda_ui.draw({ me, dead_ally }, me, 1280, 720)
+
+        assert(draw_calls > 40, "expected V2 sprites and 9-slice draw calls across UI modules, got " .. tostring(draw_calls))
+        AssetCatalog.reset()
+    end)
+
+    package.loaded["virtual_joystick"] = nil
+    package.loaded["src.ui.connect_screen"] = nil
+    package.loaded["kda_ui"] = nil
+    _G.love = prev_love
+    assert(ok, err)
+end)
+
+-- ---------------------------------------------------------------------------
+-- RuntimePaths: resolucao de bibliotecas nativas e politica de ConnectScreen
+-- ---------------------------------------------------------------------------
+run_test("RuntimePaths builds deduplicated native cpaths for Linux AppImage, macOS .app and Windows .exe", function()
+    package.loaded["src.runtime_paths"] = nil
+    local RuntimePaths = require("src.runtime_paths")
+
+    local linux_paths = RuntimePaths.build_native_cpaths({
+        os_name = "Linux",
+        appdir = "/tmp/.mount_Loci123/",
+        source_base = "/home/user/Downloads/",
+        source = "/tmp/.mount_Loci123/game.love",
+    })
+    assert(linux_paths[1] == "/tmp/.mount_Loci123/lib/lua/5.1/?.so", "AppImage lua/5.1 cpath must be first, got " .. tostring(linux_paths[1]))
+    assert(linux_paths[2] == "/tmp/.mount_Loci123/lib/?.so", "AppImage lib/ cpath expected second")
+    local seen_linux = {}
+    for _, p in ipairs(linux_paths) do
+        assert(not seen_linux[p], "duplicate linux cpath: " .. p)
+        seen_linux[p] = true
+    end
+    assert(seen_linux["/home/user/Downloads/?.so"], "source_base linux cpath expected")
+
+    local mac_paths = RuntimePaths.build_native_cpaths({
+        os_name = "OS X",
+        source = "/Applications/Loci Arena.app/Contents/Resources/game.love",
+        source_base = "/Applications/Loci Arena.app/Contents/Resources",
+        appdir = "",
+    })
+    assert(mac_paths[1] == "/Applications/Loci Arena.app/Contents/Frameworks/?.dylib", "macOS Frameworks dylib expected first, got " .. tostring(mac_paths[1]))
+    assert(mac_paths[2] == "/Applications/Loci Arena.app/Contents/Frameworks/?.so", "macOS Frameworks so expected second")
+    local has_res_dylib = false
+    for _, p in ipairs(mac_paths) do
+        if p == "/Applications/Loci Arena.app/Contents/Resources/?.dylib" then
+            has_res_dylib = true
+        end
+    end
+    assert(has_res_dylib, "macOS Resources dylib expected")
+
+    local win_paths = RuntimePaths.build_native_cpaths({
+        os_name = "Windows",
+        source = "C:\\Games\\Loci Arena\\LociArena.exe",
+        source_base = "C:\\Games\\Loci Arena\\",
+        appdir = "",
+    })
+    assert(win_paths[1] == "C:\\Games\\Loci Arena\\?.dll", "Windows source_base dll expected first, got " .. tostring(win_paths[1]))
+    local seen_win = {}
+    for _, p in ipairs(win_paths) do
+        assert(not seen_win[p], "duplicate windows cpath: " .. p)
+        seen_win[p] = true
+    end
+
+    local prev_cpath = package.cpath
+    local prev_love = _G.love
+    _G.love = nil
+    local ok, err = pcall(function()
+        package.cpath = "/existing/?.so"
+        RuntimePaths.apply_native_cpaths({
+            os_name = "Linux",
+            appdir = "/opt/loci",
+            source_base = "/opt/loci",
+            source = "/opt/loci/game.love",
+        })
+        assert(package.cpath:find("^/opt/loci/lib/lua/5%.1/%?%.so;"), "apply_native_cpaths must prepend new cpaths")
+        assert(package.cpath:find("/existing/%?%.so$"), "apply_native_cpaths must preserve existing package.cpath")
+        local before_second = package.cpath
+        RuntimePaths.apply_native_cpaths({
+            os_name = "Linux",
+            appdir = "/opt/loci",
+            source_base = "/opt/loci",
+            source = "/opt/loci/game.love",
+        })
+        assert(package.cpath == before_second, "apply_native_cpaths must be idempotent")
+    end)
+    _G.love = prev_love
+    package.cpath = prev_cpath
+    assert(ok, err)
+end)
+
+run_test("RuntimePaths.should_show_connect_screen enforces mobile/fused/CLI/env precedence", function()
+    package.loaded["src.runtime_paths"] = nil
+    local RuntimePaths = require("src.runtime_paths")
+
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = true, is_fused = false }) == true, "mobile always shows connect screen")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true }) == true, "fused desktop defaults to connect screen")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, env_server_ip = "10.0.0.5" }) == false, "fused desktop with LOCI_SERVER_IP fast-paths")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = false }) == false, "unfused desktop defaults to fast-path")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = false, arg = { "--connect-ui" } }) == true, "--connect-ui forces connect screen")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = false, env_connect_ui = "1" }) == true, "LOCI_CONNECT_UI=1 forces connect screen")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = true, is_fused = true, arg = { "--quick-connect" } }) == false, "--quick-connect overrides mobile/fused")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, env_connect_ui = "0" }) == false, "LOCI_CONNECT_UI=0 overrides fused")
+    assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, arg = { "--connect-ui", "--quick-connect" } }) == true, "--connect-ui beats --quick-connect")
 end)
 
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

@@ -36,11 +36,13 @@ Uso local:
 
 ---
 
-## 4. Pipeline CI/CD do APK (`.github/workflows/build-android.yml`)
+## 4. Pipeline CI/CD do APK (`.github/workflows/release-client.yml`)
+
+> **Nota (v0.4.1+):** O antigo workflow `build-android.yml` foi unificado em [`.github/workflows/release-client.yml`](../.github/workflows/release-client.yml) para publicar o APK Android junto com os pacotes desktop (Linux AppImage, Windows NSIS/portátil e macOS DMG). Veja [`docs/client-release-pipeline.md`](client-release-pipeline.md) para detalhes das builds desktop.
 
 ### Gatilhos e Modos de Build
-* **`workflow_dispatch`:** build manual sob demanda (`build_type`: `debug` ou `release`), publicando o `.apk` e `SHA256SUMS.txt` como Artifact (retenção de 14 dias).
-* **`push` em tags `v*`:** build `release` assinado e publicação automática no **GitHub Releases**.
+* **`workflow_dispatch`:** build manual sob demanda (`build_type`: `debug` ou `release`, e seleção de `platforms`: `all`, `android`, `desktop`, `linux`, `windows`, `macos`), publicando os artefatos no Actions (retenção de 14 dias).
+* **`push` em tags `v*`:** build `release` assinado (Android) + builds desktop, com publicação automática no **GitHub Releases** junto de `version.json` e `SHA256SUMS.txt`.
 
 ### Etapas do Workflow
 1. Configura `ubuntu-latest` com JDK 17 (`temurin`), Android SDK e NDK `25.2.9519653` + `build-tools;34.0.0`.
