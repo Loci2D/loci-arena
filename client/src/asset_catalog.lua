@@ -28,27 +28,27 @@ AssetCatalog.CURATED_V2_VARIANTS = {
     -- VFX Impacts (8)
     slash_arc               = "v2",
     fury_reward_burst       = "v3",
-    blade_throw_stun_ring   = "v2",
+    blade_throw_stun_ring   = "v2.1-v2",
     heavy_strike_cleave     = "v1",
     shield_bash_wave        = "v3",
-    earthquake_slam_crack   = "v3",
-    fireball_explosion      = "v0",
-    meteor_strike_impact    = "v1",
+    earthquake_slam_crack   = "v2.1-v1",
+    fireball_explosion      = "v2.1-v1",
+    meteor_strike_impact    = "v2.1-v2",
     -- VFX Zones (7)
-    whirlwind_dash_ring     = "v2",
-    arrow_rain_zone         = "v2",
+    whirlwind_dash_ring     = "v2.1-v2",
+    arrow_rain_zone         = "v2.1-v1",
     arrow_rain_streak       = "v2",
-    frost_nova_ring         = "v3",
-    meteor_strike_telegraph = "v0",
-    sacred_ground_rune      = "v1",
-    gravity_surge_vortex    = "v0",
+    frost_nova_ring         = "v2.1-v0",
+    meteor_strike_telegraph = "v2.1-v2",
+    sacred_ground_rune      = "v2.1-v0",
+    gravity_surge_vortex    = "v2.1-v0",
     -- VFX Auras (6)
-    shield_aura             = "v1",
+    shield_aura             = "v2.1-v1",
     tactical_roll_dust      = "v0",
-    healing_light_burst     = "v1",
-    divine_resurgence_halo  = "v1",
-    aegis_barrier_dome      = "v1",
-    bastion_overload_dome   = "v3",
+    healing_light_burst     = "v2.1-v3",
+    divine_resurgence_halo  = "v2.1-v0",
+    aegis_barrier_dome      = "v2.1-v0",
+    bastion_overload_dome   = "v2.1-v0",
     -- UI Skill Icons (24)
     icon_slash              = "v0",
     icon_fury_reward        = "v1",
@@ -278,7 +278,7 @@ function AssetCatalog.draw_centered(img, x, y, target_w, target_h, angle, r, g, 
     if not iw or not ih or iw <= 0 or ih <= 0 then
         return false
     end
-    target_h = target_h or target_w
+    target_h = target_h or (target_w * (ih / iw))
     local sx = target_w / iw
     local sy = target_h / ih
     if love.graphics.setColor then
