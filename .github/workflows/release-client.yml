@@ -444,10 +444,10 @@ jobs:
           retention-days: 14
 
   build-macos:
-    name: Build macOS Universal DMG
+    name: Build macOS Universal App Bundle (ZIP)
     needs: prepare
     if: needs.prepare.outputs.run_macos == 'true'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
@@ -459,7 +459,12 @@ jobs:
           name: client-bundle
           path: client-bundle
 
-      - name: Package macOS DMG
+      - name: Install archive tools and Pillow
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl unzip zip python3-pil
+
+      - name: Package macOS Universal ZIP
         env:
           VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
           VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
@@ -468,7 +473,25 @@ jobs:
           PB_DYLIB="$PWD/client-bundle/pb-desktop/pb.dylib" \
           APP_VERSION="$VERSION_NAME" \
           BUILD_NUMBER="$VERSION_CODE" \
-            ./scripts/package_macos.sh "client-bundle/loci-arena-${VERSION_NAME}.love" release-assets
+            ./scripts/package_macos.sh --format zip "client-bundle/loci-arena-${VERSION_NAME}.love" release-assets
+
+      - name: Smoke-test macOS Universal ZIP
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+        run: |
+          MAC_ZIP="release-assets/loci-arena-${VERSION_NAME}-macos-universal.zip"
+          test -s "$MAC_ZIP"
+          TMP_EXT="$(mktemp -d)"
+          trap 'rm -rf "$TMP_EXT"' EXIT
+          unzip -q "$MAC_ZIP" -d "$TMP_EXT"
+          APP_DIR="$TMP_EXT/Loci Arena.app"
+          test -x "$APP_DIR/Contents/MacOS/love"
+          test -L "$APP_DIR/Contents/Frameworks/love.framework/love"
+          test -s "$APP_DIR/Contents/Frameworks/pb.dylib"
+          test -s "$APP_DIR/Contents/Resources/game.love"
+          test -s "$APP_DIR/Contents/Resources/LociArena.icns"
+          test -s "$APP_DIR/Contents/Info.plist"
+          test ! -e "$APP_DIR/Contents/Resources/Assets.car"
 
       - name: Upload macOS Artifact
         uses: actions/upload-artifact@v4
@@ -505,7 +528,13 @@ jobs:
           (
             cd final-release
             rm -f SHA256SUMS.txt
-            sha256sum *.apk *.AppImage *.exe *.zip *.dmg *.love > SHA256SUMS.txt
+            shopt -s nullglob
+            files=( *.apk *.AppImage *.exe *.zip *.dmg *.love )
+            if [ ${#files[@]} -eq 0 ]; then
+              echo "::error::Nenhum artefato encontrado para SHA256SUMS.txt" >&2
+              exit 1
+            fi
+            sha256sum "${files[@]}" > SHA256SUMS.txt
             cat SHA256SUMS.txt
           )
 

@@ -93,9 +93,9 @@ Para gerar o pacote `dist/game.love` e os empacotamentos desktop localmente:
 ./scripts/package_love.sh
 ./scripts/package_linux_appimage.sh   # AppImage x86_64
 ./scripts/package_windows.sh          # ZIP portátil (+ instalador NSIS se makensis estiver instalado)
-./scripts/package_macos.sh            # DMG Universal (executar no macOS)
+./scripts/package_macos.sh --format zip  # ZIP Universal macOS (funciona no Linux; --format dmg no macOS)
 ```
-O pipeline unificado de release (Android APK + Linux AppImage + Windows NSIS/portátil + macOS DMG + `.love`) está documentado em [`docs/client-release-pipeline.md`](docs/client-release-pipeline.md) e [`docs/android-apk-architecture.md`](docs/android-apk-architecture.md).
+O pipeline unificado de release (Android APK + Linux AppImage + Windows NSIS/portátil + macOS Universal ZIP + `.love`) está documentado em [`docs/client-release-pipeline.md`](docs/client-release-pipeline.md) e [`docs/android-apk-architecture.md`](docs/android-apk-architecture.md).
 
 No Android, a **v0.4.0** é a primeira release com o botão **Atualizar** na tela de conexão. Quem estiver em uma versão anterior instala o APK assinado da v0.4.0 uma vez. Quando sair uma nova release, o botão baixa o APK e mostra **Instalar** para abrir a confirmação do Android. Use a mesma chave de assinatura nas releases de playtest para atualizar a instalação existente e preservar os dados locais.
 
