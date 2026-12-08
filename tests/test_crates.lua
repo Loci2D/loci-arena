@@ -21,6 +21,7 @@ _G.Loci = {
 }
 
 local ArenaMap = require("core.arena_map")
+ArenaMap.use("mata_mata") -- estes cenários descrevem o mapa original 1200x800 (o padrão do servidor é o grande)
 local ArenaObstacles = require("data.arena_obstacles")
 ArenaObstacles.initialize()
 local Crates = require("systems.crates")

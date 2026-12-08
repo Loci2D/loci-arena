@@ -1,6 +1,6 @@
 -- ARQUIVO GERADO por scripts/build_arena_map.py: muros, pilares, troncos e caixas do mapa
 -- mata_mata_ayra como obstáculos AABB sólidos (unidades do mundo, posição = centro).
--- As caixas têm nome crate_NN (NN = id em core/arena_map.lua) e podem ser quebradas.
+-- As caixas têm nome crate_NN (NN = id da caixa nos dados do mapa) e podem ser quebradas.
 return {
     { name = "map_solid_01", shape = "aabb", position = { x = -112.5, y = -56 }, dimensions = { width = 3, height = 2 }, is_solid = true, collision_type = "solid" },
     { name = "map_solid_02", shape = "aabb", position = { x = -135, y = -51 }, dimensions = { width = 4, height = 2 }, is_solid = true, collision_type = "solid" },

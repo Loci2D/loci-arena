@@ -18,6 +18,7 @@ _G.Loci = {
 }
 
 local ArenaMap = require("core.arena_map")
+ArenaMap.use("mata_mata") -- estes cenários descrevem o mapa original 1200x800 (o padrão do servidor é o grande)
 local HW = require("systems.health_wells")
 HW.reset()
 local alive = function() return true end

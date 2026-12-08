@@ -1438,4 +1438,45 @@ do
     print("  -> Passed: Client paralyzed_until/fury_active velocity zeroing and dash preservation verified.")
 end
 
+-- 19. Server map_name sync updates ArenaMap & clamp bounds BEFORE clamping entities in love.update
+do
+    local ArenaMap = require("src.arena_map")
+    local orig_get_my = loci.get_my_entity
+    local orig_get_ents = loci.get_entities
+    local map_ent = entity_mod.new_entity(909, "MapSyncHero")
+    map_ent.x = -207.75
+    map_ent.y = 0.0
+    map_ent.vx = 0.0
+    map_ent.vy = 0.0
+    map_ent.properties = {
+        entity_type = "player",
+        character_name = "arya",
+        is_dead = "false",
+        map_name = "mata_mata_grande",
+    }
+    loci.get_my_entity = function() return map_ent end
+    loci.get_entities = function() return { map_ent } end
+
+    -- Começa no mapa pequeno (-150..150); receber map_name="mata_mata_grande" precisa atualizar
+    -- os limites ANTES do clamp de love.update, preservando spawn em x=-207.75.
+    assert(ArenaMap.use("mata_mata"))
+    loci.on_property_changed(map_ent, "map_name", nil, "mata_mata_grande")
+    assert(ArenaMap.NAME == "mata_mata_grande", "on_property_changed(map_name) must switch ArenaMap to mata_mata_grande")
+
+    love.update(0.016)
+    assert(math.abs(map_ent.x - (-207.75)) < 1e-4,
+        string.format("Spawn at -207.75 on mata_mata_grande must not be clamped to -148, got %.2f", map_ent.x))
+
+    -- Troca de volta para mata_mata -> limites passam para [-148, +148]
+    map_ent.properties.map_name = "mata_mata"
+    love.update(0.016)
+    assert(ArenaMap.NAME == "mata_mata", "love.update must switch ArenaMap back to mata_mata")
+    assert(math.abs(map_ent.x - (-148.0)) < 1e-4,
+        string.format("After switching to mata_mata, x=-207.75 must clamp to -148, got %.2f", map_ent.x))
+
+    loci.get_my_entity = orig_get_my
+    loci.get_entities = orig_get_ents
+    print("  -> Passed: map_name sync updates ArenaMap and clamp bounds before entity clamping.")
+end
+
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")

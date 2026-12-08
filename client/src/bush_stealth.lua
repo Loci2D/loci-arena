@@ -16,6 +16,11 @@ function BushStealth.update(dt)
     clock = clock + (dt or 0)
 end
 
+function BushStealth.reset()
+    clock = 0
+    reveal_until = {}
+end
+
 local function bush_group(ent)
     return ArenaMap.bush_at(ent.x or 0, ent.y or 0)
 end

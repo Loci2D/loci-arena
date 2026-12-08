@@ -8,6 +8,7 @@ local SPEED = 2.0
 
 -- Limites seguros da arena e projeção de velocidade nas bordas (via VFS nativo do Loci2D)
 local ArenaBounds = require("core.arena_bounds")
+local ArenaMap = require("core.arena_map")
 -- Bodyblock entre jogadores calibrado ao tamanho visual da base/sombra:
 -- Sprite 32x32 @ SPRITE_SCALE=2 -> 64x64px; sombra nos pés: 52px de largura (shadow_radius_x = 26px).
 -- A VISUAL_SCALE = 8: 6.5 unidades de mundo = 52px centro-a-centro (contato externo das sombras/silhuetas).
@@ -520,6 +521,10 @@ end
 function on_init()
     -- Inicializa obstáculos da arena
     ArenaObstacles.initialize()
+    if Loci and Loci.Log then
+        Loci.Log.info(string.format("[Arena] Mapa ativo: %s (%dx%du, %d obstáculos)",
+            tostring(ArenaMap.NAME), ArenaMap.COLS or 0, ArenaMap.ROWS or 0, #ArenaObstacles.obstacle_list))
+    end
 end
 
 function on_player_join(entity_id)
@@ -537,6 +542,7 @@ function on_player_join(entity_id)
             Loci.Log.info("[Arena] Player " .. tostring(entity_id) .. " session re-joined. Mantendo time " .. current_team)
         end
         Loci.Commands.set_property(entity_id, "team", current_team)
+        MapEvents.on_player_join(entity_id)
         return
     end
 
@@ -555,6 +561,7 @@ function on_player_join(entity_id)
     Loci.Commands.set_property(entity_id, "kills", "0")
     Loci.Commands.set_property(entity_id, "deaths", "0")
     Loci.Commands.set_property(entity_id, "is_dead", "false")
+    MapEvents.on_player_join(entity_id)
 
     -- Instancia o personagem (agora definido como Arya para teste)
     CharacterFactory.create_character(entity_id, "arya")
