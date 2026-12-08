@@ -1240,4 +1240,249 @@ run_test("PlayerName resolves fallback chain without empty-string trap and trunc
     assert(ok, err)
 end)
 
+-- ----------------------------------------------------------------------------
+-- AssetCatalog V2 file integrity, caching, and 9-slice tests
+-- ----------------------------------------------------------------------------
+run_test("AssetCatalog verifies all 72 V2 PNG files, nearest filter caching, and 9-slice rendering", function()
+    package.loaded["src.asset_catalog"] = nil
+    package.loaded["asset_catalog"] = nil
+    local AssetCatalog = require("src.asset_catalog")
+    AssetCatalog.reset()
+
+    assert(#AssetCatalog.ALL_ASSET_PATHS == 72, "ALL_ASSET_PATHS must list 72 assets, got " .. tostring(#AssetCatalog.ALL_ASSET_PATHS))
+    for _, rel_path in ipairs(AssetCatalog.ALL_ASSET_PATHS) do
+        local f = assert(io.open("client/" .. rel_path, "rb"), "missing curated V2 asset: client/" .. rel_path)
+        local data = f:read("*a")
+        f:close()
+        assert(#data > 100, "asset too small: " .. rel_path)
+        assert(data:sub(1, 4) == "\137PNG", "invalid PNG header: " .. rel_path)
+    end
+
+    local prev_love = _G.love
+    _G.love = nil
+    assert(AssetCatalog.is_available() == false, "AssetCatalog must be unavailable without love.graphics")
+    assert(AssetCatalog.get(AssetCatalog.ALL_ASSET_PATHS[1]) == nil, "get() must return nil without love")
+
+    local new_image_calls = 0
+    local new_quad_calls = 0
+    local draw_calls = 0
+    local filter_calls = {}
+    _G.love = {
+        graphics = {
+            newImage = function(p)
+                new_image_calls = new_image_calls + 1
+                return {
+                    path = p,
+                    setFilter = function(_, minf, magf) filter_calls[#filter_calls + 1] = minf .. ":" .. magf end,
+                    getDimensions = function() return 128, 128 end,
+                }
+            end,
+            newQuad = function(x, y, w, h, sw, sh)
+                new_quad_calls = new_quad_calls + 1
+                return { x = x, y = y, w = w, h = h, sw = sw, sh = sh }
+            end,
+            draw = function() draw_calls = draw_calls + 1 end,
+            setColor = function() end,
+        },
+    }
+
+    local ok, err = pcall(function()
+        assert(AssetCatalog.is_available() == true)
+        local img1 = AssetCatalog.vfx("projectiles", "blade_throw_proj")
+        local img2 = AssetCatalog.vfx("projectiles", "blade_throw_proj")
+        assert(img1 ~= nil and img1 == img2, "image must be cached across calls")
+        assert(new_image_calls == 1, "cached lookup must only invoke newImage once")
+        assert(filter_calls[1] == "nearest:nearest", "must enforce nearest pixel-art filter")
+
+        assert(AssetCatalog.draw_centered(img1, 100, 100, 64, 64, 0.5) == true)
+        assert(draw_calls == 1)
+
+        local frame = AssetCatalog.hud("hud_panel_frame")
+        assert(AssetCatalog.draw_9slice(frame, 10, 10, 200, 120, 10, 10) == true)
+        assert(new_quad_calls == 9, "9-slice must build 9 quads once")
+        assert(draw_calls == 10, "9-slice must draw 9 regions")
+
+        assert(AssetCatalog.draw_9slice(frame, 10, 10, 220, 140, 10, 10) == true)
+        assert(new_quad_calls == 9, "9-slice quads must be reused across calls")
+        assert(draw_calls == 19)
+    end)
+
+    AssetCatalog.reset()
+    _G.love = prev_love
+    assert(ok, err)
+end)
+
+-- ----------------------------------------------------------------------------
+-- VfxSystem sprite rendering & extended projectile skills
+-- ----------------------------------------------------------------------------
+run_test("VfxSystem renders V2 sprites for projectiles, casts, AoEs, despawn impacts, and shield auras", function()
+    package.loaded["src.asset_catalog"] = nil
+    package.loaded["asset_catalog"] = nil
+    package.loaded["src.vfx_system"] = nil
+
+    local prev_love = _G.love
+    local draw_calls = 0
+    _G.love = {
+        timer = { getTime = function() return 1.5 end },
+        graphics = {
+            newImage = function(p)
+                return {
+                    path = p,
+                    setFilter = function() end,
+                    getDimensions = function() return 128, 128 end,
+                }
+            end,
+            draw = function() draw_calls = draw_calls + 1 end,
+            setColor = function() end,
+            setLineWidth = function() end,
+            circle = function() end,
+            line = function() end,
+            arc = function() end,
+        },
+    }
+
+    local ok, err = pcall(function()
+        local AssetCatalog = require("src.asset_catalog")
+        AssetCatalog.reset()
+        local VfxSystem = require("src.vfx_system")
+        VfxSystem.reset()
+        VfxSystem.configure({ visual_scale = 8.0, sprite_base_size = 32, sprite_scale = 2 })
+
+        -- Recognition of new projectile blueprints
+        for _, bp in ipairs({ "smite", "kinetic_pulse", "quick_shot", "piercing_arrow" }) do
+            local e = { id = 900, blueprint = bp, x = 0, y = 0, vx = 1, vy = 0 }
+            assert(VfxSystem.is_projectile_entity(e) == true, bp .. " must be recognized as projectile")
+            assert(VfxSystem.resolve_projectile_skill(e) == bp, bp .. " skill must resolve")
+        end
+
+        -- has_sprite_cast_fx vs requires_world_fx separation
+        assert(VfxSystem.requires_world_fx("slash") == false, "requires_world_fx('slash') contract preserved")
+        assert(VfxSystem.has_sprite_cast_fx("slash") == true, "has_sprite_cast_fx('slash') active with graphics")
+
+        -- All 7 projectile sprites
+        for idx, sk in ipairs({ "blade_throw", "fireball", "magic_missile", "quick_shot", "piercing_arrow", "smite", "kinetic_pulse" }) do
+            local before = draw_calls
+            VfxSystem.draw_projectile({ id = 1000 + idx, blueprint = sk, entity_type = "projectile", x = idx, y = 0, vx = 2, vy = 1 })
+            assert(draw_calls > before, "draw_projectile must draw sprite for " .. sk)
+        end
+
+        -- Cast/AoE/zone/aura skills
+        local all_cast_skills = {
+            "slash", "fury_reward", "whirlwind_dash", "heavy_strike",
+            "arrow_rain", "frost_nova", "sacred_ground", "gravity_surge",
+            "shield_bash", "earthquake_slam", "tactical_roll", "healing_light",
+            "divine_resurgence", "aegis_barrier", "bastion_overload",
+        }
+        for _, sk in ipairs(all_cast_skills) do
+            VfxSystem.spawn_skill_fx({ x = 0, y = 0, dir_x = 1, dir_y = 0, dist_ratio = 0.8, skill_name = sk, character_name = "arya" })
+        end
+        -- Meteor telegraph + late impact
+        VfxSystem.spawn_skill_fx({ x = 0, y = 0, dir_x = 1, dir_y = 0, dist_ratio = 0.8, skill_name = "meteor_strike", lifetime = 0.7, max_lifetime = 0.8 })
+        VfxSystem.spawn_skill_fx({ x = 0, y = 0, dir_x = 1, dir_y = 0, dist_ratio = 0.8, skill_name = "meteor_strike", lifetime = 0.1, max_lifetime = 0.8 })
+        -- Arrow rain active phase
+        VfxSystem.spawn_skill_fx({ x = 0, y = 0, dir_x = 1, dir_y = 0, dist_ratio = 0.8, skill_name = "arrow_rain", lifetime = 1.0, max_lifetime = 2.33 })
+
+        local before_world = draw_calls
+        VfxSystem.draw_world_effects()
+        assert(draw_calls >= before_world + #all_cast_skills + 3, "draw_world_effects must draw sprites for all cast skills")
+
+        -- Despawn impacts (blade_throw & fireball)
+        VfxSystem.reset()
+        VfxSystem.on_entity_despawned(501, { id = 501, blueprint = "blade_throw", entity_type = "projectile", x = 5, y = 5 })
+        VfxSystem.on_entity_despawned(502, { id = 502, blueprint = "fireball", entity_type = "projectile", x = -5, y = 5 })
+        local before_imp = draw_calls
+        VfxSystem.draw_world_effects()
+        assert(draw_calls >= before_imp + 2, "despawn impacts must draw sprites")
+
+        -- Shield aura helper
+        local before_aura = draw_calls
+        assert(VfxSystem.draw_entity_shield_aura(100, 100, 72, "warrior") == true)
+        assert(VfxSystem.draw_entity_shield_aura(120, 100, 72, "enchanter") == true)
+        assert(draw_calls == before_aura + 2)
+
+        AssetCatalog.reset()
+    end)
+
+    package.loaded["src.vfx_system"] = nil
+    _G.love = prev_love
+    assert(ok, err)
+end)
+
+-- ----------------------------------------------------------------------------
+-- VirtualJoystick, ConnectScreen & kda_ui V2 sprite draw smoke test
+-- ----------------------------------------------------------------------------
+run_test("VirtualJoystick, ConnectScreen, and kda_ui render cleanly with V2 sprites and 9-slice", function()
+    package.loaded["src.asset_catalog"] = nil
+    package.loaded["asset_catalog"] = nil
+    package.loaded["virtual_joystick"] = nil
+    package.loaded["src.ui.connect_screen"] = nil
+    package.loaded["kda_ui"] = nil
+
+    local prev_love = _G.love
+    local draw_calls = 0
+    local font_stub = {
+        getWidth = function(_, s) return #tostring(s) * 8 end,
+        getHeight = function() return 14 end,
+    }
+    _G.love = {
+        graphics = {
+            newImage = function(p)
+                return {
+                    path = p,
+                    setFilter = function() end,
+                    getDimensions = function() return 128, 128 end,
+                }
+            end,
+            newQuad = function(x, y, w, h, sw, sh) return { x = x, y = y, w = w, h = h, sw = sw, sh = sh } end,
+            draw = function() draw_calls = draw_calls + 1 end,
+            newFont = function() return font_stub end,
+            getFont = function() return font_stub end,
+            setFont = function() end,
+            getLineWidth = function() return 1 end,
+            setLineWidth = function() end,
+            setColor = function() end,
+            rectangle = function() end,
+            circle = function() end,
+            arc = function() end,
+            line = function() end,
+            polygon = function() end,
+            print = function() end,
+            printf = function() end,
+        },
+        keyboard = { setTextInput = function() end },
+    }
+
+    local ok, err = pcall(function()
+        local AssetCatalog = require("src.asset_catalog")
+        AssetCatalog.reset()
+        local VJ = require("virtual_joystick")
+        VJ.reset()
+        VJ.update(1280, 720)
+        VJ.sync_skill_slot(1, { enabled = true, skill_name = "slash", label = "Slash", cooldown = 0.5, cooldown_remaining = 0 })
+        VJ.sync_skill_slot(2, { enabled = true, skill_name = "fury_reward", label = "Fúria", cooldown = 5.0, locked_reason = "BLOQ." })
+        VJ.sync_skill_slot(4, { enabled = true, skill_name = "blade_throw", label = "Lâmina", cooldown = 14.0, cooldown_remaining = 3.2 })
+        VJ.handle_touchpress("move1", 200, 600)
+        VJ.draw()
+
+        local ConnectScreen = require("src.ui.connect_screen")
+        ConnectScreen.init({ initial_ip = "127.0.0.1", initial_port = 8080, initial_name = "Tester", can_resume = true, version = "0.1.0" })
+        ConnectScreen.draw(1280, 720)
+
+        local kda_ui = require("kda_ui")
+        kda_ui.show()
+        local me = { id = 1, blueprint = "Arya", properties = { entity_type = "player", team = 1, character_name = "arya", kills = 3, deaths = 0 } }
+        local dead_ally = { id = 2, blueprint = "Mage", properties = { entity_type = "player", team = 1, character_name = "mage", kills = 0, deaths = 2, is_dead = "true" } }
+        kda_ui.draw({ me, dead_ally }, me, 1280, 720)
+
+        assert(draw_calls > 40, "expected V2 sprites and 9-slice draw calls across UI modules, got " .. tostring(draw_calls))
+        AssetCatalog.reset()
+    end)
+
+    package.loaded["virtual_joystick"] = nil
+    package.loaded["src.ui.connect_screen"] = nil
+    package.loaded["kda_ui"] = nil
+    _G.love = prev_love
+    assert(ok, err)
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))
