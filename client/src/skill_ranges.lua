@@ -106,6 +106,28 @@ SkillRanges.AIM_MODES = {
     kinetic_pulse     = "basic",
 }
 
+-- Geometria real da hitbox por habilidade, usada pelo indicador de mira
+-- (drag-to-aim) para desenhar exatamente a região que o servidor atinge:
+--   "point"    : linha até o ponto de impacto + círculo de AoE na ponta
+--                (projéteis, zonas no chão, deslocamentos)
+--   "corridor" : cápsula de raio `aoe` ao longo de todo o percurso até `range`
+--                (dash/avanço que amostra inimigos no caminho: whirlwind_dash,
+--                shield_bash — ver os loops `while d < skill_data.range` no servidor)
+--   "strike"   : golpe corpo a corpo que só faz hit test em frações do `range`
+--                declarado (ver STRIKE_OFFSETS; ex.: fury_reward testa 0.2 e 0.5)
+SkillRanges.AIM_SHAPES = {
+    fury_reward      = "strike",
+    whirlwind_dash   = "corridor",
+    shield_bash      = "corridor",
+}
+
+-- Frações do `range` em que as skills "strike" fazem hit test no servidor
+-- (espelha os test_points de server/scripts/default_arena/data/skills/*.lua;
+-- o teste anti-deriva garante que não divergem de `strike_offsets` no data file).
+SkillRanges.STRIKE_OFFSETS = {
+    fury_reward = { 0.2, 0.5 },
+}
+
 -- Política de alvo para auto-aim (quick-tap no mobile e teclado no PC):
 --   "enemy_nearest"  : inimigo vivo mais próximo dentro do alcance
 --   "ally_lowest_hp" : aliado vivo com menor fração de HP dentro do alcance
@@ -216,6 +238,22 @@ function SkillRanges.supports_distance_aim(skill_name)
     return SkillRanges.aim_mode(skill_name) == "ground_aoe"
 end
 
+--- Retorna a geometria da hitbox para o indicador de mira:
+--- "point" (padrão), "corridor" ou "strike".
+function SkillRanges.aim_shape(skill_name)
+    if not skill_name then return "point" end
+    local key = string.lower(tostring(skill_name))
+    return SkillRanges.AIM_SHAPES[key] or "point"
+end
+
+--- Para skills "strike", retorna as frações do alcance em que o servidor
+--- faz hit test (ordenadas). nil para demais habilidades.
+function SkillRanges.strike_offsets(skill_name)
+    if not skill_name then return nil end
+    local key = string.lower(tostring(skill_name))
+    return SkillRanges.STRIKE_OFFSETS[key]
+end
+
 --- Retorna a política de alvo para auto-aim ("enemy_nearest", "ally_lowest_hp", "ally_nearest", "none").
 function SkillRanges.target_policy(skill_name)
     if not skill_name then return "none" end
@@ -277,6 +315,22 @@ end
 function SkillRanges.aoe(skill_name, fallback)
     local entry = lookup(skill_name)
     return entry and entry.aoe or fallback
+end
+
+--- Alcance máximo em que a habilidade pode efetivamente acertar (unidades do mundo):
+--- "strike" usa a maior fração de STRIKE_OFFSETS + AoE; as demais somam a AoE
+--- ao alcance (impacto de projétil, fim do corredor de dash, borda da zona).
+--- Usado pelo auto-aim para não travar em alvos que a skill não alcança.
+function SkillRanges.aim_reach(skill_name, fallback)
+    local entry = lookup(skill_name)
+    if not entry then return fallback end
+    local shape = SkillRanges.aim_shape(skill_name)
+    if shape == "strike" then
+        local offsets = SkillRanges.strike_offsets(skill_name)
+        local far = (offsets and offsets[#offsets]) or 0.5
+        return entry.range * far + (entry.aoe or 0)
+    end
+    return entry.range + (entry.aoe or 0)
 end
 
 return SkillRanges

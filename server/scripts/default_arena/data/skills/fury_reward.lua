@@ -22,6 +22,10 @@ return {
     damage = 750,
     damage_type = CombatSystem.DamageType.PHYSICAL,
     aoe_radius = 9.0,  -- unidades do mundo
+    -- Frações do `range` em que o hit test é feito (o golpe real NÃO alcança
+    -- `range + aoe_radius`: os pontos de amostragem ficam em 0.2 e 0.5 do alcance).
+    -- Espelhado no cliente em SkillRanges.STRIKE_OFFSETS para o indicador de mira.
+    strike_offsets = { 0.2, 0.5 },
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data)
         local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
@@ -65,10 +69,14 @@ return {
         local hit_set = {}
 
         -- Testar na área corpo-a-corpo e no ponto focal de impacto da onda de choque
-        local test_points = {
-            { x = caster_x + aim_x * (skill_data.range * 0.2), y = caster_y + aim_y * (skill_data.range * 0.2) },
-            { x = caster_x + aim_x * (skill_data.range * 0.5), y = caster_y + aim_y * (skill_data.range * 0.5) }
-        }
+        local strike_offsets = skill_data.strike_offsets or { 0.2, 0.5 }
+        local test_points = {}
+        for _, frac in ipairs(strike_offsets) do
+            table.insert(test_points, {
+                x = caster_x + aim_x * (skill_data.range * frac),
+                y = caster_y + aim_y * (skill_data.range * frac)
+            })
+        end
 
         for _, pt in ipairs(test_points) do
             local nearby = Loci.get_entities_in_radius(pt, skill_data.aoe_radius)

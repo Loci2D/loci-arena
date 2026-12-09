@@ -732,6 +732,28 @@ run_test("server publishes skill_ranges from data/skills and the client defaults
         assert_near(meta.cooldown * 30, data.cooldown, 1e-3, "client SKILL_META cooldown drifted from server for " .. name)
         assert_near(meta.mana_cost, data.mana_cost or 0, 1e-3, "client SKILL_META mana_cost drifted from server for " .. name)
     end
+
+    -- Anti-deriva da geometria de mira (indicador drag-to-aim): os shapes declarados
+    -- no cliente precisam refletir a hitbox real implementada em data/skills/*.lua.
+    assert(SkillRanges.aim_shape("fury_reward") == "strike", "fury_reward must be a strike (hit test só em frações do range)")
+    assert(SkillRanges.aim_shape("whirlwind_dash") == "corridor", "whirlwind_dash must be a corridor (dano ao longo do percurso)")
+    assert(SkillRanges.aim_shape("shield_bash") == "corridor", "shield_bash must be a corridor (dano ao longo do percurso)")
+    assert(SkillRanges.aim_shape("fireball") == "point", "projectile/zone skills keep the point shape")
+    assert(SkillRanges.aim_shape("skill_desconhecida") == "point", "unknown skills fall back to point")
+
+    -- aim_reach: alcance real de acerto usado pelo auto-aim
+    assert_near(SkillRanges.aim_reach("fury_reward"), 24.0 * 0.5 + 9.0, 1e-6, "fury_reward real reach = 0.5*range + aoe")
+    assert_near(SkillRanges.aim_reach("whirlwind_dash"), 40.0 + 10.0, 1e-6, "corridor reach = range + aoe")
+    assert_near(SkillRanges.aim_reach("meteor_strike"), 56.0 + 18.0, 1e-6, "ground_aoe reach = range + aoe")
+
+    -- strike_offsets do cliente == strike_offsets publicado no data file do servidor
+    local fury_data = require("data.skills.fury_reward")
+    local client_offsets = SkillRanges.strike_offsets("fury_reward")
+    assert(client_offsets and fury_data.strike_offsets, "fury_reward strike offsets must exist on both sides")
+    assert(#client_offsets == #fury_data.strike_offsets, "strike offsets count drifted for fury_reward")
+    for i, frac in ipairs(client_offsets) do
+        assert_near(frac, fury_data.strike_offsets[i], 1e-9, "strike offset " .. i .. " drifted for fury_reward")
+    end
 end)
 
 run_test("cast_lock_ticks: attacks root via casting_until while whirlwind_dash and shield do not", function()
