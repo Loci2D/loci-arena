@@ -162,14 +162,14 @@ function M.circle_free(x, y, r)
 end
 
 --- Projeta um deslocamento (sx, sy) a partir de (x, y) contra muros e abismo, com deslize
---- nos eixos. Se o ponto de partida já estiver bloqueado, devolve o passo sem alterar
---- (o servidor reposiciona o jogador).
+--- nos eixos. Se o ponto de partida já estiver bloqueado, devolve zero: sem isso o passo
+--- atravessaria muros/abismo até o servidor reposicionar o jogador.
 function M.project_step(x, y, sx, sy, r)
     r = r or M.PLAYER_RADIUS
     sx, sy = sx or 0, sy or 0
     local len = sqrt(sx * sx + sy * sy)
     if len < 1e-9 then return 0, 0 end
-    if not M.circle_free(x, y, r) then return sx, sy end
+    if not M.circle_free(x, y, r) then return 0, 0 end
     local n = max(1, math.ceil(len / STEP_LEN))
     local dx, dy = sx / n, sy / n
     local ax, ay = 0, 0

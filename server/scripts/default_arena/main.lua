@@ -23,6 +23,7 @@ local team_counts = { ["1"] = 0, ["2"] = 0 }
 
 -- Rastreamento de posições anteriores e intenções de movimento para bloquear deslize/sabonete na colisão
 local last_tick_positions = {} -- [entity_id] = { x = x, y = y }
+local last_safe_positions = {}  -- [entity_id] = { x, y, tick } último ponto com circle_free
 local player_intents = {}      -- [entity_id] = { dir_x = dir_x, dir_y = dir_y, speed = speed }
 
 local function safe_pairs(t)
@@ -52,6 +53,14 @@ end
 
 local function set_position_clamped(entity_id, x, y)
     local cx, cy = ArenaBounds.clamp_xy(x, y)
+    if not ArenaMap.circle_free(cx, cy, ArenaBounds.PLAYER_COLLIDER_RADIUS) then
+        -- Alvo em muro/abismo: desliza a partir da posição atual da entidade para
+        -- não colocá-la do outro lado de um muro fino (guarda-corpo da ponte).
+        local fx, fy
+        local pos = Loci.get_entity_position(entity_id)
+        if pos then fx, fy = get_coords(pos) end
+        cx, cy = ArenaBounds.resolve_placement(fx, fy, x, y)
+    end
     Loci.Commands.set_position(entity_id, { x = cx, y = cy })
 end
 
@@ -449,9 +458,30 @@ function on_tick(current_tick)
             local pos = Loci.get_entity_position(entity_id)
             if pos then
                 local px, py = get_coords(pos)
+
+                -- Se a posição atual já está em muro/abismo (empurrão da engine,
+                -- bodyblock ou spawn antigo), restaura o último ponto livre conhecido
+                -- antes de integrar, para o jogador não andar através das paredes.
+                local restored = false
+                if not ArenaMap.circle_free(px, py, ArenaBounds.PLAYER_COLLIDER_RADIUS) then
+                    local safe = last_safe_positions[entity_id]
+                    local sx, sy = px, py
+                    if safe and safe.tick and (current_tick - safe.tick) <= 10
+                        and ArenaMap.circle_free(safe.x, safe.y, ArenaBounds.PLAYER_COLLIDER_RADIUS) then
+                        sx, sy = safe.x, safe.y
+                    else
+                        sx, sy = ArenaMap.nearest_free(px, py, ArenaBounds.PLAYER_COLLIDER_RADIUS)
+                    end
+                    Loci.Commands.set_position(entity_id, { x = sx, y = sy })
+                    Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
+                    px, py = sx, sy
+                    restored = true
+                end
+                last_safe_positions[entity_id] = { x = px, y = py, tick = current_tick }
                 last_tick_positions[entity_id] = { x = px, y = py }
 
                 local cur_vx, cur_vy = ArenaBounds.get_current_velocity(entity_id)
+                if restored then cur_vx, cur_vy = 0, 0 end
 
                 -- Paralisia (ex.: passiva da Arya): zera velocidade residual
                 -- (caminhada sem novo input, knockback ou bodyblock) e descarta a
@@ -471,8 +501,10 @@ function on_tick(current_tick)
                 local post_x, post_y = ArenaBounds.predict_post_step_xy(entity_id, px, py, cur_vx, cur_vy)
 
                 -- Segurança do mapa: se o passo deste tick terminar dentro de muro ou abismo
-                -- (knockback, overlap de bodyblock, spawn antigo), devolve à posição livre mais próxima.
-                local safe_x, safe_y, moved = ArenaBounds.resolve_walkable(post_x, post_y)
+                -- (knockback, overlap de bodyblock, spawn antigo), desliza a partir da
+                -- posição atual em vez de teleportar para a célula livre mais próxima,
+                -- que poderia ficar do outro lado de um muro fino.
+                local safe_x, safe_y, moved = ArenaBounds.resolve_placement(px, py, post_x, post_y)
                 if moved then
                     Loci.Commands.set_position(entity_id, { x = safe_x, y = safe_y })
                     Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
@@ -495,6 +527,7 @@ function on_tick(current_tick)
             end
         else
             last_tick_positions[entity_id] = nil
+            last_safe_positions[entity_id] = nil
         end
     end
 
@@ -897,6 +930,7 @@ function on_player_leave(entity_id)
 
     player_intents[entity_id] = nil
     last_tick_positions[entity_id] = nil
+    last_safe_positions[entity_id] = nil
 
     CharacterFactory.on_entity_remove(entity_id)
     RespawnSystem.cleanup(entity_id)

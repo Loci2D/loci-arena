@@ -99,6 +99,12 @@ function respawn_system.move_to_team_spawn(entity_id, team)
         return false
     end
     LociUtil.place(entity_id, x, y)
+    -- Se o ponto de spawn cair em muro/abismo (ex.: caixa ocupando a base),
+    -- reposiciona no ponto livre mais próximo para não nascer preso.
+    if not ArenaMap.circle_free(x, y) then
+        local nx, ny = ArenaMap.nearest_free(x, y)
+        LociUtil.place(entity_id, nx, ny)
+    end
     return true
 end
 

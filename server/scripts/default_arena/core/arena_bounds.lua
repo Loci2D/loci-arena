@@ -73,6 +73,29 @@ function ArenaBounds.resolve_walkable(x, y)
     return nx, ny, true
 end
 
+--- Resolve uma posição alvo (tx, ty) que pode cair dentro de muro/abismo. Se o alvo
+--- estiver bloqueado, projeta o deslocamento a partir de (fx, fy) — posição atual
+--- presumivelmente livre — com deslize nos eixos, para que o corpo nunca seja colocado
+--- do outro lado de um muro fino (ex.: guarda-corpo da ponte). Sem origem válida,
+--- cai no ponto livre mais próximo do alvo. Retorna (x, y, adjusted).
+function ArenaBounds.resolve_placement(fx, fy, tx, ty)
+    local cx, cy = ArenaBounds.clamp_xy(tx, ty)
+    local r = ArenaBounds.PLAYER_COLLIDER_RADIUS
+    if ArenaMap.circle_free(cx, cy, r) then
+        return cx, cy, false
+    end
+    if fx and fy and ArenaMap.circle_free(fx, fy, r) then
+        local sx, sy = ArenaMap.project_step(fx, fy, cx - fx, cy - fy, r)
+        local nx, ny = fx + sx, fy + sy
+        if ArenaMap.circle_free(nx, ny, r) then
+            return nx, ny, true
+        end
+        return fx, fy, true
+    end
+    local nx, ny = ArenaMap.nearest_free(cx, cy, r)
+    return nx, ny, true
+end
+
 --- Obtém a velocidade atual da entidade no estado autoritativo do servidor (ou 0, 0 se indisponível).
 function ArenaBounds.get_current_velocity(entity_id)
     if not (Loci and Loci.get_velocity and entity_id) then
