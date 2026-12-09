@@ -59,29 +59,22 @@ return {
         })
 
         -- Impacto do slam no tick de aterrissagem, resolvido de forma autoritativa
-        local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
+        local caster_team = Loci.get_entity_property(entity_id, "team")
         DelayedCasts.schedule(current_tick + dash_duration_ticks, function()
             if TeamUtils.is_entity_dead(entity_id) then
                 return
             end
-            local nearby = Loci.get_entities_in_radius({ x = land_x, y = land_y }, skill_data.aoe_radius)
+            local nearby = TeamUtils.get_enemies(entity_id, land_x, land_y, skill_data.aoe_radius, caster_team)
             local hit_count = 0
-            if nearby then
-                local stun_until = current_tick + dash_duration_ticks + skill_data.stun_duration_ticks
-                for _, target_id in ipairs(nearby) do
-                    if target_id ~= entity_id then
-                        local target_team = Loci.get_entity_property(target_id, "team") or "2"
-                        if target_team ~= caster_team then
-                            local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
-                            if hit_result and hit_result.success and not hit_result.lethal and not TeamUtils.is_entity_dead(target_id) then
-                                Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
-                                Loci.Commands.set_property(target_id, "casting_until", "0")
-                                Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
-                            end
-                            hit_count = hit_count + 1
-                        end
-                    end
+            local stun_until = current_tick + dash_duration_ticks + skill_data.stun_duration_ticks
+            for _, target_id in ipairs(nearby) do
+                local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
+                if hit_result and hit_result.success and not hit_result.lethal and not TeamUtils.is_entity_dead(target_id) then
+                    Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
+                    Loci.Commands.set_property(target_id, "casting_until", "0")
+                    Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
                 end
+                hit_count = hit_count + 1
             end
             Loci.Log.info(string.format(
                 "[Earthquake Slam] Impacto de %s em (%.1f, %.1f) (acertou %d alvos)",

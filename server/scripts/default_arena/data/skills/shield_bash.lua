@@ -4,6 +4,7 @@
 local CombatSystem = require("core.combat_system")
 local ArenaBounds = require("core.arena_bounds")
 local CharacterFactory = require("systems.character_factory")
+local TeamUtils = require("core.team_utils")
 
 local function get_coords(pos)
     if not pos then return 0, 0 end
@@ -57,53 +58,42 @@ return {
             y = proj_vy
         })
 
-        local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
         local hit_ids = {}
         local hit_set = {}
-
-        -- Amostra o cone frontal ao longo de todo o percurso do avanço
-        local step = math.max(1.0, skill_data.aoe_radius * 0.6)
-        local d = 0
-        while d < skill_data.range do
-            local sample_x, sample_y = ArenaBounds.clamp_xy(caster_x + aim_x * d, caster_y + aim_y * d)
-            local nearby = Loci.get_entities_in_radius({ x = sample_x, y = sample_y }, skill_data.aoe_radius)
-            if nearby then
-                for _, target_id in ipairs(nearby) do
-                    if target_id ~= entity_id and not hit_set[target_id] then
-                        hit_set[target_id] = true
-                        table.insert(hit_ids, target_id)
-                    end
-                end
-            end
-            d = d + step
-        end
-
-        -- Ponto final do avanço
-        local final_x, final_y = ArenaBounds.clamp_xy(caster_x + aim_x * skill_data.range, caster_y + aim_y * skill_data.range)
-        local final_nearby = Loci.get_entities_in_radius({ x = final_x, y = final_y }, skill_data.aoe_radius)
-        if final_nearby then
-            for _, target_id in ipairs(final_nearby) do
-                if target_id ~= entity_id and not hit_set[target_id] then
+        local function add_enemies_at(x, y)
+            local enemies = TeamUtils.get_enemies(entity_id, x, y, skill_data.aoe_radius)
+            for _, target_id in ipairs(enemies) do
+                if not hit_set[target_id] then
                     hit_set[target_id] = true
                     table.insert(hit_ids, target_id)
                 end
             end
         end
 
+        -- Amostra o cone frontal ao longo de todo o percurso do avanço
+        local step = math.max(1.0, skill_data.aoe_radius * 0.6)
+        local d = 0
+        while d < skill_data.range do
+            local sample_x, sample_y = ArenaBounds.clamp_xy(caster_x + aim_x * d, caster_y + aim_y * d)
+            add_enemies_at(sample_x, sample_y)
+            d = d + step
+        end
+
+        -- Ponto final do avanço
+        local final_x, final_y = ArenaBounds.clamp_xy(caster_x + aim_x * skill_data.range, caster_y + aim_y * skill_data.range)
+        add_enemies_at(final_x, final_y)
+
         local hit_count = 0
         local stun_until = current_tick + skill_data.stun_duration_ticks
         for _, target_id in ipairs(hit_ids) do
-            local target_team = Loci.get_entity_property(target_id, "team") or "2"
-            if target_team ~= caster_team then
-                local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
-                -- Stun frontal: imobiliza e cancela conjurações ativas do alvo (apenas se sobreviveu ao golpe)
-                if hit_result and hit_result.success and not hit_result.lethal and Loci.get_entity_property(target_id, "is_dead") ~= "true" then
-                    Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
-                    Loci.Commands.set_property(target_id, "casting_until", "0")
-                    Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
-                end
-                hit_count = hit_count + 1
+            local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
+            -- Stun frontal: imobiliza e cancela conjurações ativas do alvo (apenas se sobreviveu ao golpe)
+            if hit_result and hit_result.success and not hit_result.lethal and not TeamUtils.is_entity_dead(target_id) then
+                Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
+                Loci.Commands.set_property(target_id, "casting_until", "0")
+                Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
             end
+            hit_count = hit_count + 1
         end
 
         Loci.Log.info(string.format("[Shield Bash] Executado por %s (acertou %d alvos)", tostring(entity_id), hit_count))

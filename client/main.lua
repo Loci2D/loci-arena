@@ -2638,12 +2638,13 @@ function draw_entity(ent, is_me)
     local label_y = bar_y - 14
     love.graphics.print(label, px - tw / 2, label_y)
 
-    -- Status effects (Badges V2: Stun / Desarme / Slow / Frágil / Escudo / Velocidade / Fúria / Morto)
+    -- Status effects (Badges V2: Stun / Paralisia / Desarme / Slow / Frágil / Escudo / Velocidade / Fúria / Morto)
     local cur_tick = tonumber(loci._last_state_tick) or 0
     local function is_tick_active(val)
         return val > 0 and (cur_tick == 0 or val > cur_tick)
     end
     local stunned_until = tonumber(ent.stunned_until or (ent.properties and ent.properties["stunned_until"])) or 0
+    local paralyzed_until = get_entity_prop_number(ent, "paralyzed_until")
     local disarmed_until = tonumber(ent.disarmed_until or (ent.properties and ent.properties["disarmed_until"])) or 0
     local slowed_until = tonumber(ent.slowed_until or (ent.properties and ent.properties["slowed_until"])) or 0
     local speed_boost_until = tonumber(ent.speed_boost_until or (ent.properties and ent.properties["speed_boost_until"])) or 0
@@ -2658,6 +2659,7 @@ function draw_entity(ent, is_me)
     else
         local active_badges = {}
         if is_tick_active(stunned_until) then active_badges[#active_badges + 1] = "stun" end
+        if is_tick_active(paralyzed_until) then active_badges[#active_badges + 1] = "paralyzed" end
         if is_tick_active(disarmed_until) then active_badges[#active_badges + 1] = "disarm" end
         if is_tick_active(slowed_until) then active_badges[#active_badges + 1] = "slow" end
         if fragile_val == "1" then active_badges[#active_badges + 1] = "fragile" end
@@ -2704,6 +2706,12 @@ function draw_entity(ent, is_me)
                 local txt = "* SLOW *"
                 local tw_sl = font:getWidth(txt)
                 love.graphics.print(txt, px - tw_sl / 2, text_y)
+            end
+            if is_tick_active(paralyzed_until) then
+                love.graphics.setColor(0.75, 0.55, 1.0, 0.95)
+                local txt = "* PARALISIA *"
+                local tw_p = font:getWidth(txt)
+                love.graphics.print(txt, px - tw_p / 2, text_y - 12)
             end
         end
     end

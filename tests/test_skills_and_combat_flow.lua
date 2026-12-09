@@ -358,6 +358,57 @@ run_test("slash deals physical damage once to enemies in front, sparing allies a
     assert(enemy_far.props.hp == "5000", "slash is melee: enemy beyond ~2 character heights must not be hit")
 end)
 
+run_test("TeamUtils.get_enemies normaliza times mistos e ignora sem time, projéteis e mortos", function()
+    local env = make_server_env(false)
+    local TeamUtils = require("core.team_utils")
+
+    env.spawn_entity(1, "arya", "1", 0, 0)
+    env.spawn_entity(2, "default", "1", 1, 0)   -- aliado com team numérico 1
+    env.spawn_entity(3, "default", "2", 2, 0)   -- inimigo com team numérico 2
+    env.spawn_entity(4, "default", "1", 3, 0)   -- sem team
+    env.spawn_entity(5, "default", "2", 4, 0)   -- projétil inimigo
+    env.spawn_entity(6, "default", "2", 5, 0)   -- inimigo morto
+
+    env.entities[1].props.team = "1"            -- caster com team string
+    env.entities[2].props.team = 1              -- mesmo time, tipo misto
+    env.entities[3].props.team = 2              -- time diferente, tipo misto
+    env.entities[4].props.team = nil
+    env.entities[5].entity_type = "Projectile"
+    env.entities[5].props.entity_type = "projectile"
+    env.entities[5].props.team = "2"
+    env.entities[6].props.is_dead = "true"
+
+    local enemies = TeamUtils.get_enemies(1, 0, 0, 20)
+    local enemy_set = {}
+    for _, id in ipairs(enemies) do
+        enemy_set[id] = true
+    end
+    assert(enemy_set[3] == true, "enemy with numeric team 2 must be returned")
+    assert(enemy_set[2] ~= true, "ally with numeric team 1 must be spared")
+    assert(enemy_set[4] ~= true, "entity without team must be ignored")
+    assert(enemy_set[5] ~= true, "projectile must be ignored")
+    assert(enemy_set[6] ~= true, "dead enemy must be ignored")
+    assert(#enemies == 1, "only the living enemy should be returned")
+end)
+
+run_test("skills AoE/melee usam TeamUtils.get_enemies sem fallback assimétrico de team", function()
+    local skills = {
+        "frost_nova", "shield_bash", "earthquake_slam", "whirlwind_dash",
+        "slash", "heavy_strike", "fury_reward", "meteor_strike",
+    }
+    for _, skill_name in ipairs(skills) do
+        local path = "server/scripts/default_arena/data/skills/" .. skill_name .. ".lua"
+        local f = assert(io.open(path, "rb"), "missing skill file: " .. path)
+        local src = f:read("*a")
+        f:close()
+        assert(src:find('require%("core%.team_utils"%)') ~= nil, skill_name .. " must require core.team_utils")
+        assert(src:find("TeamUtils.get_enemies") ~= nil, skill_name .. " must use TeamUtils.get_enemies")
+        assert(src:find("target_team") == nil, skill_name .. " must not compare target_team manually")
+        assert(src:find('or%s+"1"') == nil, skill_name .. " must not use asymmetric team fallback or \"1\"")
+        assert(src:find('or%s+"2"') == nil, skill_name .. " must not use asymmetric team fallback or \"2\"")
+    end
+end)
+
 run_test("fireball spawns authoritative Projectile entity, travels across ticks, deals magical AoE damage and spares allies", function()
     local env = make_server_env(false)
     local CF = env.CharacterFactory

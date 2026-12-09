@@ -1106,7 +1106,18 @@ my_ent.properties.slow_multiplier = 1.0
 reset_draw_captures()
 love.draw()
 assert(not contains_text(captured_prints, "* SLOW *"), "* SLOW * indicator must clear once slow expires")
-print("  -> Passed: Slow CC visual feedback, floor zone rendering, and local prediction verified.")
+
+-- Paralisia da Arya deve aparecer acima da cabeça enquanto paralyzed_until estiver ativo
+my_ent.properties.paralyzed_until = 320
+reset_draw_captures()
+love.draw()
+assert(contains_text(captured_prints, "* PARALISIA *"), "Entity with active paralyzed_until must render * PARALISIA * above head")
+
+my_ent.properties.paralyzed_until = 0
+reset_draw_captures()
+love.draw()
+assert(not contains_text(captured_prints, "* PARALISIA *"), "* PARALISIA * indicator must clear once paralysis expires")
+print("  -> Passed: Slow/Paralysis CC visual feedback, floor zone rendering, and local prediction verified.")
 
 -- ============================================================================
 -- Test 13: Local Player Death Clears Velocity & Reconciliation Drift (Card #116)

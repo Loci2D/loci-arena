@@ -1,6 +1,7 @@
 -- Slash Skill Data
 -- Habilidade corpo-a-corpo em área frontal com dano físico
 local CombatSystem = require("core.combat_system")
+local TeamUtils = require("core.team_utils")
 
 local function get_coords(pos)
     if not pos then return 0, 0 end
@@ -38,7 +39,6 @@ return {
         local pos = Loci.get_entity_position(entity_id)
         local caster_x, caster_y = get_coords(pos)
 
-        local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
         local hit_ids = {}
         local hit_set = {}
         local sample_points = {}
@@ -58,24 +58,19 @@ return {
         end
 
         for _, pt in ipairs(sample_points) do
-            local nearby = Loci.get_entities_in_radius(pt, skill_data.aoe_radius)
-            if nearby then
-                for _, target_id in ipairs(nearby) do
-                    if target_id ~= entity_id and not hit_set[target_id] then
-                        hit_set[target_id] = true
-                        table.insert(hit_ids, target_id)
-                    end
+            local enemies = TeamUtils.get_enemies(entity_id, pt.x, pt.y, skill_data.aoe_radius)
+            for _, target_id in ipairs(enemies) do
+                if not hit_set[target_id] then
+                    hit_set[target_id] = true
+                    table.insert(hit_ids, target_id)
                 end
             end
         end
 
         local hit_count = 0
         for _, target_id in ipairs(hit_ids) do
-            local target_team = Loci.get_entity_property(target_id, "team") or "2"
-            if target_team ~= caster_team then
-                CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
-                hit_count = hit_count + 1
-            end
+            CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
+            hit_count = hit_count + 1
         end
 
         Loci.Log.info(string.format("[Slash] Executado por %s (acertou %d alvos)", tostring(entity_id), hit_count))

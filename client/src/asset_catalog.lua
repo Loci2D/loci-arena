@@ -74,8 +74,9 @@ AssetCatalog.CURATED_V2_VARIANTS = {
     icon_aegis_barrier      = "v1",
     icon_gravity_surge      = "v0",
     icon_bastion_overload   = "v0",
-    -- UI Status Badges (8)
+    -- UI Status Badges (9)
     badge_stun              = "v1",
+    badge_paralyzed         = "v0",
     badge_slow              = "v3",
     badge_fragile           = "v3",
     badge_disarm            = "v2",
@@ -156,8 +157,9 @@ AssetCatalog.ALL_ASSET_PATHS = {
     "assets/ui/skill_icons/aegis_barrier.png",
     "assets/ui/skill_icons/gravity_surge.png",
     "assets/ui/skill_icons/bastion_overload.png",
-    -- UI Status Badges (8)
+    -- UI Status Badges (9)
     "assets/ui/status_badges/stun.png",
+    "assets/ui/status_badges/paralyzed.png",
     "assets/ui/status_badges/slow.png",
     "assets/ui/status_badges/fragile.png",
     "assets/ui/status_badges/disarm.png",

@@ -3,6 +3,7 @@
 -- e Stun curto em todos os inimigos próximos, repelindo quem tenta encurtar distância.
 local CombatSystem = require("core.combat_system")
 local CharacterFactory = require("systems.character_factory")
+local TeamUtils = require("core.team_utils")
 
 local function get_coords(pos)
     if not pos then return 0, 0 end
@@ -31,27 +32,19 @@ return {
         local pos = Loci.get_entity_position(entity_id)
         local caster_x, caster_y = get_coords(pos)
 
-        local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
         local current_tick = CharacterFactory.get_current_tick()
         local stun_until = current_tick + skill_data.stun_duration_ticks
 
-        local nearby = Loci.get_entities_in_radius({ x = caster_x, y = caster_y }, skill_data.aoe_radius)
+        local nearby = TeamUtils.get_enemies(entity_id, caster_x, caster_y, skill_data.aoe_radius)
         local hit_count = 0
-        if nearby then
-            for _, target_id in ipairs(nearby) do
-                if target_id ~= entity_id then
-                    local target_team = Loci.get_entity_property(target_id, "team") or "2"
-                    if target_team ~= caster_team then
-                        local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
-                        if hit_result and hit_result.success and not hit_result.lethal and Loci.get_entity_property(target_id, "is_dead") ~= "true" then
-                            Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
-                            Loci.Commands.set_property(target_id, "casting_until", "0")
-                            Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
-                        end
-                        hit_count = hit_count + 1
-                    end
-                end
+        for _, target_id in ipairs(nearby) do
+            local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
+            if hit_result and hit_result.success and not hit_result.lethal and not TeamUtils.is_entity_dead(target_id) then
+                Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
+                Loci.Commands.set_property(target_id, "casting_until", "0")
+                Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
             end
+            hit_count = hit_count + 1
         end
 
         Loci.Log.info(string.format("[Frost Nova] Executada por %s (acertou %d alvos)", tostring(entity_id), hit_count))
