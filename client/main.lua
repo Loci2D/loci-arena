@@ -2147,48 +2147,75 @@ function love.draw()
                     local aim_length = max_aim_length * dist_ratio
                     local end_x = player_x + aim_dx * aim_length
                     local end_y = player_y + aim_dy * aim_length
+                    local cone_half = SkillRanges.half_angle(aim_skill)
 
-                    -- Linha de mira no chão (vermelho se cancelado, amarelo se aiming)
-                    if aim_length > 0 then
+                    if cone_half then
+                        -- Hitbox em leque (ex.: fury_reward): desenha o setor cônico real
+                        -- no plano do chão (pés do personagem), fiel ao teste do servidor.
+                        local ground_x = my_entity.x * VISUAL_SCALE
+                        local ground_y = my_entity.y * VISUAL_SCALE
+                        local sector_r = skill_range_world * VISUAL_SCALE
+                        local sector_angle = math.atan2(aim_dy, aim_dx)
+                        local a0 = sector_angle - cone_half
+                        local a1 = sector_angle + cone_half
                         if is_cancelled then
-                            love.graphics.setColor(1.0, 0.2, 0.2, 0.6)
+                            love.graphics.setColor(1.0, 0.2, 0.2, 0.22)
                         else
-                            love.graphics.setColor(1.0, 1.0, 0.3, 0.6)
+                            love.graphics.setColor(1.0, 1.0, 0.3, 0.22)
                         end
-                        love.graphics.setLineWidth(3)
-                        love.graphics.line(player_x, player_y, end_x, end_y)
-                    end
-
-                    -- Círculo no final (indicando o alcance ou área de impacto)
-                    local circle_radius = SkillRanges.aoe(aim_skill, 1) * VISUAL_SCALE -- raio real da AoE
-                    if is_cancelled then
-                        love.graphics.setColor(1.0, 0.2, 0.2, 0.3)
-                        love.graphics.circle("fill", end_x, end_y, circle_radius)
-                        love.graphics.setColor(1.0, 0.2, 0.2, 0.8)
+                        love.graphics.arc("fill", "pie", ground_x, ground_y, sector_r, a0, a1)
+                        if is_cancelled then
+                            love.graphics.setColor(1.0, 0.2, 0.2, 0.85)
+                        else
+                            love.graphics.setColor(1.0, 1.0, 0.3, 0.85)
+                        end
+                        love.graphics.setLineWidth(2)
+                        love.graphics.arc("line", "open", ground_x, ground_y, sector_r, a0, a1)
+                        love.graphics.line(ground_x, ground_y, ground_x + math.cos(a0) * sector_r, ground_y + math.sin(a0) * sector_r)
+                        love.graphics.line(ground_x, ground_y, ground_x + math.cos(a1) * sector_r, ground_y + math.sin(a1) * sector_r)
                     else
-                        love.graphics.setColor(1.0, 1.0, 0.3, 0.3)
-                        love.graphics.circle("fill", end_x, end_y, circle_radius)
-                        love.graphics.setColor(1.0, 1.0, 0.3, 0.8)
-                    end
-                    love.graphics.circle("line", end_x, end_y, circle_radius)
-
-                    -- Pequeno triângulo na direção (apenas para habilidades direcionadas com range > 0)
-                    if aim_length > 0 then
-                        local arrow_size = 15
-                        local angle = math.atan2(aim_dy, aim_dx)
-                        if is_cancelled then
-                            love.graphics.setColor(1.0, 0.2, 0.2, 0.9)
-                        else
-                            love.graphics.setColor(1.0, 1.0, 0.3, 0.9)
+                        -- Linha de mira no chão (vermelho se cancelado, amarelo se aiming)
+                        if aim_length > 0 then
+                            if is_cancelled then
+                                love.graphics.setColor(1.0, 0.2, 0.2, 0.6)
+                            else
+                                love.graphics.setColor(1.0, 1.0, 0.3, 0.6)
+                            end
+                            love.graphics.setLineWidth(3)
+                            love.graphics.line(player_x, player_y, end_x, end_y)
                         end
-                        love.graphics.polygon("fill",
-                            end_x,
-                            end_y,
-                            end_x - math.cos(angle - 0.4) * arrow_size,
-                            end_y - math.sin(angle - 0.4) * arrow_size,
-                            end_x - math.cos(angle + 0.4) * arrow_size,
-                            end_y - math.sin(angle + 0.4) * arrow_size
-                        )
+
+                        -- Círculo no final (indicando o alcance ou área de impacto)
+                        local circle_radius = SkillRanges.aoe(aim_skill, 1) * VISUAL_SCALE -- raio real da AoE
+                        if is_cancelled then
+                            love.graphics.setColor(1.0, 0.2, 0.2, 0.3)
+                            love.graphics.circle("fill", end_x, end_y, circle_radius)
+                            love.graphics.setColor(1.0, 0.2, 0.2, 0.8)
+                        else
+                            love.graphics.setColor(1.0, 1.0, 0.3, 0.3)
+                            love.graphics.circle("fill", end_x, end_y, circle_radius)
+                            love.graphics.setColor(1.0, 1.0, 0.3, 0.8)
+                        end
+                        love.graphics.circle("line", end_x, end_y, circle_radius)
+
+                        -- Pequeno triângulo na direção (apenas para habilidades direcionadas com range > 0)
+                        if aim_length > 0 then
+                            local arrow_size = 15
+                            local angle = math.atan2(aim_dy, aim_dx)
+                            if is_cancelled then
+                                love.graphics.setColor(1.0, 0.2, 0.2, 0.9)
+                            else
+                                love.graphics.setColor(1.0, 1.0, 0.3, 0.9)
+                            end
+                            love.graphics.polygon("fill",
+                                end_x,
+                                end_y,
+                                end_x - math.cos(angle - 0.4) * arrow_size,
+                                end_y - math.sin(angle - 0.4) * arrow_size,
+                                end_x - math.cos(angle + 0.4) * arrow_size,
+                                end_y - math.sin(angle + 0.4) * arrow_size
+                            )
+                        end
                     end
                     love.graphics.setLineWidth(1)
                 end

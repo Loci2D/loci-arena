@@ -7,6 +7,7 @@
 --   self        área em volta do conjurador (range 0, ex.: Nova de Gelo)
 --   ground      área no ponto mirado (conjurador + direção * alcance * força da mira)
 --   dash        rastro de círculos ao longo do avanço
+--   cone        leque frontal (conjurador -> direção * alcance, semi-ângulo do skill)
 --   melee       golpe na frente do personagem (padrão)
 --
 -- O formato vem de SHAPES quando a habilidade está listada; se não estiver, é deduzido dos
@@ -17,7 +18,8 @@ local SkillAreas = {}
 
 SkillAreas.SHAPES = {
     arrow_rain = "ground", earthquake_slam = "ground", meteor_strike = "ground",
-    gravity_surge = "ground", fury_reward = "ground",
+    gravity_surge = "ground",
+    fury_reward = "cone",
     whirlwind_dash = "dash", shield_bash = "dash",
 }
 
@@ -26,6 +28,7 @@ SkillAreas.MELEE_MAX_REACH = 8    -- u: centro do golpe corpo a corpo, no máxim
 SkillAreas.MELEE_EXTRA_RADIUS = 1 -- u
 SkillAreas.DASH_STEP = 4          -- u entre os círculos do rastro
 SkillAreas.DASH_RADIUS_RATIO = 0.6
+SkillAreas.CONE_STEP = 4          -- u entre os círculos do leque
 
 --- Formato da área da habilidade (ver o topo do arquivo).
 function SkillAreas.shape_of(skill_name, skill)
@@ -68,6 +71,24 @@ function SkillAreas.circles(skill_name, skill, x, y, aim_x, aim_y)
         local trail_r = math.max(aoe * SkillAreas.DASH_RADIUS_RATIO, SkillAreas.MIN_RADIUS)
         for d = 0, range, SkillAreas.DASH_STEP do
             out[#out + 1] = { x = x + ux * d, y = y + uy * d, r = trail_r }
+        end
+        return out
+    elseif shape == "cone" then
+        -- Aproxima o setor cônico por discos cujo raio é a semi-largura do cone
+        -- naquela distância (d * tan(half_angle)); o círculo central cobre o corpo a corpo.
+        local half = math.rad(tonumber(skill.cone_half_angle_deg) or 60)
+        local tan_half = math.tan(half)
+        local out = { { x = x, y = y, r = math.max(aoe, SkillAreas.MIN_RADIUS) } }
+        local last_d = 0
+        for d = SkillAreas.CONE_STEP, range, SkillAreas.CONE_STEP do
+            local half_w = math.max(d * tan_half, SkillAreas.MIN_RADIUS)
+            out[#out + 1] = { x = x + ux * d, y = y + uy * d, r = half_w }
+            last_d = d
+        end
+        if last_d < range then
+            local d = range
+            local half_w = math.max(d * tan_half, SkillAreas.MIN_RADIUS)
+            out[#out + 1] = { x = x + ux * d, y = y + uy * d, r = half_w }
         end
         return out
     end

@@ -19,9 +19,10 @@ return {
     cooldown = 150, -- 5.0s a 30Hz (em 1v1/sem aliados; em times é ativado pela passiva de morte de aliado)
     cast_lock_ticks = 24, -- 0.8s a 30Hz: enraíza durante o golpe (duração da animação Habilidade_2)
     range = 24.0,      -- unidades do mundo (~3 alturas de personagem)
+    cone_half_angle_deg = 60, -- semi-ângulo do arco frontal (cone de 120° centrado na mira)
     damage = 750,
     damage_type = CombatSystem.DamageType.PHYSICAL,
-    aoe_radius = 9.0,  -- unidades do mundo
+    aoe_radius = 9.0,  -- unidades do mundo (raio do estouro visual/fallback; a hitbox real é o setor cônico)
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data)
         local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
@@ -61,22 +62,40 @@ return {
         local pos = Loci.get_entity_position(entity_id)
         local caster_x, caster_y = get_coords(pos)
 
+        -- Hitbox: setor cônico frontal (arco de corte) centrado na mira.
+        -- Candidatos são todos os corpos dentro do alcance; o filtro angular usa o
+        -- semi-ângulo do cone acrescido da folga do raio do corpo do alvo
+        -- (aresta do sprite conta como acerto — ver docs/scale-and-hitbox-convention.md).
+        local body_radius = 2.0 -- PLAYER_COLLIDER_RADIUS
+        local half_angle = math.rad(tonumber(skill_data.cone_half_angle_deg) or 60)
+        local reach = skill_data.range + body_radius
+
+        local nearby = Loci.get_entities_in_radius({ x = caster_x, y = caster_y }, reach)
         local hit_ids = {}
         local hit_set = {}
 
-        -- Testar na área corpo-a-corpo e no ponto focal de impacto da onda de choque
-        local test_points = {
-            { x = caster_x + aim_x * (skill_data.range * 0.2), y = caster_y + aim_y * (skill_data.range * 0.2) },
-            { x = caster_x + aim_x * (skill_data.range * 0.5), y = caster_y + aim_y * (skill_data.range * 0.5) }
-        }
+        if nearby then
+            for _, target_id in ipairs(nearby) do
+                if target_id ~= entity_id and not hit_set[target_id] then
+                    local tpos = Loci.get_entity_position(target_id)
+                    if tpos then
+                        local tx, ty = get_coords(tpos)
+                        local dx, dy = tx - caster_x, ty - caster_y
+                        local dist = math.sqrt(dx * dx + dy * dy)
 
-        for _, pt in ipairs(test_points) do
-            local nearby = Loci.get_entities_in_radius(pt, skill_data.aoe_radius)
-            if nearby then
-                for _, target_id in ipairs(nearby) do
-                    if target_id ~= entity_id and not hit_set[target_id] then
-                        hit_set[target_id] = true
-                        table.insert(hit_ids, target_id)
+                        local inside = false
+                        if dist <= body_radius then
+                            inside = true -- corpo encostado: contato corpo a corpo sempre acerta
+                        elseif dist <= reach then
+                            local cos_a = (dx * aim_x + dy * aim_y) / dist
+                            local body_slack = math.asin(math.min(1.0, body_radius / dist))
+                            inside = cos_a >= math.cos(math.min(math.pi, half_angle + body_slack))
+                        end
+
+                        if inside then
+                            hit_set[target_id] = true
+                            table.insert(hit_ids, target_id)
+                        end
                     end
                 end
             end

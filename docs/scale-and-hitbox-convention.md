@@ -49,7 +49,7 @@ Todas as skills são definidas diretamente em unidades do mundo nos arquivos `se
 | Skill | `range` | `aoe_radius` | Amostragem / Impacto no Servidor | Alcance Efetivo Frontal | Proporção (vs. `8.0u`) |
 | :--- | :---: | :---: | :--- | :---: | :---: |
 | `slash` | `16.0u` (`128px`) | `7.0u` (`56px`) | `0.25*r` (`4.0u`) e `0.5*r` (`8.0u`) | `15.0u` (`120px`) | `1.88×` |
-| `fury_reward` | `24.0u` (`192px`) | `9.0u` (`72px`) | `0.2*r` (`4.8u`) e `0.5*r` (`12.0u`) | `21.0u` (`168px`) | `2.63×` |
+| `fury_reward` | `24.0u` (`192px`) | `9.0u` (`72px`) | Setor cônico: semi-ângulo `60°` + folga do corpo (`asin(2u/dist)`) | `24.0u` (`192px`) + arco de `120°` | `3.00×` |
 | `whirlwind_dash` | `40.0u` (`320px`) | `10.0u` (`80px`) | Varredura `d = 0..40.0u` (`6` ticks) | `50.0u` (`400px`) | `5.00×` (dash) |
 | `blade_throw` | `56.0u` (`448px`) | `8.0u` (`64px`) | Projétil raio `1.5u` de `d = 2.0..56.0u` | `64.0u` (`512px`) | `7.00×` (projétil) |
 | `fireball` | `64.0u` (`512px`) | `9.0u` (`72px`) | Explosão centrada em `0.7*r` (`44.8u`) | `53.8u` (`430.4px`) | `5.60×` (centro) |

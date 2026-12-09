@@ -279,9 +279,17 @@ run_test("SkillRanges parses the server property, ignores malformed entries and 
 
     -- parse(): vazio/nil/lixo nunca quebra e entradas inválidas são descartadas
     assert(next(SkillRanges.parse("")) == nil and next(SkillRanges.parse(nil)) == nil, "empty -> {}")
-    local bad = SkillRanges.parse("bad,x=1,y=a:b,z=-1:2,w=1:2:3,ok=5:2")
+    local bad = SkillRanges.parse("bad,x=1,y=a:b,z=-1:2,w=1:2:3:4,ok=5:2")
     assert(bad.bad == nil and bad.x == nil and bad.y == nil and bad.z == nil and bad.w == nil, "malformed entries dropped")
     assert(bad.ok and bad.ok.range == 5 and bad.ok.aoe == 2, "valid entry kept next to malformed ones")
+
+    -- parse(): terceiro campo opcional = semi-ângulo do cone em graus (hitbox em leque)
+    local cone = SkillRanges.parse("fury_reward=24:9:60")
+    assert_near(cone.fury_reward.range, 24, 1e-9, "cone range")
+    assert_near(cone.fury_reward.aoe, 9, 1e-9, "cone aoe")
+    assert_near(cone.fury_reward.half_angle_deg, 60, 1e-9, "cone half_angle_deg")
+    assert(SkillRanges.parse("fury_reward=24:9:200").fury_reward == nil, "half-angle >= 180 dropped")
+    assert(SkillRanges.parse("fury_reward=24:9:0").fury_reward == nil, "half-angle 0 dropped")
 
     -- Sem nada publicado: usa os padrões embutidos (todas as skills com alcance)
     SkillRanges.reset()
@@ -291,6 +299,13 @@ run_test("SkillRanges parses the server property, ignores malformed entries and 
     end
     assert(SkillRanges.range("unknown_skill") == nil, "unknown skill has no default")
     assert(SkillRanges.range("unknown_skill", 12) == 12, "explicit fallback is returned for unknown skill")
+
+    -- half_angle(): só habilidades em leque retornam semi-ângulo (em radianos)
+    assert_near(SkillRanges.half_angle("fury_reward"), math.rad(60), 1e-9, "default cone half-angle for fury_reward")
+    assert(SkillRanges.half_angle("slash") == nil, "non-cone skill has no half-angle")
+    SkillRanges.update("fury_reward=30:8:45")
+    assert_near(SkillRanges.half_angle("fury_reward"), math.rad(45), 1e-9, "published cone half-angle overrides default")
+    SkillRanges.reset()
 
     -- update(): o valor publicado pelo servidor vence o padrão; lixo posterior não apaga o que já valia
     local default_slash = SkillRanges.range("slash")
