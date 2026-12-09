@@ -44,8 +44,8 @@ EOF
 
 ensure_engine_binary() {
     local expected_ver installed_ver
-    expected_ver="$(cat "$ROOT_DIR/.loci2d-version" 2>/dev/null | tr -d '[:space:]')"
-    installed_ver="$(cat "$ROOT_DIR/bin/loci2d.version" 2>/dev/null | tr -d '[:space:]')"
+    expected_ver="$(cat "$ROOT_DIR/.loci2d-version" 2>/dev/null | tr -d '[:space:]' || true)"
+    installed_ver="$(cat "$ROOT_DIR/bin/loci2d.version" 2>/dev/null | tr -d '[:space:]' || true)"
 
     if [ ! -f "$BIN_PATH" ] || [ "$installed_ver" != "$expected_ver" ]; then
         echo "loci2d binary missing or outdated (${installed_ver:-none} != ${expected_ver}). Running setup..."
