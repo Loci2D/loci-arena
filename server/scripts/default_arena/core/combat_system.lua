@@ -72,7 +72,13 @@ CombatSystem.CONST = {
     CRIT_CHANCE_BASE = 0.0,        -- Crítico aleatório base zerado (reservado para futuros itens/skills)
     CRIT_MULTIPLIER = 2.25,        -- Dano x 2.25 quando crita
     FRAGILITY_MULT = 1.30,         -- 30% a mais de dano se o alvo for "Frágil"
-    VISUAL_SCALE = 8               -- Escala do cliente (8 pixels = 1 unidade/metro no mundo)
+    VISUAL_SCALE = 8,              -- Escala do cliente (8 pixels = 1 unidade/metro no mundo)
+    -- Passiva da Arya (luto por baixa aliada): 90 ticks = 3s a 30Hz de paralisia
+    -- + invulnerabilidade; a Fúria dura mais FURY_DURATION_TICKS após o fim do luto.
+    FURY_GRIEF_TICKS = 90,
+    FURY_DURATION_TICKS = 240,     -- 8s úteis de Fúria pós-luto
+    FURY_SPEED_MULT = 1.2,         -- +20% velocidade de movimento durante a Fúria
+    FURY_DAMAGE_MULT = 1.2,        -- +20% dano durante a Fúria
 }
 
 -- Tipos de Dano Suportados
@@ -218,6 +224,23 @@ function CombatSystem.get_slow_multiplier(entity_id, current_tick)
     return mult
 end
 
+-- Invulnerabilidade total (ex.: luto da Arya): bloqueia dano e novos CCs.
+function CombatSystem.is_invulnerable(entity_id, current_tick)
+    if not (entity_id and Loci and Loci.get_entity_property) then return false end
+    local until_tick = tonumber(Loci.get_entity_property(entity_id, "invulnerable_until")) or 0
+    return until_tick > resolve_current_tick(current_tick)
+end
+
+-- Fúria ativa somente dentro da janela autoritativa fury_until (o flag
+-- fury_active é limpo automaticamente no CharacterFactory.update_tick).
+function CombatSystem.is_fury_active(entity_id, current_tick)
+    if not (entity_id and Loci and Loci.get_entity_property) then return false end
+    local flag = Loci.get_entity_property(entity_id, "fury_active")
+    if flag ~= "true" and flag ~= true then return false end
+    local until_tick = tonumber(Loci.get_entity_property(entity_id, "fury_until")) or 0
+    return until_tick > resolve_current_tick(current_tick)
+end
+
 -- Aplica desaceleração (Slow CC) e reduz imediatamente a velocidade caso a entidade esteja em movimento
 function CombatSystem.apply_slow(entity_id, slow_multiplier, duration_ticks, current_tick)
     if not entity_id then return false end
@@ -232,6 +255,11 @@ function CombatSystem.apply_slow(entity_id, slow_multiplier, duration_ticks, cur
     end
     local hp_raw = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "hp")
     if (hp_raw ~= nil or pending_hp[entity_id] ~= nil) and CombatSystem.get_effective_hp(entity_id, current_tick) <= 0 then
+        return false
+    end
+
+    -- Alvo invulnerável (ex.: Arya em luto) não recebe novos CCs
+    if CombatSystem.is_invulnerable(entity_id, resolve_current_tick(current_tick)) then
         return false
     end
 
@@ -367,6 +395,11 @@ function CombatSystem.process_hit(attacker_id, target_id, base_damage, dmg_type,
         return { success = false, reason = "target_dead" }
     end
 
+    -- 1.5. Alvo invulnerável (ex.: Arya em luto) não sofre dano de nenhum tipo
+    if CombatSystem.is_invulnerable(target_id) then
+        return { success = false, reason = "invulnerable" }
+    end
+
     -- 2. Identificar qual Defesa usar
     local def = 0
     if dmg_type == CombatSystem.DamageType.PHYSICAL then
@@ -387,6 +420,11 @@ function CombatSystem.process_hit(attacker_id, target_id, base_damage, dmg_type,
     -- 3. Calcular Dano Mitigado
     local mitigation = CombatSystem.calculate_mitigation(def)
     local final_damage = base_damage * (1 - mitigation)
+
+    -- 3.5. Buff de dano da Fúria (ex.: Arya): +FURY_DAMAGE_MULT enquanto a janela estiver ativa
+    if CombatSystem.is_fury_active(attacker_id) then
+        final_damage = final_damage * CombatSystem.CONST.FURY_DAMAGE_MULT
+    end
 
     -- 4. Processar Crítico (determinístico via force_crit ou RNG quando CRIT_CHANCE_BASE > 0)
     local crit_chance = CombatSystem.CONST.CRIT_CHANCE_BASE or 0

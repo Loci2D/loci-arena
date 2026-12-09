@@ -246,6 +246,7 @@ function ActionButton.new(config)
     self.cooldown_remaining = 0
     self.cooldown_duration = 0
     self.locked_reason = nil
+    self.buff_remaining = 0 -- segundos restantes de buff temporário (ex.: Fúria da Arya)
     return self
 end
 
@@ -546,6 +547,20 @@ function ActionButton:draw()
             local tw = font:getWidth(label)
             love.graphics.print(label, self.center_x - tw / 2, self.center_y - fh / 2)
         end
+    end
+
+    -- Timer regressivo de buff temporário (ex.: Fúria da Arya) sobre o topo do botão
+    if self.buff_remaining and self.buff_remaining > 0 then
+        local font = love.graphics.getFont()
+        local fh = font and font:getHeight() or 14
+        local btxt = string.format("%.1fs", self.buff_remaining)
+        local bw = font and font:getWidth(btxt) or 20
+        local bx = self.center_x - bw / 2
+        local by = self.center_y - (self.config.radius or 50) * 0.80
+        love.graphics.setColor(0, 0, 0, 0.85)
+        love.graphics.print(btxt, bx + 1, by + 1)
+        love.graphics.setColor(1.0, 0.72, 0.25, 1.0)
+        love.graphics.print(btxt, bx, by)
     end
 
     -- Indicador visual de arrasto (quando aiming)
@@ -893,6 +908,9 @@ function VirtualJoystick.sync_skill_slot(slot, state)
         btn.cooldown_remaining = math.max(0, state.cooldown_remaining)
     end
     btn.locked_reason = state.locked_reason
+    if type(state.buff_remaining) == "number" then
+        btn.buff_remaining = math.max(0, state.buff_remaining)
+    end
 
     if not btn.enabled or (btn.cooldown_remaining and btn.cooldown_remaining > 0) or (btn.locked_reason and btn.locked_reason ~= "") then
         btn.is_aiming = false
@@ -916,6 +934,7 @@ function VirtualJoystick.get_skill_state(slot)
         cooldown_remaining = btn.cooldown_remaining,
         cooldown_duration = btn.cooldown_duration,
         locked_reason = btn.locked_reason,
+        buff_remaining = btn.buff_remaining,
     }
 end
 
@@ -925,6 +944,7 @@ function VirtualJoystick.reset_cooldowns()
         btn.cooldown_remaining = 0
         btn.cooldown_duration = 0
         btn.locked_reason = nil
+        btn.buff_remaining = 0
     end
 end
 
@@ -959,6 +979,7 @@ function VirtualJoystick.reset()
         btn.cooldown_remaining = 0
         btn.cooldown_duration = 0
         btn.locked_reason = nil
+        btn.buff_remaining = 0
     end
     VirtualJoystick.release_events = nil
     hud_events = nil

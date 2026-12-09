@@ -141,6 +141,18 @@ function CharacterFactory.update_tick(tick)
                 Loci.Commands.set_property(entity_id, "fragile", "0")
                 Loci.Commands.set_property(entity_id, "fragile_until", "0")
             end
+
+            local invulnerable_until = tonumber(Loci.get_entity_property(entity_id, "invulnerable_until")) or 0
+            if invulnerable_until > 0 and current_tick >= invulnerable_until then
+                Loci.Commands.set_property(entity_id, "invulnerable_until", "0")
+            end
+
+            -- Fúria da Arya: expirar fury_until desativa fury_active e os buffs
+            local fury_until = tonumber(Loci.get_entity_property(entity_id, "fury_until")) or 0
+            if fury_until > 0 and current_tick >= fury_until then
+                Loci.Commands.set_property(entity_id, "fury_until", "0")
+                Loci.Commands.set_property(entity_id, "fury_active", "false")
+            end
         end
     end
 end
@@ -266,6 +278,8 @@ function CharacterFactory.create_character(entity_id, character_name)
     Loci.Commands.set_property(entity_id, "fragile", "0")
     Loci.Commands.set_property(entity_id, "fragile_until", "0")
     Loci.Commands.set_property(entity_id, "fury_active", "false")
+    Loci.Commands.set_property(entity_id, "fury_until", "0")
+    Loci.Commands.set_property(entity_id, "invulnerable_until", "0")
 
     -- 3. Lista de habilidades
     local skills_list = char_data.skills or {}
@@ -326,8 +340,13 @@ function CharacterFactory.on_entity_die(dead_entity_id)
             
             -- Passiva da Arya: Protetora Tática / Adrenalina
             if string.lower(char_name or "") == "arya" and team and team == dead_team then
-                -- 3 segundos de paralisia = 90 ticks
-                Loci.Commands.set_property(entity_id, "paralyzed_until", tostring(current_tick + 90))
+                -- Luto de 3s: paralisia + invulnerabilidade total (90 ticks a 30Hz).
+                -- Uma nova baixa aliada reinicia o luto e renova a janela da Fúria.
+                local grief_end = current_tick + CombatSystem.CONST.FURY_GRIEF_TICKS
+                Loci.Commands.set_property(entity_id, "paralyzed_until", tostring(grief_end))
+                Loci.Commands.set_property(entity_id, "invulnerable_until", tostring(grief_end))
+                Loci.Commands.set_property(entity_id, "fury_until",
+                    tostring(current_tick + CombatSystem.CONST.FURY_GRIEF_TICKS + CombatSystem.CONST.FURY_DURATION_TICKS))
                 -- Zera velocidade residual (caminhada ou knockback) para a Arya
                 -- não deslizar pelo mapa durante a animação de paralisia.
                 -- Dash em andamento é preservado (ex.: puxão do gravity_surge usa

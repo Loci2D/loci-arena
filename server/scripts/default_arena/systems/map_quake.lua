@@ -222,7 +222,8 @@ local function wave(current_tick, ids, is_alive)
     local until_tick = current_tick + MapQuake.STUN_TICKS
     for _, id in ipairs(ids) do
         if is_alive(id) and not is_airborne(id, current_tick)
-            and LociUtil.get_number(id, "stunned_until", 0) < until_tick then
+            and LociUtil.get_number(id, "stunned_until", 0) < until_tick
+            and not CombatSystem.is_invulnerable(id, current_tick) then
             LociUtil.set_prop(id, "stunned_until", tostring(until_tick))
             LociUtil.set_prop(id, "casting_until", "0")
             LociUtil.stop(id)

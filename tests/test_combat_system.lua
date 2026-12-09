@@ -365,6 +365,64 @@ run_test("apply_slow reduces moving velocity immediately, avoids compounding on 
     assert(CS.apply_slow(1, 0.5, 60, 30) == false, "dead entity cannot be slowed")
 end)
 
+run_test("process_hit blocks invulnerable targets entirely and apply_slow rejects them", function()
+    local env = make_env()
+    local CS = env.CombatSystem
+    local CF = env.CharacterFactory
+
+    CS.init_entity(1, 5000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+
+    -- Alvo invulnerável até o tick 100: nenhum dano (nem TRUE) e nenhum slow
+    env.props[2].invulnerable_until = "100"
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 500, CS.DamageType.TRUE, true)
+        assert(r.success == false and r.reason == "invulnerable")
+    end)
+    assert(env.props[2].hp == "5000", "invulnerable target must not lose hp")
+    assert(CS.apply_slow(2, 0.5, 60, 0) == false, "invulnerable target cannot be slowed")
+    assert(env.props[2].slowed_until == nil or env.props[2].slowed_until == "0")
+
+    -- No tick 100 a invulnerabilidade expira: dano e slow voltam a funcionar
+    CF.update_tick(100)
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 100, CS.DamageType.TRUE, false)
+        assert(r.success == true and r.damage_dealt == 100)
+    end)
+    assert(CS.apply_slow(2, 0.5, 60, 100) == true)
+end)
+
+run_test("process_hit applies +20% fury damage buff only inside fury_until window", function()
+    local env = make_env()
+    local CS = env.CombatSystem
+    local CF = env.CharacterFactory
+
+    CS.init_entity(1, 5000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+
+    -- Atacante com Fúria ativa e janela válida (fury_until=200, tick atual 0)
+    env.props[1].fury_active = "true"
+    env.props[1].fury_until = "200"
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 100, CS.DamageType.TRUE, false)
+        assert_near(r.damage_dealt, 120, 1e-6, "fury must add +20% damage")
+    end)
+
+    -- Fora da janela (tick 200) o buff não se aplica
+    CF.update_tick(200)
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 100, CS.DamageType.TRUE, false)
+        assert_near(r.damage_dealt, 100, 1e-6, "expired fury must not buff damage")
+    end)
+
+    -- Flag sem janela (fury_until=0, ex.: estado inconsistente) também não buffa
+    env.props[1].fury_until = "0"
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 100, CS.DamageType.TRUE, false)
+        assert_near(r.damage_dealt, 100, 1e-6, "fury without fury_until must not buff")
+    end)
+end)
+
 run_test("apply_shield handles fractional shield amounts under strict Lua 5.4 %d formatting", function()
     local env = make_env()
     local CS = env.CombatSystem

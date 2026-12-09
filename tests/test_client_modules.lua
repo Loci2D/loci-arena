@@ -261,6 +261,13 @@ run_test("VirtualJoystick cooldowns and push coordinate transform", function()
     assert(VJ.is_aiming(2) == false, "locked slot must not enter drag-to-aim")
     VJ.handle_touchrelease("t_lock_drag")
     VJ.pop_release_events()
+
+    -- buff_remaining (timer regressivo da Fúria) é sincronizado por slot e zerado
+    VJ.sync_skill_slot(2, { enabled = true, skill_name = "fury_reward", buff_remaining = 7.3 })
+    local st_buff = VJ.get_skill_state(2)
+    assert(st_buff.buff_remaining == 7.3, "buff_remaining must be preserved in state")
+    VJ.sync_skill_slot(2, { enabled = true, skill_name = "fury_reward", buff_remaining = 0 })
+    assert(VJ.get_skill_state(2).buff_remaining == 0, "buff_remaining must reset to 0")
 end)
 
 -- ----------------------------------------------------------------------------
@@ -612,6 +619,25 @@ run_test("LocalPrediction normal kinematics: diagonal normalization, idle stop a
     LocalPrediction.predict_local_movement(slowed_ent, 1, 0, 0.1, { cur_tick = 50, tick_rate = 30, default_speed = 2 })
     assert_near(slowed_ent.vx, 2.0, 1e-5, "expired slow restores full predicted vx")
     assert_near(slowed_ent.x, 2.0 * 30 * 0.1, 1e-4, "expired slow restores full predicted displacement")
+end)
+
+run_test("LocalPrediction applies +20% fury speed multiplier only inside the fury_until window", function()
+    package.loaded["local_prediction"] = nil
+    local LocalPrediction = require("local_prediction")
+
+    local ent = {
+        id = 20, x = 0, y = 0,
+        properties = { move_speed = "2.0", fury_active = "true", fury_until = "100" },
+    }
+    assert_near(LocalPrediction.get_fury_multiplier(ent, 50), 1.2, 1e-6, "active fury must grant +20% speed")
+    assert_near(LocalPrediction.get_fury_multiplier(ent, 100), 1.0, 1e-6, "expired fury_until must not buff")
+    ent.properties.fury_active = "false"
+    assert_near(LocalPrediction.get_fury_multiplier(ent, 50), 1.0, 1e-6, "fury_active=false must not buff")
+
+    -- Predicted displacement includes the fury multiplier (2.0 * 1.2 = 2.4 u/tick)
+    ent.properties.fury_active = "true"
+    LocalPrediction.predict_local_movement(ent, 1, 0, 0.1, { cur_tick = 50, tick_rate = 30, default_speed = 2 })
+    assert_near(ent.vx, 2.4, 1e-5, "predicted vx must include fury +20%")
 end)
 
 run_test("LocalPrediction stops displacement and zeroes velocity when is_dead is active", function()

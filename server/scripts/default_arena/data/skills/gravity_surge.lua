@@ -39,7 +39,8 @@ return {
         for _, target_id in ipairs(enemies) do
             local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
 
-            if hit_result and not hit_result.lethal and not TeamUtils.is_entity_dead(target_id) then
+            if hit_result and not hit_result.lethal and not TeamUtils.is_entity_dead(target_id)
+                and not CombatSystem.is_invulnerable(target_id, current_tick) then
                 local stun_until = current_tick + skill_data.stun_duration_ticks
                 Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
                 Loci.Commands.set_property(target_id, "casting_until", "0")

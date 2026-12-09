@@ -96,8 +96,10 @@ return {
             hit_count = hit_count + 1
         end
 
-        -- Desativa a fúria após o uso
+        -- Consome a Fúria imediatamente (mesmo sem acertar nenhum alvo),
+        -- encerrando os buffs de velocidade e dano.
         Loci.Commands.set_property(entity_id, "fury_active", "false")
+        Loci.Commands.set_property(entity_id, "fury_until", "0")
 
         Loci.Log.info(string.format("[Fury Reward] Executado por %s (acertou %d alvos)", tostring(entity_id), hit_count))
         return true

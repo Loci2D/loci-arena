@@ -642,15 +642,18 @@ run_test("fury_reward enforces ally lock in team games, unlocks in 1v1, and forc
     assert(ok == false and err:find("bloqueada"))
     assert(enemy.props.hp == "5000")
 
-    -- Activate fury -> succeeds, forces crit (750 * 2.25 * 100/180), and clears fury_active
+    -- Activate fury -> succeeds, forces crit (750 * 2.25 * 100/180), and clears fury_active/fury_until
     env.entities[1].props.fury_active = "true"
+    env.entities[1].props.fury_until = "999"
     with_fixed_random(0.99, function()
         ok = CF.execute_skill(1, "fury_reward", 1, 0)
         assert(ok == true)
     end)
-    local expected_crit_dmg = 750 * (100 / 180) * 2.25
+    -- Dano: base * ratio de ataque * crit * buff de Fúria (+20% no atacante em Fúria)
+    local expected_crit_dmg = 750 * (100 / 180) * 2.25 * 1.2
     assert_near(tonumber(enemy.props.hp), 5000 - expected_crit_dmg, 1e-4)
     assert(env.entities[1].props.fury_active == "false", "fury_active must reset after use")
+    assert(env.entities[1].props.fury_until == "0", "fury_until must reset after use (buffs end immediately)")
 
     -- 1v1 mode (remove ally): unlocks even with fury_active="false"
     env.entities[2] = nil
@@ -1907,6 +1910,32 @@ run_test("TeamUtils.restore_mana respects death/bounds and composes mana_regen +
     assert(CF.execute_skill(2, "aegis_barrier", 1, 0) == true) -- restaura +50 em ally -> 95
     flush_props()
     assert(ally.props.mana == "95", "same-tick consume_mana (-35) + aegis_barrier (+50) must compose to 95, got " .. tostring(ally.props.mana))
+end)
+
+run_test("Arya fury grants +20% move speed only inside the fury_until window", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)
+    env.join_player(2, 60, 0)
+    env.step_ticks(1, 10)
+
+    -- Sem Fúria: velocidade base 2.2
+    assert(on_move_intent(1, 1, 0) == true)
+    assert_near(p1.vx, 2.2, 1e-4, "base walk speed without fury")
+
+    -- Janela de Fúria ativa: +20% -> 2.64
+    p1.props.fury_active = "true"
+    p1.props.fury_until = "200"
+    assert(on_move_intent(1, 1, 0) == true)
+    assert_near(p1.vx, 2.64, 1e-4, "fury speed buff must grant +20%")
+
+    -- Expiração automática no update_tick devolve a velocidade base
+    env.step_ticks(11, 200)
+    assert(p1.props.fury_active == "false" and p1.props.fury_until == "0",
+        "fury must auto-expire at fury_until")
+    -- O jogador correu até a parede durante os ticks; teleporta de volta antes de medir
+    p1.x, p1.y, p1.vx, p1.vy = 0, 0, 0, 0
+    assert(on_move_intent(1, 1, 0) == true)
+    assert_near(p1.vx, 2.2, 1e-4, "speed must return to base after fury expiry")
 end)
 
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

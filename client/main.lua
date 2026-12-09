@@ -633,6 +633,16 @@ local function sync_virtual_joystick_slots(my_entity, current_time)
     local fury_active = (fury_val == true or fury_val == "true")
     local has_allies = nil
 
+    -- Tempo restante da janela de Fúria (fury_until em ticks do servidor -> segundos)
+    local cur_tick = tonumber(loci._last_state_tick) or 0
+    local tick_rate = (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30.0
+    if tick_rate <= 0 then tick_rate = 30.0 end
+    local fury_until = tonumber((my_entity.get and my_entity:get("fury_until"))
+        or my_entity.fury_until
+        or (my_entity.properties and my_entity.properties["fury_until"])) or 0
+    local fury_remaining = (fury_active and fury_until > cur_tick)
+        and ((fury_until - cur_tick) / tick_rate) or 0
+
     for slot = 1, 4 do
         local skill_name = SkillRanges.resolve_entity_skill(my_entity, slot)
         local meta = skill_name and (SKILL_HUD_META[skill_name] or SkillRanges.meta(skill_name)) or nil
@@ -664,6 +674,7 @@ local function sync_virtual_joystick_slots(my_entity, current_time)
             cooldown_remaining = cd_remaining,
             cooldown_duration = (cooldown_slots[slot].duration > 0 and cooldown_slots[slot].duration) or cd_total,
             locked_reason = locked_reason,
+            buff_remaining = (skill_name == "fury_reward") and fury_remaining or 0,
         })
     end
 end
@@ -1073,6 +1084,15 @@ function love.load(arg)
                     entity.vx = 0
                     entity.vy = 0
                 end
+                -- Nova baixa aliada renova o luto da Arya: reinicia a animação de
+                -- luto mesmo quando fury_active já era "true" (sem mudança de valor).
+                local old_paralyzed = tonumber(old_val) or 0
+                if paralyzed_until > old_paralyzed and paralyzed_until > cur_tick then
+                    local cname = (entity.get and entity:get("character_name"))
+                        or entity.character_name
+                        or (entity.properties and entity.properties["character_name"])
+                    sprite_anim.trigger_ally_death(entity.id, cname)
+                end
             end
         elseif key == "fury_active" then
             if (new_val == true or new_val == "true") and entity then
@@ -1222,6 +1242,7 @@ local function update_movement(my_entity)
         elseif not MovementSync.is_entity_dashing(my_entity, cur_tick) then
             local speed_mult = LocalPrediction.get_slow_multiplier(my_entity, cur_tick)
                 * LocalPrediction.get_speed_boost_multiplier(my_entity, cur_tick)
+                * LocalPrediction.get_fury_multiplier(my_entity, cur_tick)
             if math.abs(speed_mult - 1.0) > 1e-6 then
                 my_entity.vx = (my_entity.vx or 0) * speed_mult
                 my_entity.vy = (my_entity.vy or 0) * speed_mult
@@ -1903,6 +1924,14 @@ local function draw_hotbar(my_entity)
     local fury_value = my_entity:get("fury_active")
     local fury_active = fury_value == true or fury_value == "true"
 
+    -- Tempo restante da janela de Fúria (fury_until em ticks do servidor -> segundos)
+    local fury_cur_tick = tonumber(loci._last_state_tick) or 0
+    local fury_tick_rate = (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30.0
+    if fury_tick_rate <= 0 then fury_tick_rate = 30.0 end
+    local fury_until_val = tonumber(my_entity:get("fury_until")) or 0
+    local fury_remaining = (fury_active and fury_until_val > fury_cur_tick)
+        and ((fury_until_val - fury_cur_tick) / fury_tick_rate) or 0
+
     -- Verificar se há aliados no time (espelha server/scripts/default_arena/data/skills/fury_reward.lua)
     local has_allies = false
     local my_team = tostring((my_entity.get and my_entity:get("team")) or my_entity.team or "1")
@@ -2029,7 +2058,8 @@ local function draw_hotbar(my_entity)
                 elseif no_mana then
                     status_txt, sr, sg, sb = "MANA", 0.65, 0.78, 1.0
                 elseif fury_active and skill_name == "fury_reward" then
-                    status_txt, sr, sg, sb = "PRONTA!", 1.0, 0.95, 0.50
+                    status_txt, sr, sg, sb = (fury_remaining > 0)
+                        and string.format("%.1fs", fury_remaining) or "PRONTA!", 1.0, 0.95, 0.50
                 end
                 if status_txt then
                     love.graphics.setColor(0, 0, 0, 0.85)
@@ -2054,7 +2084,8 @@ local function draw_hotbar(my_entity)
                     love.graphics.print("MANA", x + 5, y + 20)
                 elseif fury_active and skill_name == "fury_reward" then
                     love.graphics.setColor(1.0, 0.95, 0.5, 1)
-                    love.graphics.print("PRONTA!", x + 5, y + 20)
+                    love.graphics.print((fury_remaining > 0)
+                        and string.format("%.1fs", fury_remaining) or "PRONTA!", x + 5, y + 20)
                 end
             end
 
@@ -2670,6 +2701,7 @@ function draw_entity(ent, is_me)
     local disarmed_until = tonumber(ent.disarmed_until or (ent.properties and ent.properties["disarmed_until"])) or 0
     local slowed_until = tonumber(ent.slowed_until or (ent.properties and ent.properties["slowed_until"])) or 0
     local speed_boost_until = tonumber(ent.speed_boost_until or (ent.properties and ent.properties["speed_boost_until"])) or 0
+    local invulnerable_until = tonumber(ent.invulnerable_until or (ent.properties and ent.properties["invulnerable_until"])) or 0
     local fragile_val = tostring(ent.fragile or (ent.properties and ent.properties["fragile"]) or "0")
     local fury_val = ent.fury_active or (ent.properties and ent.properties["fury_active"])
 
@@ -2679,6 +2711,15 @@ function draw_entity(ent, is_me)
             AssetCatalog.draw_centered(skull, px, label_y - 14, 20, 20, 0, 1, 1, 1, 0.95)
         end
     else
+        -- Aura dourada de invulnerabilidade (luto da Arya): anel no plano do chão
+        if is_tick_active(invulnerable_until) then
+            love.graphics.setColor(1.0, 0.82, 0.35, 0.55)
+            love.graphics.setLineWidth(2)
+            love.graphics.ellipse("line", px, py - 4,
+                math.max(30, sprite_h * scale * 0.45), math.max(10, sprite_h * scale * 0.16))
+            love.graphics.setLineWidth(1)
+        end
+
         local active_badges = {}
         if is_tick_active(stunned_until) then active_badges[#active_badges + 1] = "stun" end
         if is_tick_active(disarmed_until) then active_badges[#active_badges + 1] = "disarm" end
