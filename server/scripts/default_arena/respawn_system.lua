@@ -111,7 +111,7 @@ function respawn_system.revive_player(entity_id)
         -- Restaurar HP (write_hp mantém o HP pendente do tick consistente)
         local cs = package.loaded["core.combat_system"]
         if cs and cs.write_hp then
-            cs.write_hp(entity_id, max_hp, current_tick_internal)
+            cs.write_hp(entity_id, max_hp)
         else
             Loci.Commands.set_property(entity_id, "hp", tostring(max_hp))
         end

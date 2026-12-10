@@ -72,8 +72,8 @@ function TeamUtils.is_entity_dead(entity_id)
     if dead_prop == "true" or dead_prop == true or dead_prop == "1" or dead_prop == 1 then
         return true
     end
-    local hp = tonumber(Loci.get_entity_property(entity_id, "hp"))
-    if hp ~= nil and hp <= 0 then
+    local hp_raw = Loci.get_entity_property(entity_id, "hp")
+    if hp_raw ~= nil and CombatSystem.get_effective_hp(entity_id) <= 0 then
         return true
     end
     return false
@@ -167,7 +167,7 @@ function TeamUtils.get_allies_in_cone(caster_id, aim_x, aim_y, range, cone_dot, 
                     y = y,
                     dist = dist,
                     dot = dot,
-                    hp = tonumber(Loci.get_entity_property(id, "hp")) or 0,
+                    hp = CombatSystem.get_effective_hp(id),
                     max_hp = tonumber(Loci.get_entity_property(id, "max_hp")) or 1,
                 })
             end

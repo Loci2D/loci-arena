@@ -3,7 +3,11 @@ local CombatSystem = {}
 -- Estado transitório por tick para garantir visibilidade imediata antes do flush do CommandBuffer
 local pending_slow_state = {} -- [entity_id] = { tick = number, expected_prop_until = string|nil, slowed_until = number, slow_multiplier = number }
 local pending_velocity = {}   -- [entity_id] = { tick = number, expected_vx = number, expected_vy = number, vx = number, vy = number }
-local pending_hp = {}         -- [entity_id] = { tick = number, hp = number }
+local pending_hp = {}         -- [entity_id] = { tick = number, base = number, hp = number }
+
+local function is_dead_prop_value(val)
+    return val == "true" or val == true or val == "1" or val == 1
+end
 
 local function read_raw_velocity_xy(entity_id)
     if not (Loci and Loci.get_velocity and entity_id) then
@@ -80,7 +84,7 @@ CombatSystem.DamageType = {
 -- Helper para inicializar os atributos num player
 function CombatSystem.init_entity(entity_id, max_hp, phys_def, mag_def)
     Loci.Commands.set_property(entity_id, "max_hp", tostring(max_hp))
-    Loci.Commands.set_property(entity_id, "hp", tostring(max_hp))
+    CombatSystem.write_hp(entity_id, max_hp)
     Loci.Commands.set_property(entity_id, "phys_def", tostring(phys_def))
     Loci.Commands.set_property(entity_id, "mag_def", tostring(mag_def))
     
@@ -93,7 +97,6 @@ function CombatSystem.init_entity(entity_id, max_hp, phys_def, mag_def)
     Loci.Commands.set_property(entity_id, "slow_multiplier", "1")
     pending_slow_state[entity_id] = nil
     pending_velocity[entity_id] = nil
-    pending_hp[entity_id] = nil
     
     Loci.Log.info("[Combat] Atributos base definidos para " .. tostring(entity_id))
 end
@@ -115,13 +118,32 @@ function CombatSystem.get_effective_hp(entity_id, current_tick)
     return raw_hp
 end
 
+-- Limpa estado transitório de HP de uma entidade (ex.: ao desconectar)
+function CombatSystem.clear_pending_hp(entity_id)
+    if entity_id ~= nil then
+        pending_hp[entity_id] = nil
+    end
+end
+
 -- Enfileira uma escrita de HP e a registra como pendente para o tick atual,
 -- garantindo que leituras subsequentes no mesmo tick vejam o valor pretendido.
 function CombatSystem.write_hp(entity_id, hp, current_tick)
     hp = math.max(0, tonumber(hp) or 0)
-    Loci.Commands.set_property(entity_id, "hp", tostring(hp))
-    local base = tonumber(Loci.get_entity_property(entity_id, "hp")) or 0
-    pending_hp[entity_id] = { tick = resolve_current_tick(current_tick), base = base, hp = hp }
+    local hp_str = tostring(hp)
+    if Loci and Loci.Commands and Loci.Commands.set_property then
+        Loci.Commands.set_property(entity_id, "hp", hp_str)
+    end
+    local after_raw = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "hp")
+    local after_num = tonumber(after_raw)
+    if after_raw ~= hp_str and after_num ~= hp then
+        pending_hp[entity_id] = {
+            tick = resolve_current_tick(current_tick),
+            base = after_num or 0,
+            hp = hp,
+        }
+    else
+        pending_hp[entity_id] = nil
+    end
 end
 
 -- Retorna (is_slowed, slow_multiplier, slowed_until) considerando estado pendente do mesmo tick
@@ -160,10 +182,11 @@ function CombatSystem.apply_slow(entity_id, slow_multiplier, duration_ticks, cur
         return false
     end
     local is_dead = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "is_dead")
-    if is_dead == "true" or is_dead == true or is_dead == "1" or is_dead == 1 then
+    if is_dead_prop_value(is_dead) then
         return false
     end
-    if CombatSystem.get_effective_hp(entity_id, current_tick) <= 0 then
+    local hp_raw = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "hp")
+    if (hp_raw ~= nil or pending_hp[entity_id] ~= nil) and CombatSystem.get_effective_hp(entity_id, current_tick) <= 0 then
         return false
     end
 
@@ -240,10 +263,21 @@ end
 
 -- Helper para aplicar escudo temporário em uma entidade
 function CombatSystem.apply_shield(entity_id, amount, duration_ticks, current_tick)
+    if not entity_id then return false end
+
     local RespawnSystem = require("respawn_system")
     if RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id) then
         return false
     end
+    local is_dead = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "is_dead")
+    if is_dead_prop_value(is_dead) then
+        return false
+    end
+    local hp_raw = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "hp")
+    if (hp_raw ~= nil or pending_hp[entity_id] ~= nil) and CombatSystem.get_effective_hp(entity_id) <= 0 then
+        return false
+    end
+
     current_tick = current_tick or 0
     local end_tick = current_tick + (duration_ticks or 0)
     Loci.Commands.set_property(entity_id, "shield", tostring(amount))
@@ -253,6 +287,7 @@ function CombatSystem.apply_shield(entity_id, amount, duration_ticks, current_ti
         Loci.Log.info(string.format("[Combat] Escudo de %d aplicado a %s ate tick %d",
             math.floor(amount or 0), tostring(entity_id), math.floor(end_tick)))
     end
+    return true
 end
 
 -- Helper para limpar/remover escudo de uma entidade

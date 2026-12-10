@@ -296,6 +296,9 @@ end
 function CharacterFactory.on_entity_remove(entity_id)
     entity_cooldowns[entity_id] = nil
     CombatSystem.clear_slow(entity_id)
+    if CombatSystem.clear_pending_hp then
+        CombatSystem.clear_pending_hp(entity_id)
+    end
     
     for i = #active_entities, 1, -1 do
         if active_entities[i] == entity_id then
@@ -370,8 +373,9 @@ end
 
 -- Verifica se pode executar a habilidade (vida, mana, cooldown)
 function CharacterFactory.can_cast(entity_id, skill_data)
-    local hp = tonumber(Loci.get_entity_property(entity_id, "hp") or "0") or 0
-    if hp <= 0 then
+    if (RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id))
+        or Loci.get_entity_property(entity_id, "is_dead") == "true"
+        or CombatSystem.get_effective_hp(entity_id, current_tick) <= 0 then
         return false, "Entity is dead"
     end
 
