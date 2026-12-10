@@ -3,6 +3,7 @@
 
 local CombatSystem = require("core.combat_system")
 local CharacterFactory = require("systems.character_factory")
+local DashSystem = require("systems.dash_system")
 local ArenaBounds = require("core.arena_bounds")
 
 local ProjectileSystem = {}
@@ -112,7 +113,10 @@ local function execute_default_aoe_impact(proj, impact_x, impact_y, direct_targe
                     if proj.stun_duration_ticks and proj.stun_duration_ticks > 0 then
                         local stun_until = current_tick + proj.stun_duration_ticks
                         Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
-                        Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                        -- Stun é hard CC: interrompe dash/puxão ativo do alvo
+                        if not DashSystem.interrupt_for_cc(target_id, current_tick) then
+                            Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                        end
                     end
 
                     if proj.slow_duration_ticks and proj.slow_duration_ticks > 0 and not is_entity_dead(target_id) then

@@ -2,6 +2,7 @@
 -- Rolamento ágil na direção da mira/movimento (26.0u em 4 ticks) para kiting e reposicionamento.
 local ArenaBounds = require("core.arena_bounds")
 local CharacterFactory = require("systems.character_factory")
+local DashSystem = require("systems.dash_system")
 local TeamUtils = require("core.team_utils")
 
 return {
@@ -26,9 +27,8 @@ return {
         local dash_duration = skill_data.dash_duration_ticks or 4
         local dash_speed = skill_data.dash_speed or (skill_data.range / dash_duration)
 
-        -- Cancela eventual cast lock anterior e ativa o rolamento físico autoritativo
-        Loci.Commands.set_property(entity_id, "casting_until", "0")
-        Loci.Commands.set_property(entity_id, "dashing_until", tostring(current_tick + dash_duration))
+        -- Ativa o rolamento físico autoritativo (dashing_until + sem bodyblock de jogadores)
+        DashSystem.begin_dash(entity_id, current_tick, dash_duration)
 
         local proj_vx, proj_vy = ArenaBounds.project_velocity(caster_x, caster_y, aim_x * dash_speed, aim_y * dash_speed)
         Loci.Commands.set_velocity(entity_id, {

@@ -3,6 +3,7 @@
 -- causa dano mágico e atordoa brevemente, agrupando-os para os DPSs.
 local CombatSystem = require("core.combat_system")
 local CharacterFactory = require("systems.character_factory")
+local DashSystem = require("systems.dash_system")
 local ArenaBounds = require("core.arena_bounds")
 local TeamUtils = require("core.team_utils")
 
@@ -43,6 +44,9 @@ return {
                 local stun_until = current_tick + skill_data.stun_duration_ticks
                 Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
                 Loci.Commands.set_property(target_id, "casting_until", "0")
+                -- Stun é hard CC: interrompe dash próprio ativo do alvo; o puxão
+                -- abaixo sobrescreve dashing_until em seguida e sobrevive.
+                DashSystem.interrupt_for_cc(target_id, current_tick)
 
                 -- Puxão em direção ao centro do vórtice: dash físico de curta duração
                 -- garante que a velocidade de puxão não seja sobrescrita pelas intents.
@@ -57,7 +61,9 @@ return {
                         local step = dist / pull_ticks
                         local pvx, pvy = ArenaBounds.project_velocity(
                             tx, ty, (dx / dist) * step, (dy / dist) * step)
-                        Loci.Commands.set_property(target_id, "dashing_until", tostring(current_tick + pull_ticks))
+                        -- O puxão usa o mesmo ciclo de vida de dash: dashing_until
+                        -- + sem colisão com jogadores durante o impulso.
+                        DashSystem.begin_dash(target_id, current_tick, pull_ticks)
                         Loci.Commands.set_velocity(target_id, { x = pvx, y = pvy })
                     else
                         Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
