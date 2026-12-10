@@ -3,6 +3,7 @@
 -- e Stun curto em todos os inimigos próximos, repelindo quem tenta encurtar distância.
 local CombatSystem = require("core.combat_system")
 local CharacterFactory = require("systems.character_factory")
+local DashSystem = require("systems.dash_system")
 
 local function get_coords(pos)
     if not pos then return 0, 0 end
@@ -46,7 +47,10 @@ return {
                         if hit_result and not hit_result.lethal and Loci.get_entity_property(target_id, "is_dead") ~= "true" then
                             Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
                             Loci.Commands.set_property(target_id, "casting_until", "0")
-                            Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                            -- Stun é hard CC: interrompe dash/puxão ativo do alvo
+                            if not DashSystem.interrupt_for_cc(target_id, current_tick) then
+                                Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                            end
                         end
                         hit_count = hit_count + 1
                     end

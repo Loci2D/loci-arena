@@ -25,6 +25,7 @@
 local ArenaMap = require("core.arena_map")
 local CombatSystem = require("core.combat_system")
 local Crates = require("systems.crates")
+local DashSystem = require("systems.dash_system")
 local LociUtil = require("core.loci_util")
 local ReplicatedState = require("core.replicated_state")
 local SkillAreas = require("systems.skill_areas")
@@ -225,6 +226,8 @@ local function wave(current_tick, ids, is_alive)
             and LociUtil.get_number(id, "stunned_until", 0) < until_tick then
             LociUtil.set_prop(id, "stunned_until", tostring(until_tick))
             LociUtil.set_prop(id, "casting_until", "0")
+            -- Stun é hard CC: garante interrupção de dash caso o estado tenha mudado
+            DashSystem.interrupt_for_cc(id, current_tick)
             LociUtil.stop(id)
         end
     end

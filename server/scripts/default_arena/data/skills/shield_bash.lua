@@ -4,6 +4,7 @@
 local CombatSystem = require("core.combat_system")
 local ArenaBounds = require("core.arena_bounds")
 local CharacterFactory = require("systems.character_factory")
+local DashSystem = require("systems.dash_system")
 
 local function get_coords(pos)
     if not pos then return 0, 0 end
@@ -46,9 +47,8 @@ return {
         -- Impulso de avanço (dash físico sincronizado com o alcance da habilidade)
         local current_tick = CharacterFactory.get_current_tick()
         local dash_duration_ticks = skill_data.dash_duration_ticks or 4
-        Loci.Commands.set_property(entity_id, "dashing_until", tostring(current_tick + dash_duration_ticks))
-        -- O avanço é mobilidade: cancela o cast lock de uma conjuração anterior.
-        Loci.Commands.set_property(entity_id, "casting_until", "0")
+        -- O avanço é mobilidade: dash sem colisão com jogadores e cast lock zerado
+        DashSystem.begin_dash(entity_id, current_tick, dash_duration_ticks)
 
         local dash_speed = skill_data.dash_speed or (skill_data.range / dash_duration_ticks)
         local proj_vx, proj_vy = ArenaBounds.project_velocity(caster_x, caster_y, aim_x * dash_speed, aim_y * dash_speed)
@@ -100,7 +100,10 @@ return {
                 if hit_result and not hit_result.lethal and Loci.get_entity_property(target_id, "is_dead") ~= "true" then
                     Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
                     Loci.Commands.set_property(target_id, "casting_until", "0")
-                    Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                    -- Stun é hard CC: interrompe dash/puxão ativo do alvo
+                    if not DashSystem.interrupt_for_cc(target_id, current_tick) then
+                        Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                    end
                 end
                 hit_count = hit_count + 1
             end

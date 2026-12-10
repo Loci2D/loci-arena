@@ -57,6 +57,7 @@ end
 
 -- Importa os sistemas modulares da arena (via VFS nativo do Loci2D)
 local CombatSystem = require("core.combat_system")
+local DashSystem = require("systems.dash_system")
 local CharacterFactory = require("systems.character_factory")
 local ProjectileSystem = require("systems.projectile_system")
 local DelayedCasts = require("systems.delayed_casts")
@@ -478,6 +479,12 @@ function on_tick(current_tick)
                     Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
                     post_x, post_y = safe_x, safe_y
                     cur_vx, cur_vy = 0, 0
+                    -- Impacto bloqueante em muro/abismo encerra o dash na hora:
+                    -- sem isso dashing_until seguiria ativo e o jogador ficaria
+                    -- congelado (sem walk velocity) pelos ticks restantes.
+                    if is_entity_dashing(entity_id) then
+                        DashSystem.cancel_dash(entity_id)
+                    end
                 end
 
                 -- Área de teste de Slow CC: retângulo [20, 30] x [20, 30]
@@ -582,15 +589,20 @@ function on_move_intent(entity_id, dir_x, dir_y)
 
     local paralyzed_until = tonumber(Loci.get_entity_property(entity_id, "paralyzed_until")) or 0
     if CharacterFactory.get_current_tick() < paralyzed_until then
-        -- Cancel velocity during paralysis
-        Loci.Commands.set_velocity(entity_id, {x = 0, y = 0})
+        -- Dash ativo (ex.: puxão do gravity_surge) preserva o impulso; o CC já
+        -- cancelou dashes próprios no momento em que foi aplicado.
+        if not is_entity_dashing(entity_id) then
+            Loci.Commands.set_velocity(entity_id, {x = 0, y = 0})
+        end
         player_intents[entity_id] = nil
         return false, "Personagem paralisado por choque térmico/emocional."
     end
 
     local stunned_until = tonumber(Loci.get_entity_property(entity_id, "stunned_until")) or 0
     if CharacterFactory.get_current_tick() < stunned_until then
-        Loci.Commands.set_velocity(entity_id, {x = 0, y = 0})
+        if not is_entity_dashing(entity_id) then
+            Loci.Commands.set_velocity(entity_id, {x = 0, y = 0})
+        end
         player_intents[entity_id] = nil
         return false, "Personagem atordoado (Stun)."
     end
