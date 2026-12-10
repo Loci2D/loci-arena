@@ -111,4 +111,61 @@ LociUtil.log("teste %d", 12.34)
 check(#logs == 1 and string.find(logs[1], "[log format error:", 1, true) ~= nil,
     "LociUtil.log captura erro de formatação Lua 5.4 sem abortar")
 
+-- Regressão CommandBuffer diferido: HealthWells compõe HP efetivo com dano/morte no mesmo tick
+do
+    local q = {}
+    _G.Loci.Commands.set_property = function(id, k, v)
+        q[#q + 1] = { id = id, k = k, v = tostring(v) }
+    end
+    local function flush_q()
+        for _, c in ipairs(q) do
+            props[c.id] = props[c.id] or {}
+            props[c.id][c.k] = c.v
+        end
+        q = {}
+    end
+
+    package.loaded["core.combat_system"] = nil
+    package.loaded["respawn_system"] = nil
+    package.loaded["systems.character_factory"] = nil
+    package.loaded["systems.health_wells"] = nil
+
+    local CS = require("core.combat_system")
+    local CF = require("systems.character_factory")
+    local HW2 = require("systems.health_wells")
+    HW2.reset()
+
+    -- 1. Dano não-letal + poço no mesmo tick: cura aplica sobre HP pós-dano (5000 - 1500 + 1000 = 4500)
+    CF.update_tick(500)
+    props[1] = { team = "1", hp = "5000", max_hp = "5000", shield = "0", is_dead = "false" }
+    pos[1] = { x = W[1], y = W[2] }
+    CS.process_hit(2, 1, 1500, CS.DamageType.TRUE, false)
+    HW2.update_tick(500, { 1 }, alive, get_xy)
+    flush_q()
+    check(props[1].hp == "4500", "CommandBuffer diferido: dano + poço no mesmo tick compõem HP (4500)")
+
+    -- 2. Poço + fenda/dano no mesmo tick: dano lê HP curado (200 + 1000 - 600 = 600, não morre)
+    HW2.reset()
+    CF.update_tick(501)
+    props[1] = { team = "1", hp = "200", max_hp = "5000", shield = "0", is_dead = "false" }
+    pos[1] = { x = W[1], y = W[2] }
+    HW2.update_tick(501, { 1 }, alive, get_xy)
+    local r_quake = CS.process_hit(2, 1, 600, CS.DamageType.TRUE, false)
+    flush_q()
+    check(r_quake.lethal == false and props[1].hp == "600" and props[1].is_dead == "false",
+        "CommandBuffer diferido: poço antes de dano no mesmo tick salva o jogador (600 HP)")
+
+    -- 3. Dano letal + poço no mesmo tick (mesmo com alive() ingênuo): poço não cura cadáver nem gasta
+    HW2.reset()
+    CF.update_tick(502)
+    props[1] = { team = "1", hp = "200", max_hp = "5000", shield = "0", is_dead = "false" }
+    pos[1] = { x = W[1], y = W[2] }
+    local r_lethal = CS.process_hit(2, 1, 300, CS.DamageType.TRUE, false)
+    HW2.update_tick(502, { 1 }, alive, get_xy)
+    flush_q()
+    check(r_lethal.lethal == true and props[1].hp == "0" and props[1].is_dead == "true"
+        and HW2.get_wells()[1].active == true,
+        "CommandBuffer diferido: morte no mesmo tick impede consumo/cura do poço")
+end
+
 print("\n>>> Poços de vida: todos os testes passaram <<<")

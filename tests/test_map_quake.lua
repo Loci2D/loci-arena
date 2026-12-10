@@ -111,7 +111,11 @@ check(Q.get_state().phase == "w" and Q.get_state().activator == B, "pronto de no
 
 -- abate pela fenda conta para quem apertou (B); vítima do outro time
 projs = {}
+-- A pode ter morrido em tremores anteriores: reviver de verdade (limpa is_dead
+-- e a lista do RespawnSystem) antes de simular um jogador quase morto.
+require("respawn_system").mark_alive(A)
 props[A].hp = "100"
+props[A].is_dead = "false"
 run(60 + 1)
 pos[A] = { x = Q.get_state().pending[1].x, y = Q.get_state().pending[1].y }
 local before = tonumber(props[B].kills) or 0

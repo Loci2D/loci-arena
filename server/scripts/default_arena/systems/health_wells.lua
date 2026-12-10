@@ -9,8 +9,10 @@
 -- e perde o zero da frente.
 
 local ArenaMap = require("core.arena_map")
+local CombatSystem = require("core.combat_system")
 local LociUtil = require("core.loci_util")
 local ReplicatedState = require("core.replicated_state")
+local RespawnSystem = require("respawn_system")
 
 local HealthWells = {}
 
@@ -44,12 +46,22 @@ function HealthWells.state_string()
     return table.concat(t)
 end
 
+local function is_dead_entity(entity_id)
+    if RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id) then
+        return true
+    end
+    local dead_prop = LociUtil.get_prop(entity_id, "is_dead")
+    return dead_prop == "true" or dead_prop == true or dead_prop == "1" or dead_prop == 1
+end
+
 local function read_hp(entity_id)
-    local hp = LociUtil.get_number(entity_id, "hp", 0)
+    local hp_raw = LociUtil.get_prop(entity_id, "hp")
+    local hp = (hp_raw ~= nil) and CombatSystem.get_effective_hp(entity_id) or 0
     return hp, LociUtil.get_number(entity_id, "max_hp", hp)
 end
 
 local function can_use(entity_id)
+    if is_dead_entity(entity_id) then return false end
     local hp, max_hp = read_hp(entity_id)
     if hp <= 0 then return false end
     if not HealthWells.ONLY_WHEN_HURT then return true end
@@ -79,7 +91,7 @@ local function heal(entity_id)
     local hp, max_hp = read_hp(entity_id)
     local amount = math.floor(max_hp * HealthWells.HEAL_PCT + HealthWells.HEAL_FLAT + 0.5)
     local new_hp = math.min(max_hp, hp + amount)
-    LociUtil.set_prop(entity_id, "hp", tostring(new_hp))
+    CombatSystem.write_hp(entity_id, new_hp)
     return hp, new_hp
 end
 

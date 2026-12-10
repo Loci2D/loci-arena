@@ -385,4 +385,203 @@ run_test("apply_shield handles fractional shield amounts under strict Lua 5.4 %d
     assert(found, "expected formatted shield log without Lua 5.4 %d error")
 end)
 
+local function make_deferred_env()
+    local props = {}
+    local velocities = {}
+    local logs = {}
+    local queue = {}
+
+    local function ensure_entity(id)
+        if not props[id] then
+            props[id] = {}
+        end
+        return props[id]
+    end
+
+    _G.Loci = {
+        Log = {
+            info = function(msg) table.insert(logs, { level = "info", msg = msg }) end,
+            warn = function(msg) table.insert(logs, { level = "warn", msg = msg }) end,
+            error = function(msg) table.insert(logs, { level = "error", msg = msg }) end,
+        },
+        get_entity_property = function(id, key)
+            local ent = props[id]
+            return ent and ent[key] or nil
+        end,
+        get_velocity = function(id)
+            return velocities[id]
+        end,
+        Commands = {
+            set_property = function(id, key, value)
+                table.insert(queue, { id = id, key = key, value = tostring(value) })
+            end,
+            set_velocity = function(id, vec)
+                velocities[id] = { x = vec.x, y = vec.y }
+            end,
+        },
+    }
+
+    package.loaded["core.combat_system"] = nil
+    package.loaded["respawn_system"] = nil
+    package.loaded["systems.character_factory"] = nil
+    package.loaded["core.team_utils"] = nil
+
+    local CombatSystem = require("core.combat_system")
+    local RespawnSystem = require("respawn_system")
+    local CharacterFactory = require("systems.character_factory")
+    local TeamUtils = require("core.team_utils")
+
+    local function flush()
+        for _, cmd in ipairs(queue) do
+            ensure_entity(cmd.id)[cmd.key] = cmd.value
+        end
+        queue = {}
+    end
+
+    return {
+        props = props,
+        velocities = velocities,
+        logs = logs,
+        flush = flush,
+        CombatSystem = CombatSystem,
+        RespawnSystem = RespawnSystem,
+        CharacterFactory = CharacterFactory,
+        TeamUtils = TeamUtils,
+    }
+end
+
+run_test("Deferred CommandBuffer: lethal hit + heal in same tick keeps HP=0 and is_dead=true", function()
+    local env = make_deferred_env()
+    local CS, TU, CF = env.CombatSystem, env.TeamUtils, env.CharacterFactory
+
+    CF.update_tick(100)
+    CS.init_entity(1, 1000, 0, 0)
+    CS.init_entity(2, 500, 0, 0)
+    env.flush()
+
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 600, CS.DamageType.TRUE, false)
+        assert(r.success == true and r.lethal == true)
+    end)
+    assert(env.props[2].hp == "500", "raw HP not flushed yet")
+    assert(TU.heal(2, 300) == 0, "heal must reject target killed earlier in same tick")
+    env.flush()
+
+    assert(env.props[2].hp == "0", "HP must remain 0 after flush, got " .. tostring(env.props[2].hp))
+    assert(env.props[2].is_dead == "true", "is_dead must be true after flush")
+end)
+
+run_test("Deferred CommandBuffer: lethal hit + second hit in same tick (CPU repro) keeps HP=0 and single KDA", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(881)
+    CS.init_entity(1, 1000, 0, 0)
+    CS.init_entity(5, 400, 0, 0)
+    env.flush()
+    env.props[1].kills = "0"
+    env.props[5].deaths = "0"
+
+    with_fixed_random(0.99, function()
+        local r1 = CS.process_hit(1, 5, 451, CS.DamageType.TRUE, false)
+        assert(r1.success == true and r1.lethal == true)
+        local r2 = CS.process_hit(1, 5, 193, CS.DamageType.TRUE, false)
+        assert(r2.success == false and r2.reason == "target_dead")
+    end)
+    env.flush()
+
+    assert(env.props[5].hp == "0", "second hit must not overwrite 0 with positive HP")
+    assert(env.props[5].is_dead == "true")
+    assert(env.props[5].deaths == "1", "deaths must increment only once")
+    assert(env.props[1].kills == "1", "kills must increment only once")
+end)
+
+run_test("Deferred CommandBuffer: two non-lethal hits whose sum is lethal kill target cleanly", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(200)
+    CS.init_entity(1, 1000, 0, 0)
+    CS.init_entity(2, 500, 0, 0)
+    env.flush()
+
+    with_fixed_random(0.99, function()
+        local r1 = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert(r1.success == true and r1.lethal == false)
+        local r2 = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert(r2.success == true and r2.lethal == true)
+    end)
+    env.flush()
+
+    assert(env.props[2].hp == "0")
+    assert(env.props[2].is_dead == "true")
+end)
+
+run_test("Deferred CommandBuffer: non-lethal hit + heal compose on effective HP", function()
+    local env = make_deferred_env()
+    local CS, TU, CF = env.CombatSystem, env.TeamUtils, env.CharacterFactory
+
+    CF.update_tick(250)
+    CS.init_entity(1, 1000, 0, 0)
+    CS.init_entity(2, 500, 0, 0)
+    env.flush()
+
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 200, CS.DamageType.TRUE, false)
+        assert(r.success == true and r.lethal == false)
+    end)
+    local healed = TU.heal(2, 150)
+    assert_near(healed, 150)
+    env.flush()
+
+    assert(env.props[2].hp == "450", "500 - 200 + 150 = 450, got " .. tostring(env.props[2].hp))
+end)
+
+run_test("Deferred CommandBuffer: lethal hit blocks apply_shield, apply_slow, and tick regen in same tick", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.create_character(1, "arya")
+    CF.create_character(2, "default")
+    env.flush()
+    env.props[2].hp = "100"
+
+    -- Simula morte na primeira fase do tick 300 e regen no mesmo tick
+    CF.update_tick(299)
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 200, CS.DamageType.TRUE, false)
+        assert(r.success == true and r.lethal == true)
+    end)
+    assert(CS.apply_shield(2, 500, 60, 299) == false, "apply_shield must reject corpse in same tick")
+    assert(CS.apply_slow(2, 0.5, 60, 299) == false, "apply_slow must reject corpse in same tick")
+    -- Ainda antes do flush: regen no tick 300 nao pode ressuscitar HP
+    CF.update_tick(300)
+    env.flush()
+
+    assert(env.props[2].hp == "0", "regen/shield/slow must not restore HP > 0")
+    assert(env.props[2].is_dead == "true")
+    assert(env.props[2].shield == "0")
+    assert(env.props[2].slowed_until == "0")
+end)
+
+run_test("Deferred CommandBuffer: init_entity (character swap) updates effective HP for same-tick hits", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(400)
+    CS.init_entity(1, 1000, 0, 0)
+    CS.init_entity(2, 100, 0, 0)
+    env.flush()
+
+    -- Troca para personagem com 5000 HP e toma hit de 200 antes do flush
+    CS.init_entity(2, 5000, 0, 0)
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 200, CS.DamageType.TRUE, false)
+        assert(r.success == true and r.lethal == false)
+    end)
+    env.flush()
+
+    assert(env.props[2].hp == "4800", "hit after init_entity must apply on new 5000 HP, got " .. tostring(env.props[2].hp))
+end)
+
 print(string.format("\n>>> Phase 1: All %d CombatSystem unit tests passed! <<<", passed))

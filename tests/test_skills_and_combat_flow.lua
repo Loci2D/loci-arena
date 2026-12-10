@@ -1543,4 +1543,85 @@ run_test("TeamUtils.resolve_aim_and_range and ground_aoe skills support partial 
     assert(w_far.props.hp == "5000", "earthquake_slam at 0.5x range must NOT hit enemy at 32u")
 end)
 
+run_test("Deferred CommandBuffer: lethal hit prevents same-tick corpse stun and dead-caster delayed slam", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+
+    local mage = env.spawn_entity(1, "mage", "1", 0, 0)
+    local warrior = env.spawn_entity(2, "warrior", "1", 0, 0)
+    local victim = env.spawn_entity(3, "default", "2", 5, 0)
+    local victim2 = env.spawn_entity(4, "default", "2", 6, 0)
+    mage.props.mana = "200"
+    warrior.props.mana = "200"
+
+    -- Ativa fila diferida de set_property
+    local queue = {}
+    local orig_set_prop = _G.Loci.Commands.set_property
+    _G.Loci.Commands.set_property = function(id, key, value)
+        table.insert(queue, { id = id, key = key, value = value })
+    end
+    local function flush_props()
+        for _, cmd in ipairs(queue) do
+            orig_set_prop(cmd.id, cmd.key, cmd.value)
+        end
+        queue = {}
+    end
+
+    CF.update_tick(100)
+
+    -- 1. Mata victim no tick 100 antes do flush; frost_nova e shield_bash no mesmo tick não podem aplicar stunned_until
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 3, 6000, CS.DamageType.TRUE, false)
+        assert(r.lethal == true)
+        assert(CF.execute_skill(1, "frost_nova", 1, 0) == true)
+        assert(CF.execute_skill(2, "shield_bash", 1, 0) == true)
+    end)
+    flush_props()
+    assert(victim.props.hp == "0" and victim.props.is_dead == "true")
+    assert(victim.props.stunned_until == "0", "frost_nova/shield_bash must not stun corpse killed in same tick")
+
+    -- 2. earthquake_slam: se o warrior morre no tick da aterrissagem (antes de DelayedCasts.update_tick), slam não dispara
+    CF.update_tick(400)
+    assert(CF.execute_skill(2, "earthquake_slam", 0.2, 0) == true) -- agenda para tick 408
+    flush_props()
+    CF.update_tick(408)
+    with_fixed_random(0.99, function()
+        local r_kill = CS.process_hit(4, 2, 6000, CS.DamageType.TRUE, false)
+        assert(r_kill.lethal == true)
+    end)
+    local hp_before = victim2.props.hp
+    env.DelayedCasts.update_tick(408)
+    flush_props()
+    assert(warrior.props.is_dead == "true")
+    assert(victim2.props.hp == hp_before, "dead warrior must not detonate delayed earthquake_slam in same tick")
+
+    -- 3. blade_throw letal não deve aplicar stunned_until > 0 em cadáver
+    local archer_or_arya = env.spawn_entity(5, "arya", "1", 0, 30)
+    local frag = env.spawn_entity(6, "default", "2", 4, 30)
+    flush_props()
+    frag.props.hp = "100"
+    archer_or_arya.props.mana = "200"
+    CF.update_tick(500)
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(5, "blade_throw", 1, 0) == true)
+    end)
+    flush_props()
+    for t = 501, 505 do
+        CF.update_tick(t)
+        with_fixed_random(0.99, function()
+            env.ProjectileSystem.update_tick(t)
+            local px, py = frag.x, frag.y
+            for id, ent in pairs(env.entities) do
+                if ent.entity_type == "Projectile" and math.abs(ent.x - px) < 5 and math.abs(ent.y - py) < 5 then
+                    env.ProjectileSystem.on_collision(id, 6)
+                end
+            end
+        end)
+        flush_props()
+    end
+    assert(frag.props.hp == "0" and frag.props.is_dead == "true")
+    assert(frag.props.stunned_until == "0", "lethal blade_throw must not leave stunned_until > 0 on corpse")
+end)
+
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

@@ -4,6 +4,7 @@
 local CombatSystem = require("core.combat_system")
 local CharacterFactory = require("systems.character_factory")
 local ArenaBounds = require("core.arena_bounds")
+local RespawnSystem = require("respawn_system")
 
 local ProjectileSystem = {}
 
@@ -42,15 +43,22 @@ local function get_entity_xy(entity_id)
 end
 
 local function is_entity_dead(entity_id)
-    if not (Loci and Loci.get_entity_property and entity_id) then
+    if not entity_id then
+        return false
+    end
+    -- Mortes do mesmo tick já registradas no RespawnSystem, antes do flush do CommandBuffer
+    if RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id) then
+        return true
+    end
+    if not (Loci and Loci.get_entity_property) then
         return false
     end
     local dead_prop = Loci.get_entity_property(entity_id, "is_dead")
     if dead_prop == "true" or dead_prop == true or dead_prop == "1" or dead_prop == 1 then
         return true
     end
-    local hp = tonumber(Loci.get_entity_property(entity_id, "hp"))
-    if hp ~= nil and hp <= 0 then
+    local hp_raw = Loci.get_entity_property(entity_id, "hp")
+    if hp_raw ~= nil and CombatSystem.get_effective_hp(entity_id) <= 0 then
         return true
     end
     return false
@@ -109,7 +117,7 @@ local function execute_default_aoe_impact(proj, impact_x, impact_y, direct_targe
                         CombatSystem.process_hit(proj.caster_id, target_id, proj.damage, proj.damage_type)
                     end
 
-                    if proj.stun_duration_ticks and proj.stun_duration_ticks > 0 then
+                    if proj.stun_duration_ticks and proj.stun_duration_ticks > 0 and not is_entity_dead(target_id) then
                         local stun_until = current_tick + proj.stun_duration_ticks
                         Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
                         Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })

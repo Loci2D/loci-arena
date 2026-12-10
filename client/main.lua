@@ -1746,9 +1746,17 @@ local function draw_combat_hud(my_entity)
     if my_entity then
         local hp = tonumber(my_entity:get("hp", 100)) or 100
         local max_hp = tonumber(my_entity:get("max_hp", 100)) or 100
+        local raw_dead = (my_entity.get and my_entity:get("is_dead"))
+            or my_entity.is_dead
+            or (my_entity.properties and my_entity.properties["is_dead"])
+        local is_dead = raw_dead == true or raw_dead == "true" or raw_dead == 1 or raw_dead == "1"
         local mana = tonumber(my_entity:get("mana", 100)) or 100
         local max_mana = tonumber(my_entity:get("max_mana", 100)) or 100
         local shield = tonumber(my_entity:get("shield", 0)) or 0
+        if is_dead then
+            hp = 0
+            shield = 0
+        end
 
         local bar_width = 216
         local bar_height = 18
@@ -2516,6 +2524,7 @@ function draw_entity(ent, is_me)
     -- Barra de HP posicionada acima da cabeça do modelo de 32px (top_y = py - sprite_height * scale)
     local hp = tonumber(ent.hp or (ent.properties and ent.properties["hp"]) or 100) or 100
     local max_hp = tonumber(ent.max_hp or (ent.properties and ent.properties["max_hp"]) or 100) or 100
+    if is_dead then hp = 0 end
     local bar_w = 44
     local bar_h = 5
     local bar_x = px - bar_w / 2
@@ -2530,7 +2539,7 @@ function draw_entity(ent, is_me)
     love.graphics.rectangle("fill", bar_x, bar_y, bar_w * (math.max(0, math.min(1, hp / max_hp))), bar_h)
 
     -- Barra de Escudo sobreposta (azul ciano com borda de destaque)
-    if shield_active and shield_value > 0 then
+    if not is_dead and shield_active and shield_value > 0 then
         local shield_ratio = math.max(0, math.min(1, shield_value / max_hp))
         love.graphics.setColor(0.2, 0.7, 1.0, 0.85)
         love.graphics.rectangle("fill", bar_x, bar_y, bar_w * shield_ratio, bar_h)
@@ -2715,6 +2724,12 @@ function draw_character_sheet(sw, sh, my_entity)
     -- Atributos da entidade
     local hp = tonumber(my_entity:get("hp", 100)) or 100
     local max_hp = tonumber(my_entity:get("max_hp", 100)) or 100
+    local raw_dead = (my_entity.get and my_entity:get("is_dead"))
+        or my_entity.is_dead
+        or (my_entity.properties and my_entity.properties["is_dead"])
+    if raw_dead == true or raw_dead == "true" or raw_dead == 1 or raw_dead == "1" then
+        hp = 0
+    end
     local mana = tonumber(my_entity:get("mana", 100)) or 100
     local max_mana = tonumber(my_entity:get("max_mana", 100)) or 100
     local phys_def = tonumber(my_entity:get("phys_def", 0)) or 0
