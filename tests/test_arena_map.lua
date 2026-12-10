@@ -70,6 +70,24 @@ do
     check(M.circle_free(-20 + sx, -45 + sy), "dash de 40u não termina dentro do abismo")
 end
 
+-- Partida bloqueada na ponte (célula livre, mas o colisor de raio 2 encosta no
+-- guarda-corpo/abismo): o passo deve reposicionar na célula livre mais próxima
+-- em vez de sair sem projeção e atravessar muros, abismo e o limite do mapa.
+do
+    local bx, by = -22, -17
+    assert(M.cell_at(math.floor(bx - M.MIN_X), math.floor(by - M.MIN_Y)) == M.FREE,
+        "cenário precisa de célula livre sob o centro")
+    assert(not M.circle_free(bx, by), "cenário precisa de colisor bloqueado na ponte")
+    for k = 0, 7 do
+        local a = k * math.pi / 4
+        local sx, sy = M.project_step(bx, by, math.cos(a) * 2, math.sin(a) * 2)
+        local lx, ly = bx + sx, by + sy
+        check(M.circle_free(lx, ly), string.format("passo bloqueado (dir %d) termina livre", k))
+        check(math.abs(lx) <= M.MAX_X and math.abs(ly) <= M.MAX_Y,
+            string.format("passo bloqueado (dir %d) não sai do mapa", k))
+    end
+end
+
 -- Ponte liga as duas bases (busca em largura na grade com raio do jogador)
 do
     local seen, q, head = {}, {}, 1
