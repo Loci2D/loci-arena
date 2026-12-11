@@ -4,6 +4,7 @@ local CombatSystem = {}
 local pending_slow_state = {} -- [entity_id] = { tick = number, expected_prop_until = string|nil, slowed_until = number, slow_multiplier = number }
 local pending_velocity = {}   -- [entity_id] = { tick = number, expected_vx = number, expected_vy = number, vx = number, vy = number }
 local pending_hp = {}         -- [entity_id] = { tick = number, base = number, hp = number }
+local pending_mana = {}       -- [entity_id] = { tick = number, base = number, mana = number }
 
 local function is_dead_prop_value(val)
     return val == "true" or val == true or val == "1" or val == 1
@@ -97,6 +98,7 @@ function CombatSystem.init_entity(entity_id, max_hp, phys_def, mag_def)
     Loci.Commands.set_property(entity_id, "slow_multiplier", "1")
     pending_slow_state[entity_id] = nil
     pending_velocity[entity_id] = nil
+    pending_mana[entity_id] = nil
     
     Loci.Log.info("[Combat] Atributos base definidos para " .. tostring(entity_id))
 end
@@ -143,6 +145,49 @@ function CombatSystem.write_hp(entity_id, hp, current_tick)
         }
     else
         pending_hp[entity_id] = nil
+    end
+end
+
+-- Mana efetiva no tick atual, considerando escritas ainda não descarregadas
+-- no CommandBuffer (set_property só é aplicado no fim do tick Lua).
+function CombatSystem.get_effective_mana(entity_id, current_tick)
+    local raw_mana = tonumber(Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "mana")) or 0
+    local p = pending_mana[entity_id]
+    local cur = resolve_current_tick(current_tick)
+    if p then
+        if p.tick == cur and raw_mana == p.base then
+            return p.mana
+        end
+        pending_mana[entity_id] = nil
+    end
+    return raw_mana
+end
+
+-- Limpa estado transitório de mana de uma entidade (ex.: ao desconectar)
+function CombatSystem.clear_pending_mana(entity_id)
+    if entity_id ~= nil then
+        pending_mana[entity_id] = nil
+    end
+end
+
+-- Enfileira uma escrita de mana e a registra como pendente para o tick atual
+-- quando a escrita é diferida pelo CommandBuffer.
+function CombatSystem.write_mana(entity_id, mana, current_tick)
+    mana = math.max(0, tonumber(mana) or 0)
+    local mana_str = tostring(mana)
+    if Loci and Loci.Commands and Loci.Commands.set_property then
+        Loci.Commands.set_property(entity_id, "mana", mana_str)
+    end
+    local after_raw = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "mana")
+    local after_num = tonumber(after_raw)
+    if after_raw ~= mana_str and after_num ~= mana then
+        pending_mana[entity_id] = {
+            tick = resolve_current_tick(current_tick),
+            base = after_num or 0,
+            mana = mana,
+        }
+    else
+        pending_mana[entity_id] = nil
     end
 end
 

@@ -41,13 +41,12 @@ function CharacterFactory.update_tick(tick)
                 end
                 
                 -- Mana Regen
-                local mana = tonumber(Loci.get_entity_property(entity_id, "mana")) or 0
+                local mana = CombatSystem.get_effective_mana(entity_id, current_tick)
                 local max_mana = tonumber(Loci.get_entity_property(entity_id, "max_mana")) or 100
                 local mana_regen = tonumber(Loci.get_entity_property(entity_id, "mana_regen")) or 0
                 
                 if mana < max_mana and mana_regen > 0 then
-                    mana = math.min(max_mana, mana + mana_regen)
-                    Loci.Commands.set_property(entity_id, "mana", tostring(mana))
+                    CombatSystem.write_mana(entity_id, math.min(max_mana, mana + mana_regen), current_tick)
                 end
             end
         end
@@ -246,7 +245,7 @@ function CharacterFactory.create_character(entity_id, character_name)
     -- 2. Define propriedades de controle e gameplay
     Loci.Commands.set_property(entity_id, "character_name", string.lower(char_data.name or character_name))
     Loci.Commands.set_property(entity_id, "role", char_data.role or "fighter")
-    Loci.Commands.set_property(entity_id, "mana", tostring(mana))
+    CombatSystem.write_mana(entity_id, mana, current_tick)
     Loci.Commands.set_property(entity_id, "max_mana", tostring(max_mana))
     Loci.Commands.set_property(entity_id, "move_speed", tostring(move_speed))
     Loci.Commands.set_property(entity_id, "hp_regen", tostring(attrs.hp_regen or 10))
@@ -298,6 +297,9 @@ function CharacterFactory.on_entity_remove(entity_id)
     CombatSystem.clear_slow(entity_id)
     if CombatSystem.clear_pending_hp then
         CombatSystem.clear_pending_hp(entity_id)
+    end
+    if CombatSystem.clear_pending_mana then
+        CombatSystem.clear_pending_mana(entity_id)
     end
     
     for i = #active_entities, 1, -1 do
@@ -379,7 +381,7 @@ function CharacterFactory.can_cast(entity_id, skill_data)
         return false, "Entity is dead"
     end
 
-    local mana = tonumber(Loci.get_entity_property(entity_id, "mana") or "0") or 0
+    local mana = CombatSystem.get_effective_mana(entity_id, current_tick)
     if skill_data.mana_cost and mana < skill_data.mana_cost then
         return false, "Insufficient mana"
     end
@@ -396,9 +398,9 @@ end
 
 -- Consome mana da entidade
 function CharacterFactory.consume_mana(entity_id, amount)
-    local mana = tonumber(Loci.get_entity_property(entity_id, "mana") or "0") or 0
+    local mana = CombatSystem.get_effective_mana(entity_id, current_tick)
     mana = math.max(0, mana - amount)
-    Loci.Commands.set_property(entity_id, "mana", tostring(mana))
+    CombatSystem.write_mana(entity_id, mana, current_tick)
 end
 
 -- Registra cooldown

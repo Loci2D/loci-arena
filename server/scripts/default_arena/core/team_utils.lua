@@ -192,4 +192,19 @@ function TeamUtils.heal(entity_id, amount)
     return healed
 end
 
+--- Restaura mana direta de um aliado (sem custo). Retorna a quantidade
+--- realmente restaurada, já limitada por `max_mana`.
+function TeamUtils.restore_mana(entity_id, amount)
+    if not entity_id or (amount or 0) <= 0 then return 0 end
+    if TeamUtils.is_entity_dead(entity_id) then return 0 end
+
+    local mana = CombatSystem.get_effective_mana(entity_id)
+    local max_mana = tonumber(Loci.get_entity_property(entity_id, "max_mana")) or mana
+    if mana >= max_mana then return 0 end
+
+    local restored = math.min(max_mana - mana, amount)
+    CombatSystem.write_mana(entity_id, mana + restored)
+    return restored
+end
+
 return TeamUtils
