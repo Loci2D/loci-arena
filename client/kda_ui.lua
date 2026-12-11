@@ -37,7 +37,6 @@ local HERO_ICON_SIZE = 18
 local HERO_ICON_CENTER_OFFSET = 10
 local HERO_NAME_X = COL_HERO_X + HERO_ICON_SIZE + 6
 local PLAYER_COL_MAX_WIDTH = COL_TEAM_X - PLAYER_NAME_X - 8
-local HERO_COL_MAX_WIDTH = COL_KILLS_X - HERO_NAME_X - 8
 
 -- Estado
 local show_kda = false
@@ -240,7 +239,7 @@ function kda_ui.draw(entities, my_entity, sw, sh)
             AssetCatalog.draw_centered(hero_icon, x + PADDING + COL_HERO_X + HERO_ICON_CENTER_OFFSET, row_y + 7, HERO_ICON_SIZE, HERO_ICON_SIZE, 0, 1, 1, 1, 1)
         end
         love.graphics.setColor(0.9, 0.9, 0.9, 1)
-        love.graphics.print(PlayerName.truncate_to_width(hero, font_normal, math.max(30, HERO_COL_MAX_WIDTH)), x + PADDING + HERO_NAME_X, row_y)
+        love.graphics.print(hero, x + PADDING + HERO_NAME_X, row_y)
 
         -- Kills (verde neon)
         love.graphics.setColor(0.0, 0.95, 0.5, 1)
