@@ -28,7 +28,16 @@ local COL_HERO_X = 310
 local COL_KILLS_X = 425
 local COL_DEATHS_X = 510
 local COL_KD_X = 595
-local PLAYER_COL_MAX_WIDTH = COL_TEAM_X - COL_PLAYER_X - 10
+-- Slots internos das colunas: espaço reservado para ícones mantém
+-- nomes sempre na mesma posição horizontal, com ou sem o indicador.
+local SKULL_SLOT_SIZE = 16
+local SKULL_CENTER_OFFSET = 11
+local PLAYER_NAME_X = COL_PLAYER_X + SKULL_SLOT_SIZE + 6
+local HERO_ICON_SIZE = 18
+local HERO_ICON_CENTER_OFFSET = 10
+local HERO_NAME_X = COL_HERO_X + HERO_ICON_SIZE + 6
+local PLAYER_COL_MAX_WIDTH = COL_TEAM_X - PLAYER_NAME_X - 8
+local HERO_COL_MAX_WIDTH = COL_KILLS_X - HERO_NAME_X - 8
 
 -- Estado
 local show_kda = false
@@ -123,9 +132,9 @@ function kda_ui.draw(entities, my_entity, sw, sh)
     love.graphics.setFont(font_header)
     love.graphics.setColor(0.5, 0.5, 0.6, 1)
     love.graphics.print("RANK", x + PADDING + COL_RANK_X, y + PADDING + 70)
-    love.graphics.print("PLAYER", x + PADDING + COL_PLAYER_X, y + PADDING + 70)
+    love.graphics.print("PLAYER", x + PADDING + PLAYER_NAME_X, y + PADDING + 70)
     love.graphics.print("TEAM", x + PADDING + COL_TEAM_X, y + PADDING + 70)
-    love.graphics.print("HERO", x + PADDING + COL_HERO_X, y + PADDING + 70)
+    love.graphics.print("HERO", x + PADDING + HERO_NAME_X, y + PADDING + 70)
     love.graphics.print("KILLS", x + PADDING + COL_KILLS_X, y + PADDING + 70)
     love.graphics.print("DEATHS", x + PADDING + COL_DEATHS_X, y + PADDING + 70)
     love.graphics.print("K/D", x + PADDING + COL_KD_X, y + PADDING + 70)
@@ -184,10 +193,10 @@ function kda_ui.draw(entities, my_entity, sw, sh)
             AssetCatalog.draw_centered(banner_victory, x + UI_WIDTH - 102, y + 40, 160, 42, 0, 1, 1, 1, 0.95)
         end
 
-        -- Highlight para o jogador atual (estilo Valorant)
+        -- Highlight para o jogador atual (estilo Valorant), contido na própria linha
         if is_me then
             love.graphics.setColor(0.1, 0.2, 0.3, 0.8)
-            love.graphics.rectangle("fill", x + PADDING - 8, row_y - 8, UI_WIDTH - PADDING * 2 + 16, ROW_HEIGHT + 16, 6)
+            love.graphics.rectangle("fill", x + PADDING - 8, row_y + 2, UI_WIDTH - PADDING * 2 + 16, ROW_HEIGHT - 4, 6)
         end
 
         -- Rank
@@ -195,16 +204,15 @@ function kda_ui.draw(entities, my_entity, sw, sh)
         love.graphics.setFont(font_rank)
         love.graphics.print(tostring(rank) .. ".", x + PADDING + COL_RANK_X, row_y)
 
-        -- Jogador (+ caveira se morto)
-        local name_offset_x = 0
+        -- Jogador (+ caveira se morto). O slot do indicador é sempre
+        -- reservado, então o nome começa na mesma posição em todas as linhas.
         if is_dead and dead_skull then
-            AssetCatalog.draw_centered(dead_skull, x + PADDING + COL_PLAYER_X + 6, row_y + 7, 16, 16, 0, 1, 1, 1, 0.95)
-            name_offset_x = 18
+            AssetCatalog.draw_centered(dead_skull, x + PADDING + COL_PLAYER_X + SKULL_CENTER_OFFSET, row_y + 7, SKULL_SLOT_SIZE, SKULL_SLOT_SIZE, 0, 1, 1, 1, 0.95)
         end
         love.graphics.setColor(1, 1, 1, 1)
         love.graphics.setFont(font_normal)
-        local label = PlayerName.truncate_to_width(PlayerName.resolve(ent), font_normal, math.max(40, PLAYER_COL_MAX_WIDTH - name_offset_x))
-        love.graphics.print(label, x + PADDING + COL_PLAYER_X + name_offset_x, row_y)
+        local label = PlayerName.truncate_to_width(PlayerName.resolve(ent), font_normal, math.max(40, PLAYER_COL_MAX_WIDTH))
+        love.graphics.print(label, x + PADDING + PLAYER_NAME_X, row_y)
 
         -- Time (azul/vermelho) — cast_property_value converte "1"/"2" para número
         local team_label = team_key
@@ -219,7 +227,8 @@ function kda_ui.draw(entities, my_entity, sw, sh)
         end
         love.graphics.print(team_label, x + PADDING + COL_TEAM_X, row_y)
 
-        -- Herói (+ ícone do slot 1)
+        -- Herói (+ ícone do slot 1). O slot do ícone é sempre reservado,
+        -- mantendo nome e recuo idênticos em todas as linhas.
         local hero_icon = nil
         if AssetCatalog and SkillRanges and SkillRanges.CHARACTER_DEFAULT_SKILLS then
             local skills = SkillRanges.CHARACTER_DEFAULT_SKILLS[hero_lower]
@@ -227,13 +236,11 @@ function kda_ui.draw(entities, my_entity, sw, sh)
                 hero_icon = AssetCatalog.skill_icon(skills[1])
             end
         end
-        local hero_text_x = x + PADDING + COL_HERO_X
         if hero_icon then
-            AssetCatalog.draw_centered(hero_icon, hero_text_x - 4, row_y + 7, 18, 18, 0, 1, 1, 1, 1)
-            hero_text_x = hero_text_x + 14
+            AssetCatalog.draw_centered(hero_icon, x + PADDING + COL_HERO_X + HERO_ICON_CENTER_OFFSET, row_y + 7, HERO_ICON_SIZE, HERO_ICON_SIZE, 0, 1, 1, 1, 1)
         end
         love.graphics.setColor(0.9, 0.9, 0.9, 1)
-        love.graphics.print(hero, hero_text_x, row_y)
+        love.graphics.print(PlayerName.truncate_to_width(hero, font_normal, math.max(30, HERO_COL_MAX_WIDTH)), x + PADDING + HERO_NAME_X, row_y)
 
         -- Kills (verde neon)
         love.graphics.setColor(0.0, 0.95, 0.5, 1)
