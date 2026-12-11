@@ -23,6 +23,7 @@ return {
     damage = 320,
     damage_type = CombatSystem.DamageType.PHYSICAL,
     aoe_radius = 7.0,    -- unidades do mundo
+    strike_offsets = { 0.25, 0.5 },
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data, opts)
         local len = math.sqrt(aim_x * aim_x + aim_y * aim_y)
@@ -36,16 +37,17 @@ return {
         local pos = Loci.get_entity_position(entity_id)
         local caster_x, caster_y = get_coords(pos)
 
-        local target_x = caster_x + aim_x * (skill_data.range * 0.5)
-        local target_y = caster_y + aim_y * (skill_data.range * 0.5)
-
         local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
         local hit_ids = {}
         local hit_set = {}
-        local sample_points = {
-            { x = caster_x + aim_x * (skill_data.range * 0.25), y = caster_y + aim_y * (skill_data.range * 0.25) },
-            { x = target_x, y = target_y }
-        }
+        local sample_points = {}
+        local offsets = skill_data.strike_offsets or { 0.25, 0.5 }
+        for _, offset in ipairs(offsets) do
+            table.insert(sample_points, {
+                x = caster_x + aim_x * (skill_data.range * offset),
+                y = caster_y + aim_y * (skill_data.range * offset)
+            })
+        end
 
         if opts and opts.target_x and opts.target_y then
             table.insert(sample_points, { x = opts.target_x, y = opts.target_y })
