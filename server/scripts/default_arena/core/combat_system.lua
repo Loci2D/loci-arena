@@ -5,6 +5,8 @@ local pending_slow_state = {} -- [entity_id] = { tick = number, expected_prop_un
 local pending_velocity = {}   -- [entity_id] = { tick = number, expected_vx = number, expected_vy = number, vx = number, vy = number }
 local pending_hp = {}         -- [entity_id] = { tick = number, base = number, hp = number }
 local pending_mana = {}       -- [entity_id] = { tick = number, base = number, mana = number }
+local pending_invulnerable = {} -- [entity_id] = { tick = number, expected_prop = string|nil, until_tick = number }
+local pending_fury = {}         -- [entity_id] = { tick = number, expected_active = any, expected_until = string|nil, active = boolean, until_tick = number }
 
 local function is_dead_prop_value(val)
     return val == "true" or val == true or val == "1" or val == 1
@@ -105,6 +107,8 @@ function CombatSystem.init_entity(entity_id, max_hp, phys_def, mag_def)
     pending_slow_state[entity_id] = nil
     pending_velocity[entity_id] = nil
     pending_mana[entity_id] = nil
+    pending_invulnerable[entity_id] = nil
+    pending_fury[entity_id] = nil
     
     Loci.Log.info("[Combat] Atributos base definidos para " .. tostring(entity_id))
 end
@@ -126,10 +130,12 @@ function CombatSystem.get_effective_hp(entity_id, current_tick)
     return raw_hp
 end
 
--- Limpa estado transitório de HP de uma entidade (ex.: ao desconectar)
+-- Limpa estado transitório de HP/buffers de uma entidade (ex.: ao desconectar)
 function CombatSystem.clear_pending_hp(entity_id)
     if entity_id ~= nil then
         pending_hp[entity_id] = nil
+        pending_invulnerable[entity_id] = nil
+        pending_fury[entity_id] = nil
     end
 end
 
@@ -224,21 +230,84 @@ function CombatSystem.get_slow_multiplier(entity_id, current_tick)
     return mult
 end
 
--- Invulnerabilidade total (ex.: luto da Arya): bloqueia dano e novos CCs.
-function CombatSystem.is_invulnerable(entity_id, current_tick)
-    if not (entity_id and Loci and Loci.get_entity_property) then return false end
-    local until_tick = tonumber(Loci.get_entity_property(entity_id, "invulnerable_until")) or 0
-    return until_tick > resolve_current_tick(current_tick)
+-- Invulnerabilidade total (ex.: luto da Arya): bloqueia dano e novos CCs, com suporte
+-- imediato no mesmo tick sob CommandBuffer diferido.
+function CombatSystem.set_invulnerable(entity_id, until_tick, current_tick)
+    if not entity_id then return end
+    local val = math.max(0, tonumber(until_tick) or 0)
+    local val_str = tostring(val)
+    if Loci and Loci.Commands and Loci.Commands.set_property then
+        Loci.Commands.set_property(entity_id, "invulnerable_until", val_str)
+    end
+    local after_raw = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "invulnerable_until")
+    if after_raw ~= val_str then
+        pending_invulnerable[entity_id] = {
+            tick = resolve_current_tick(current_tick),
+            expected_prop = after_raw,
+            until_tick = val,
+        }
+    else
+        pending_invulnerable[entity_id] = nil
+    end
 end
 
--- Fúria ativa somente dentro da janela autoritativa fury_until (o flag
--- fury_active é limpo automaticamente no CharacterFactory.update_tick).
+function CombatSystem.is_invulnerable(entity_id, current_tick)
+    if not (entity_id and Loci and Loci.get_entity_property) then return false end
+    local cur = resolve_current_tick(current_tick)
+    local raw = Loci.get_entity_property(entity_id, "invulnerable_until")
+    local p = pending_invulnerable[entity_id]
+    if p then
+        if p.tick == cur and raw == p.expected_prop then
+            return p.until_tick > cur
+        end
+        pending_invulnerable[entity_id] = nil
+    end
+    local until_tick = tonumber(raw) or 0
+    return until_tick > cur
+end
+
+-- Fúria ativa somente dentro da janela autoritativa fury_until (com suporte
+-- imediato no mesmo tick sob CommandBuffer diferido).
+function CombatSystem.set_fury_state(entity_id, active, until_tick, current_tick)
+    if not entity_id then return end
+    local is_active = (active == true or active == "true")
+    local active_str = is_active and "true" or "false"
+    local val = is_active and math.max(0, tonumber(until_tick) or 0) or 0
+    local val_str = tostring(val)
+    if Loci and Loci.Commands and Loci.Commands.set_property then
+        Loci.Commands.set_property(entity_id, "fury_active", active_str)
+        Loci.Commands.set_property(entity_id, "fury_until", val_str)
+    end
+    local after_active = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "fury_active")
+    local after_until = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "fury_until")
+    if after_active ~= active_str or after_until ~= val_str then
+        pending_fury[entity_id] = {
+            tick = resolve_current_tick(current_tick),
+            expected_active = after_active,
+            expected_until = after_until,
+            active = is_active,
+            until_tick = val,
+        }
+    else
+        pending_fury[entity_id] = nil
+    end
+end
+
 function CombatSystem.is_fury_active(entity_id, current_tick)
     if not (entity_id and Loci and Loci.get_entity_property) then return false end
-    local flag = Loci.get_entity_property(entity_id, "fury_active")
-    if flag ~= "true" and flag ~= true then return false end
-    local until_tick = tonumber(Loci.get_entity_property(entity_id, "fury_until")) or 0
-    return until_tick > resolve_current_tick(current_tick)
+    local cur = resolve_current_tick(current_tick)
+    local raw_active = Loci.get_entity_property(entity_id, "fury_active")
+    local raw_until = Loci.get_entity_property(entity_id, "fury_until")
+    local p = pending_fury[entity_id]
+    if p then
+        if p.tick == cur and raw_active == p.expected_active and raw_until == p.expected_until then
+            return p.active and (p.until_tick > cur)
+        end
+        pending_fury[entity_id] = nil
+    end
+    if raw_active ~= "true" and raw_active ~= true then return false end
+    local until_tick = tonumber(raw_until) or 0
+    return until_tick > cur
 end
 
 -- Aplica desaceleração (Slow CC) e reduz imediatamente a velocidade caso a entidade esteja em movimento

@@ -144,14 +144,13 @@ function CharacterFactory.update_tick(tick)
 
             local invulnerable_until = tonumber(Loci.get_entity_property(entity_id, "invulnerable_until")) or 0
             if invulnerable_until > 0 and current_tick >= invulnerable_until then
-                Loci.Commands.set_property(entity_id, "invulnerable_until", "0")
+                CombatSystem.set_invulnerable(entity_id, 0, current_tick)
             end
 
             -- Fúria da Arya: expirar fury_until desativa fury_active e os buffs
             local fury_until = tonumber(Loci.get_entity_property(entity_id, "fury_until")) or 0
             if fury_until > 0 and current_tick >= fury_until then
-                Loci.Commands.set_property(entity_id, "fury_until", "0")
-                Loci.Commands.set_property(entity_id, "fury_active", "false")
+                CombatSystem.set_fury_state(entity_id, false, 0, current_tick)
             end
         end
     end
@@ -277,9 +276,8 @@ function CharacterFactory.create_character(entity_id, character_name)
     Loci.Commands.set_property(entity_id, "mag_def_bonus_until", "0")
     Loci.Commands.set_property(entity_id, "fragile", "0")
     Loci.Commands.set_property(entity_id, "fragile_until", "0")
-    Loci.Commands.set_property(entity_id, "fury_active", "false")
-    Loci.Commands.set_property(entity_id, "fury_until", "0")
-    Loci.Commands.set_property(entity_id, "invulnerable_until", "0")
+    CombatSystem.set_fury_state(entity_id, false, 0, current_tick)
+    CombatSystem.set_invulnerable(entity_id, 0, current_tick)
 
     -- 3. Lista de habilidades
     local skills_list = char_data.skills or {}
@@ -339,14 +337,12 @@ function CharacterFactory.on_entity_die(dead_entity_id)
             local char_name = Loci.get_entity_property(entity_id, "character_name")
             
             -- Passiva da Arya: Protetora Tática / Adrenalina
-            if string.lower(char_name or "") == "arya" and team and team == dead_team then
+            if string.lower(char_name or "") == "arya" and team ~= nil and dead_team ~= nil and tostring(team) == tostring(dead_team) then
                 -- Luto de 3s: paralisia + invulnerabilidade total (90 ticks a 30Hz).
                 -- Uma nova baixa aliada reinicia o luto e renova a janela da Fúria.
                 local grief_end = current_tick + CombatSystem.CONST.FURY_GRIEF_TICKS
                 Loci.Commands.set_property(entity_id, "paralyzed_until", tostring(grief_end))
-                Loci.Commands.set_property(entity_id, "invulnerable_until", tostring(grief_end))
-                Loci.Commands.set_property(entity_id, "fury_until",
-                    tostring(current_tick + CombatSystem.CONST.FURY_GRIEF_TICKS + CombatSystem.CONST.FURY_DURATION_TICKS))
+                CombatSystem.set_invulnerable(entity_id, grief_end, current_tick)
                 -- Zera velocidade residual (caminhada ou knockback) para a Arya
                 -- não deslizar pelo mapa durante a animação de paralisia.
                 -- Dash em andamento é preservado (ex.: puxão do gravity_surge usa
@@ -357,7 +353,9 @@ function CharacterFactory.on_entity_die(dead_entity_id)
                     Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
                 end
                 -- Ativa a Fúria
-                Loci.Commands.set_property(entity_id, "fury_active", "true")
+                CombatSystem.set_fury_state(entity_id, true,
+                    current_tick + CombatSystem.CONST.FURY_GRIEF_TICKS + CombatSystem.CONST.FURY_DURATION_TICKS,
+                    current_tick)
                 if Loci and Loci.Log then
                     Loci.Log.info("[Arya] Aliado morreu! " .. tostring(entity_id) .. " em choque térmico/emocional por 3s. Fúria ativada.")
                 end

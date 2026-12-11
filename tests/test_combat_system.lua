@@ -642,4 +642,36 @@ run_test("Deferred CommandBuffer: init_entity (character swap) updates effective
     assert(env.props[2].hp == "4800", "hit after init_entity must apply on new 5000 HP, got " .. tostring(env.props[2].hp))
 end)
 
+run_test("Deferred CommandBuffer: set_invulnerable and set_fury_state take effect immediately in same tick", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(500)
+    CS.init_entity(1, 5000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+    env.flush()
+
+    -- Ativa invulnerabilidade no tick 500 antes do flush -> process_hit e apply_slow ja devem bloquear
+    CS.set_invulnerable(2, 590, 500)
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert(r.success == false and r.reason == "invulnerable", "same-tick set_invulnerable must block process_hit before flush")
+    end)
+    assert(CS.apply_slow(2, 0.5, 60, 500) == false, "same-tick set_invulnerable must block apply_slow before flush")
+
+    -- Ativa Furia e depois consome no mesmo tick antes do flush
+    CS.set_fury_state(1, true, 800, 500)
+    assert(CS.is_fury_active(1, 500) == true, "same-tick set_fury_state(true) must be visible before flush")
+    env.flush()
+
+    CS.init_entity(3, 5000, 0, 0)
+    env.flush()
+    CS.set_fury_state(1, false, 0, 500)
+    assert(CS.is_fury_active(1, 500) == false, "same-tick set_fury_state(false) must clear fury before flush")
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 3, 100, CS.DamageType.TRUE, false)
+        assert_near(r.damage_dealt, 100, 1e-6, "consumed fury in same tick must not grant +20% damage")
+    end)
+end)
+
 print(string.format("\n>>> Phase 1: All %d CombatSystem unit tests passed! <<<", passed))

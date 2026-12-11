@@ -32,7 +32,7 @@ return {
         local caster_team = Loci.get_entity_property(entity_id, "team")
 
         -- Check if Fury is active
-        local is_fury = Loci.get_entity_property(entity_id, "fury_active") == "true"
+        local is_fury = CombatSystem.is_fury_active(entity_id)
         if not is_fury then
             -- Verifica se existem aliados no time do jogador.
             -- Se não houver aliados na partida (ex: duelo 1v1 ou modo treino), desbloqueia a habilidade.
@@ -98,8 +98,7 @@ return {
 
         -- Consome a Fúria imediatamente (mesmo sem acertar nenhum alvo),
         -- encerrando os buffs de velocidade e dano.
-        Loci.Commands.set_property(entity_id, "fury_active", "false")
-        Loci.Commands.set_property(entity_id, "fury_until", "0")
+        CombatSystem.set_fury_state(entity_id, false, 0)
 
         Loci.Log.info(string.format("[Fury Reward] Executado por %s (acertou %d alvos)", tostring(entity_id), hit_count))
         return true

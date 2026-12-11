@@ -630,16 +630,14 @@ local function sync_virtual_joystick_slots(my_entity, current_time)
     local now = current_time or get_client_time()
     local mana = tonumber((my_entity.get and my_entity:get("mana", 0)) or my_entity.mana or 0) or 0
     local fury_val = (my_entity.get and my_entity:get("fury_active")) or my_entity.fury_active
-    local fury_active = (fury_val == true or fury_val == "true")
     local has_allies = nil
-
-    -- Tempo restante da janela de Fúria (fury_until em ticks do servidor -> segundos)
     local cur_tick = tonumber(loci._last_state_tick) or 0
     local tick_rate = (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30.0
     if tick_rate <= 0 then tick_rate = 30.0 end
     local fury_until = tonumber((my_entity.get and my_entity:get("fury_until"))
         or my_entity.fury_until
         or (my_entity.properties and my_entity.properties["fury_until"])) or 0
+    local fury_active = (fury_val == true or fury_val == "true") and (fury_until == 0 or fury_until > cur_tick)
     local fury_remaining = (fury_active and fury_until > cur_tick)
         and ((fury_until - cur_tick) / tick_rate) or 0
 
@@ -1085,13 +1083,20 @@ function love.load(arg)
                     entity.vy = 0
                 end
                 -- Nova baixa aliada renova o luto da Arya: reinicia a animação de
-                -- luto mesmo quando fury_active já era "true" (sem mudança de valor).
+                -- luto mesmo quando fury_active já era "true", deduplicando no mesmo tick.
                 local old_paralyzed = tonumber(old_val) or 0
                 if paralyzed_until > old_paralyzed and paralyzed_until > cur_tick then
-                    local cname = (entity.get and entity:get("character_name"))
-                        or entity.character_name
-                        or (entity.properties and entity.properties["character_name"])
-                    sprite_anim.trigger_ally_death(entity.id, cname)
+                    local anim_key = paralyzed_until
+                    local already_triggered = (entity._last_grief_anim_key == anim_key)
+                        or (cur_tick > 0 and entity._last_grief_anim_tick == cur_tick)
+                    if not already_triggered then
+                        entity._last_grief_anim_key = anim_key
+                        entity._last_grief_anim_tick = cur_tick
+                        local cname = (entity.get and entity:get("character_name"))
+                            or entity.character_name
+                            or (entity.properties and entity.properties["character_name"])
+                        sprite_anim.trigger_ally_death(entity.id, cname)
+                    end
                 end
             end
         elseif key == "fury_active" then
@@ -1102,10 +1107,18 @@ function love.load(arg)
                     entity.vx = 0
                     entity.vy = 0
                 end
-                local cname = (entity.get and entity:get("character_name"))
-                    or entity.character_name
-                    or (entity.properties and entity.properties["character_name"])
-                sprite_anim.trigger_ally_death(entity.id, cname)
+                local paralyzed_until = get_entity_prop_number(entity, "paralyzed_until")
+                local anim_key = (paralyzed_until > 0) and paralyzed_until or cur_tick
+                local already_triggered = (entity._last_grief_anim_key == anim_key)
+                    or (cur_tick > 0 and entity._last_grief_anim_tick == cur_tick)
+                if not already_triggered then
+                    entity._last_grief_anim_key = anim_key
+                    entity._last_grief_anim_tick = cur_tick
+                    local cname = (entity.get and entity:get("character_name"))
+                        or entity.character_name
+                        or (entity.properties and entity.properties["character_name"])
+                    sprite_anim.trigger_ally_death(entity.id, cname)
+                end
             end
         elseif key == "character_name" then
             if entity then
@@ -1922,13 +1935,13 @@ local function draw_hotbar(my_entity)
     end
 
     local fury_value = my_entity:get("fury_active")
-    local fury_active = fury_value == true or fury_value == "true"
 
     -- Tempo restante da janela de Fúria (fury_until em ticks do servidor -> segundos)
     local fury_cur_tick = tonumber(loci._last_state_tick) or 0
     local fury_tick_rate = (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30.0
     if fury_tick_rate <= 0 then fury_tick_rate = 30.0 end
     local fury_until_val = tonumber(my_entity:get("fury_until")) or 0
+    local fury_active = (fury_value == true or fury_value == "true") and (fury_until_val == 0 or fury_until_val > fury_cur_tick)
     local fury_remaining = (fury_active and fury_until_val > fury_cur_tick)
         and ((fury_until_val - fury_cur_tick) / fury_tick_rate) or 0
 
@@ -2058,8 +2071,7 @@ local function draw_hotbar(my_entity)
                 elseif no_mana then
                     status_txt, sr, sg, sb = "MANA", 0.65, 0.78, 1.0
                 elseif fury_active and skill_name == "fury_reward" then
-                    status_txt, sr, sg, sb = (fury_remaining > 0)
-                        and string.format("%.1fs", fury_remaining) or "PRONTA!", 1.0, 0.95, 0.50
+                    status_txt, sr, sg, sb = "PRONTA!", 1.0, 0.95, 0.50
                 end
                 if status_txt then
                     love.graphics.setColor(0, 0, 0, 0.85)
@@ -2084,9 +2096,25 @@ local function draw_hotbar(my_entity)
                     love.graphics.print("MANA", x + 5, y + 20)
                 elseif fury_active and skill_name == "fury_reward" then
                     love.graphics.setColor(1.0, 0.95, 0.5, 1)
-                    love.graphics.print((fury_remaining > 0)
-                        and string.format("%.1fs", fury_remaining) or "PRONTA!", x + 5, y + 20)
+                    love.graphics.print("PRONTA!", x + 5, y + 20)
                 end
+            end
+
+            -- Pílula regressiva da janela de Fúria no topo do slot (sempre visível, mesmo em cooldown)
+            if fury_active and skill_name == "fury_reward" and fury_remaining > 0 then
+                local ftxt = string.format("%.1fs", fury_remaining)
+                local fw = font_hud_small:getWidth(ftxt) + 12
+                local fh = font_hud_small:getHeight() + 4
+                local fx = x + (slot_width - fw) / 2
+                local fy = y - fh + 4
+                love.graphics.setColor(0.14, 0.08, 0.02, 0.92)
+                love.graphics.rectangle("fill", fx, fy, fw, fh, 5, 5)
+                love.graphics.setColor(1.0, 0.78, 0.25, 0.98)
+                love.graphics.setLineWidth(1.5)
+                love.graphics.rectangle("line", fx, fy, fw, fh, 5, 5)
+                love.graphics.setLineWidth(1)
+                love.graphics.setColor(1.0, 0.90, 0.45, 1.0)
+                love.graphics.printf(ftxt, fx, fy + 2, fw, "center")
             end
 
             -- Tecla
@@ -2584,19 +2612,47 @@ function draw_entity(ent, is_me)
         return val > 0 and (cur_tick == 0 or val > cur_tick)
     end
     local paralyzed_until = get_entity_prop_number(ent, "paralyzed_until")
+    local invulnerable_until = get_entity_prop_number(ent, "invulnerable_until")
+    local fury_until = get_entity_prop_number(ent, "fury_until")
+    local fury_val = ent.fury_active or (ent.properties and ent.properties["fury_active"])
     local is_paralyzed = (not is_dead) and is_tick_active(paralyzed_until)
+    local is_invulnerable = (not is_dead) and is_tick_active(invulnerable_until)
+    local is_fury_active = (not is_dead)
+        and (fury_val == true or fury_val == "true")
+        and (fury_until == 0 or is_tick_active(fury_until))
 
-    -- Aura roxa pulsante no chão quando a entidade está em PARALISIA (passiva da Arya)
-    if is_paralyzed then
+    -- Auras no chão (antes do sprite): invulnerabilidade dourada, paralisia roxa e Fúria
+    if is_invulnerable or is_paralyzed or is_fury_active then
         local pulse = 0.5 + 0.5 * math.sin(get_client_time() * 8)
-        local halo_rx = (17 + pulse * 3) * scale
-        local halo_ry = (6.5 + pulse * 1.2) * scale
-        love.graphics.setColor(0.55, 0.25, 0.90, 0.22 + pulse * 0.12)
-        love.graphics.ellipse("fill", px, py, halo_rx, halo_ry)
-        love.graphics.setLineWidth(2.5)
-        love.graphics.setColor(0.82, 0.55, 1.0, 0.70 + pulse * 0.25)
-        love.graphics.ellipse("line", px, py, halo_rx, halo_ry)
-        love.graphics.setLineWidth(1)
+        if is_invulnerable then
+            local inv_rx = (21 + pulse * 3) * scale
+            local inv_ry = (8.0 + pulse * 1.3) * scale
+            love.graphics.setColor(1.0, 0.82, 0.25, 0.16 + pulse * 0.10)
+            love.graphics.ellipse("fill", px, py, inv_rx, inv_ry)
+            love.graphics.setLineWidth(2.5)
+            love.graphics.setColor(1.0, 0.88, 0.35, 0.78 + pulse * 0.20)
+            love.graphics.ellipse("line", px, py, inv_rx, inv_ry)
+            love.graphics.setLineWidth(1)
+        end
+        if is_paralyzed then
+            local halo_rx = (17 + pulse * 3) * scale
+            local halo_ry = (6.5 + pulse * 1.2) * scale
+            love.graphics.setColor(0.55, 0.25, 0.90, 0.22 + pulse * 0.12)
+            love.graphics.ellipse("fill", px, py, halo_rx, halo_ry)
+            love.graphics.setLineWidth(2.5)
+            love.graphics.setColor(0.82, 0.55, 1.0, 0.70 + pulse * 0.25)
+            love.graphics.ellipse("line", px, py, halo_rx, halo_ry)
+            love.graphics.setLineWidth(1)
+        elseif is_fury_active then
+            local fury_rx = (16 + pulse * 2.5) * scale
+            local fury_ry = (6.0 + pulse * 1.0) * scale
+            love.graphics.setColor(1.0, 0.45, 0.10, 0.18 + pulse * 0.12)
+            love.graphics.ellipse("fill", px, py, fury_rx, fury_ry)
+            love.graphics.setLineWidth(2)
+            love.graphics.setColor(1.0, 0.68, 0.18, 0.72 + pulse * 0.22)
+            love.graphics.ellipse("line", px, py, fury_rx, fury_ry)
+            love.graphics.setLineWidth(1)
+        end
     end
 
     -- Aura persistente de escudo ao redor do personagem protegido (plano do chão 3/4)
@@ -2701,9 +2757,7 @@ function draw_entity(ent, is_me)
     local disarmed_until = tonumber(ent.disarmed_until or (ent.properties and ent.properties["disarmed_until"])) or 0
     local slowed_until = tonumber(ent.slowed_until or (ent.properties and ent.properties["slowed_until"])) or 0
     local speed_boost_until = tonumber(ent.speed_boost_until or (ent.properties and ent.properties["speed_boost_until"])) or 0
-    local invulnerable_until = tonumber(ent.invulnerable_until or (ent.properties and ent.properties["invulnerable_until"])) or 0
     local fragile_val = tostring(ent.fragile or (ent.properties and ent.properties["fragile"]) or "0")
-    local fury_val = ent.fury_active or (ent.properties and ent.properties["fury_active"])
 
     if is_dead then
         local skull = AssetCatalog.status_badge("dead_skull")
@@ -2711,15 +2765,6 @@ function draw_entity(ent, is_me)
             AssetCatalog.draw_centered(skull, px, label_y - 14, 20, 20, 0, 1, 1, 1, 0.95)
         end
     else
-        -- Aura dourada de invulnerabilidade (luto da Arya): anel no plano do chão
-        if is_tick_active(invulnerable_until) then
-            love.graphics.setColor(1.0, 0.82, 0.35, 0.55)
-            love.graphics.setLineWidth(2)
-            love.graphics.ellipse("line", px, py - 4,
-                math.max(30, sprite_h * scale * 0.45), math.max(10, sprite_h * scale * 0.16))
-            love.graphics.setLineWidth(1)
-        end
-
         local active_badges = {}
         if is_tick_active(stunned_until) then active_badges[#active_badges + 1] = "stun" end
         if is_tick_active(disarmed_until) then active_badges[#active_badges + 1] = "disarm" end
@@ -2727,7 +2772,7 @@ function draw_entity(ent, is_me)
         if fragile_val == "1" then active_badges[#active_badges + 1] = "fragile" end
         if shield_active and shield_value > 0 then active_badges[#active_badges + 1] = "shield_buff" end
         if is_tick_active(speed_boost_until) then active_badges[#active_badges + 1] = "speed_boost" end
-        if fury_val == true or fury_val == "true" then active_badges[#active_badges + 1] = "fury_passive" end
+        if is_fury_active then active_badges[#active_badges + 1] = "fury_passive" end
 
         local status_y = label_y - 16
         local drew_any_badge = false
@@ -2778,7 +2823,8 @@ function draw_entity(ent, is_me)
             local pill_font = font_hud_small or font
             love.graphics.setFont(pill_font)
             local para_badge = AssetCatalog.is_available() and AssetCatalog.status_badge("paralyzed") or nil
-            local txt = para_badge and "PARALISIA" or "* PARALISIA *"
+            local label_core = is_invulnerable and "PARALISIA • IMUNE" or "PARALISIA"
+            local txt = para_badge and label_core or ("* " .. label_core .. " *")
             local icon_size = para_badge and 22 or 0
             local icon_gap = para_badge and 6 or 0
             local tw_p = pill_font:getWidth(txt)
@@ -2799,7 +2845,11 @@ function draw_entity(ent, is_me)
             love.graphics.setColor(0.12, 0.05, 0.22, 0.90)
             love.graphics.rectangle("fill", pill_x, pill_y, pill_w, pill_h, 6, 6)
             love.graphics.setLineWidth(2)
-            love.graphics.setColor(0.84, 0.60, 1.0, 0.95)
+            if is_invulnerable then
+                love.graphics.setColor(1.0, 0.86, 0.35, 0.98)
+            else
+                love.graphics.setColor(0.84, 0.60, 1.0, 0.95)
+            end
             love.graphics.rectangle("line", pill_x, pill_y, pill_w, pill_h, 6, 6)
             love.graphics.setLineWidth(1)
             if para_badge then

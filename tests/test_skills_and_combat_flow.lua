@@ -1938,4 +1938,166 @@ run_test("Arya fury grants +20% move speed only inside the fury_until window", f
     assert_near(p1.vx, 2.2, 1e-4, "speed must return to base after fury expiry")
 end)
 
+run_test("Arya invulnerability blocks CCs/debuffs across real skills, projectiles, and map_quake", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+    local PS = require("systems.projectile_system")
+    local MapQuake = require("systems.map_quake")
+
+    CF.update_tick(100)
+    local mage = env.spawn_entity(1, "mage", "1", 0, 0)
+    local warrior = env.spawn_entity(2, "warrior", "1", 0, 0)
+    local enchanter = env.spawn_entity(3, "enchanter", "1", 0, 0)
+    local archer = env.spawn_entity(4, "archer", "1", 0, 0)
+    local arya = env.spawn_entity(5, "arya", "2", 5, 0)
+    mage.props.mana, warrior.props.mana, enchanter.props.mana, archer.props.mana = "500", "500", "500", "500"
+
+    CS.set_invulnerable(5, 250, 100)
+    arya.props.stunned_until = "0"
+    arya.props.fragile = "0"
+    arya.props.dashing_until = "0"
+
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "frost_nova", 1, 0) == true)
+        assert(CF.execute_skill(2, "shield_bash", 1, 0) == true)
+        assert(CF.execute_skill(3, "gravity_surge", 0.15, 0) == true)
+        assert(CF.execute_skill(4, "piercing_arrow", 1, 0) == true)
+    end)
+    CF.update_tick(101)
+    PS.update_tick(101)
+
+    assert(arya.props.hp == "5000", "invulnerable Arya must take 0 damage from skills")
+    assert(arya.props.stunned_until == "0", "invulnerable Arya must not be stunned by frost_nova/shield_bash/gravity_surge")
+    assert(arya.props.fragile == "0", "invulnerable Arya must not get fragile from piercing_arrow")
+    assert(arya.props.dashing_until == "0", "invulnerable Arya must not be pulled by gravity_surge")
+
+    -- earthquake_slam landing while target is invulnerable
+    CF.update_tick(110)
+    assert(CF.execute_skill(2, "earthquake_slam", 0.15, 0) == true)
+    for t = 111, 130 do
+        CF.update_tick(t)
+        env.DelayedCasts.update_tick(t)
+    end
+    assert(arya.props.hp == "5000" and arya.props.stunned_until == "0",
+        "invulnerable Arya must ignore earthquake_slam damage and stun")
+
+    -- blade_throw projectile stun blocked while invulnerable
+    local arya_attacker = env.spawn_entity(6, "arya", "1", 0, 0)
+    arya_attacker.props.mana = "500"
+    CF.update_tick(140)
+    assert(CF.execute_skill(6, "blade_throw", 1, 0) == true)
+    PS.on_collision(PS._get_active_id and PS._get_active_id() or nil, 5)
+    for t = 141, 146 do
+        CF.update_tick(t)
+        PS.update_tick(t)
+    end
+    assert(arya.props.hp == "5000" and arya.props.stunned_until == "0",
+        "invulnerable Arya must ignore blade_throw damage and stun")
+
+    -- map_quake wave stun blocked while invulnerable
+    MapQuake.reset()
+    local q_ids = { 5 }
+    local is_alive = function(id) return id == 5 end
+    local get_xy = function(id) return 5, 0 end
+    assert(MapQuake.activate(1, 150, "test") == true)
+    for t = 151, 249 do
+        CF.update_tick(t)
+        MapQuake.update_tick(t, q_ids, is_alive, get_xy)
+        assert(arya.props.stunned_until == "0", "map_quake must not stun invulnerable Arya at tick " .. t)
+    end
+end)
+
+run_test("Arya grief invulnerability protects immediately in same tick under deferred CommandBuffer", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+
+    -- Simula escrita diferida em Loci.Commands.set_property
+    local queued = {}
+    local orig_set = Loci.Commands.set_property
+    Loci.Commands.set_property = function(id, k, v)
+        table.insert(queued, { id = id, k = k, v = v })
+    end
+    local function flush_props()
+        for _, cmd in ipairs(queued) do
+            orig_set(cmd.id, cmd.k, cmd.v)
+        end
+        queued = {}
+    end
+
+    local mage = env.spawn_entity(1, "mage", "1", 0, 0)
+    local ally = env.spawn_entity(2, "default", "2", 3, 0)
+    local arya = env.spawn_entity(3, "arya", "2", 5, 0)
+    flush_props()
+    ally.props.hp = "100"
+    mage.props.mana = "500"
+    CF.update_tick(100)
+
+    -- No mesmo tick, ally morre (1 hit letal) e em seguida frost_nova tenta atingir Arya
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 200, CS.DamageType.TRUE, false)
+        assert(r.lethal == true)
+        assert(CF.execute_skill(1, "frost_nova", 1, 0) == true)
+    end)
+    flush_props()
+
+    assert(arya.props.invulnerable_until == "190", "Arya must enter 90-tick invulnerability")
+    assert(arya.props.hp == "5000", "Arya must take 0 damage from same-tick frost_nova after ally death")
+    assert(arya.props.stunned_until == "0", "Arya must not be stunned in same tick after ally death")
+    Loci.Commands.set_property = orig_set
+end)
+
+run_test("fury_reward miss consumes fury, 2nd ally death refreshes grief/fury, create_character clears, speed stacks", function()
+    local env = make_server_env(true)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+    local p1 = env.join_player(1, 0, 0)
+    local ally1 = env.join_player(2, -50, 0)
+    local ally2 = env.join_player(3, -60, 0)
+    local enemy = env.join_player(4, 150, 0)
+    ally1.props.team = 1 -- tipo misto numerico vs string "1"
+    ally2.props.team = "1"
+    p1.props.team = "1"
+    enemy.props.team = "2"
+    env.step_ticks(1, 50)
+
+    -- 1. 1a baixa aliada (team numerico 1 == "1"): ativa luto (50+90=140) e Furia (50+90+240=380)
+    ally1.props.hp = "0"
+    CF.on_entity_die(2)
+    assert(p1.props.paralyzed_until == "140" and p1.props.invulnerable_until == "140",
+        "mixed numeric/string team ally death must trigger Arya grief")
+    assert(p1.props.fury_active == "true" and p1.props.fury_until == "380")
+
+    -- 2. 2a baixa aliada no tick 100 reinicia luto e estende Furia (100+90=190, 100+330=430)
+    env.step_ticks(51, 100)
+    ally2.props.hp = "0"
+    CF.on_entity_die(3)
+    assert(p1.props.paralyzed_until == "190" and p1.props.invulnerable_until == "190",
+        "2nd ally death must refresh grief duration")
+    assert(p1.props.fury_until == "430", "2nd ally death must extend fury_until")
+
+    -- 3. Apos luto (tick 200), speed_boost_mult (1.3x) empilha com FURY_SPEED_MULT (1.2x) sem sobrescrever
+    env.step_ticks(101, 200)
+    p1.props.speed_boost_until = "250"
+    p1.props.speed_boost_mult = "1.3"
+    assert(on_move_intent(1, 1, 0) == true)
+    assert_near(p1.vx, 2.2 * 1.3 * 1.2, 1e-4, "fury speed buff must stack multiplicatively with speed_boost_mult")
+    assert(p1.props.speed_boost_mult == "1.3", "fury must not overwrite speed_boost_mult")
+
+    -- 4. Errar fury_reward (0 inimigos no alcance) consome Furia imediatamente
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "fury_reward", -1, 0) == true)
+    end)
+    assert(p1.props.fury_active == "false" and p1.props.fury_until == "0",
+        "missing fury_reward must immediately consume fury_active and fury_until")
+
+    -- 5. Troca de personagem (create_character) limpa fury_active, fury_until e invulnerable_until
+    CS.set_fury_state(1, true, 999, 200)
+    CS.set_invulnerable(1, 999, 200)
+    CF.create_character(1, "warrior")
+    assert(p1.props.fury_active == "false" and p1.props.fury_until == "0" and p1.props.invulnerable_until == "0",
+        "create_character must clear fury_active, fury_until, and invulnerable_until")
+end)
+
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

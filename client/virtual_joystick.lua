@@ -549,18 +549,23 @@ function ActionButton:draw()
         end
     end
 
-    -- Timer regressivo de buff temporário (ex.: Fúria da Arya) sobre o topo do botão
+    -- Timer regressivo de buff temporário (ex.: Fúria da Arya) em pílula no topo do botão
     if self.buff_remaining and self.buff_remaining > 0 then
         local font = love.graphics.getFont()
         local fh = font and font:getHeight() or 14
         local btxt = string.format("%.1fs", self.buff_remaining)
-        local bw = font and font:getWidth(btxt) or 20
+        local bw = (font and font:getWidth(btxt) or 20) + 12
+        local bh = fh + 4
         local bx = self.center_x - bw / 2
-        local by = self.center_y - (self.config.radius or 50) * 0.80
-        love.graphics.setColor(0, 0, 0, 0.85)
-        love.graphics.print(btxt, bx + 1, by + 1)
-        love.graphics.setColor(1.0, 0.72, 0.25, 1.0)
-        love.graphics.print(btxt, bx, by)
+        local by = self.center_y - (self.config.radius or 50) - bh * 0.45
+        love.graphics.setColor(0.14, 0.08, 0.02, 0.92)
+        love.graphics.rectangle("fill", bx, by, bw, bh, 5, 5)
+        love.graphics.setColor(1.0, 0.78, 0.25, 0.98)
+        love.graphics.setLineWidth(1.5)
+        love.graphics.rectangle("line", bx, by, bw, bh, 5, 5)
+        love.graphics.setLineWidth(1)
+        love.graphics.setColor(1.0, 0.90, 0.45, 1.0)
+        love.graphics.print(btxt, bx + 6, by + 2)
     end
 
     -- Indicador visual de arrasto (quando aiming)
