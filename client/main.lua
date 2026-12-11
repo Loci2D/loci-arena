@@ -1761,6 +1761,34 @@ end
 -- HUD Functions
 -- ============================================================================
 
+-- Quebra texto em linhas que caibam em max_w, evitando "|" no início da linha
+local function wrap_hud_text(font, text, max_w)
+    local lines = {}
+    local cur = ""
+    for word in tostring(text):gmatch("%S+") do
+        local candidate = (cur == "") and word or (cur .. " " .. word)
+        if cur ~= "" and font:getWidth(candidate) > max_w then
+            lines[#lines + 1] = cur
+            cur = word
+        else
+            cur = candidate
+        end
+    end
+    if cur ~= "" then
+        lines[#lines + 1] = cur
+    end
+    for i = 2, #lines do
+        if lines[i]:sub(1, 1) == "|" then
+            local prev = lines[i - 1]
+            if font:getWidth(prev .. " |") <= max_w then
+                lines[i - 1] = prev .. " |"
+                lines[i] = lines[i]:gsub("^%s*|%s*", "")
+            end
+        end
+    end
+    return lines
+end
+
 -- Desenha barra de HP/Mana/Escudo fixa e status de conexão
 local function draw_combat_hud(my_entity)
     local prev_font = love.graphics.getFont()
@@ -1833,22 +1861,42 @@ local function draw_combat_hud(my_entity)
 
     -- Status de conexão e controles (somente desktop para não sobrepor o joystick no mobile)
     if not is_mobile_os then
+        local margin_x = 16
+        local margin_y = 12
+        local line_height = 18
+        local panel_width = math.max(200, math.min(680, sw - 20 - safe_insets.left - safe_insets.right))
+        local max_text_w = panel_width - margin_x * 2
+
+        local audio_label = AudioSystem.is_enabled() and "M: Som ON" or "M: Mudo"
+        local content_lines = {}
+        local entries = {
+            { text = "Loci Arena", color = {1, 1, 1, 1} },
+            { text = connection_status, color = {0.7, 0.7, 0.85, 1} },
+            { text = "WASD: Mover | Espaço/J/K/L: Skills | TAB: Placar | P: Trocar | T: Touch UI | C: Ficha | " .. audio_label, color = {1, 1, 1, 0.75} },
+        }
+        for _, entry in ipairs(entries) do
+            for _, line in ipairs(wrap_hud_text(font_hud_small, entry.text, max_text_w)) do
+                content_lines[#content_lines + 1] = { text = line, color = entry.color }
+            end
+        end
+
+        local panel_height = margin_y * 2 + #content_lines * line_height
         local info_x = 10 + safe_insets.left
-        local info_y = sh - 62 - safe_insets.bottom
+        local info_y = sh - panel_height - 8 - safe_insets.bottom
+
         local panel_frame = AssetCatalog.hud("hud_panel_frame")
         if panel_frame then
-            AssetCatalog.draw_9slice(panel_frame, info_x, info_y, 680, 56, 10, 7, 1, 1, 1, 0.86)
+            AssetCatalog.draw_9slice(panel_frame, info_x, info_y, panel_width, panel_height, 10, 7, 1, 1, 1, 0.86)
         else
             love.graphics.setColor(0, 0, 0, 0.55)
-            love.graphics.rectangle("fill", info_x, info_y, 680, 52, 6, 6)
+            love.graphics.rectangle("fill", info_x, info_y, panel_width, panel_height - 4, 6, 6)
+        end
+
+        for i, line in ipairs(content_lines) do
+            love.graphics.setColor(line.color[1], line.color[2], line.color[3], line.color[4])
+            love.graphics.print(line.text, info_x + margin_x, info_y + margin_y + (i - 1) * line_height)
         end
         love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.print("Loci Arena", info_x + 10, info_y + 7)
-        love.graphics.setColor(0.7, 0.7, 0.85, 1)
-        love.graphics.print(connection_status, info_x + 10, info_y + 24)
-        love.graphics.setColor(1, 1, 1, 0.75)
-        local audio_label = AudioSystem.is_enabled() and "M: Som ON" or "M: Mudo"
-        love.graphics.print("WASD: Mover | Espaço/J/K/L: Skills | TAB: Placar | P: Trocar | T: Touch UI | C: Ficha | " .. audio_label, info_x + 10, info_y + 40)
     end
 
     if rejection_timer > 0 then
