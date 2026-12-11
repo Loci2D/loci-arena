@@ -5,6 +5,7 @@ local pending_slow_state = {} -- [entity_id] = { tick = number, expected_prop_un
 local pending_velocity = {}   -- [entity_id] = { tick = number, expected_vx = number, expected_vy = number, vx = number, vy = number }
 local pending_hp = {}         -- [entity_id] = { tick = number, base = number, hp = number }
 local pending_mana = {}       -- [entity_id] = { tick = number, base = number, mana = number }
+local pending_shield = {}     -- [entity_id] = { tick = number, base = number, shield = number }
 
 local function is_dead_prop_value(val)
     return val == "true" or val == true or val == "1" or val == 1
@@ -91,7 +92,7 @@ function CombatSystem.init_entity(entity_id, max_hp, phys_def, mag_def)
     
     -- Status effects (0 = off, 1 = on)
     Loci.Commands.set_property(entity_id, "fragile", "0")
-    Loci.Commands.set_property(entity_id, "shield", "0")
+    CombatSystem.write_shield(entity_id, 0)
     Loci.Commands.set_property(entity_id, "shield_active", "0")
     Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
     Loci.Commands.set_property(entity_id, "slowed_until", "0")
@@ -188,6 +189,51 @@ function CombatSystem.write_mana(entity_id, mana, current_tick)
         }
     else
         pending_mana[entity_id] = nil
+    end
+end
+
+-- Escudo efetivo no tick atual, considerando escritas de escudo ainda não
+-- descarregadas no CommandBuffer (set_property só é aplicado no fim do tick Lua).
+function CombatSystem.get_effective_shield(entity_id, current_tick)
+    local raw_shield = tonumber(Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "shield")) or 0
+    local p = pending_shield[entity_id]
+    local cur = resolve_current_tick(current_tick)
+    if p then
+        -- Só vale se o escudo bruto não mudou desde a escrita pendente
+        -- (mesmo padrão de validação do pending_hp)
+        if p.tick == cur and raw_shield == p.base then
+            return p.shield
+        end
+        pending_shield[entity_id] = nil
+    end
+    return raw_shield
+end
+
+-- Limpa estado transitório de escudo de uma entidade (ex.: ao desconectar)
+function CombatSystem.clear_pending_shield(entity_id)
+    if entity_id ~= nil then
+        pending_shield[entity_id] = nil
+    end
+end
+
+-- Enfileira uma escrita de escudo e a registra como pendente para o tick atual,
+-- garantindo que leituras subsequentes no mesmo tick vejam o valor pretendido.
+function CombatSystem.write_shield(entity_id, value, current_tick)
+    value = math.max(0, tonumber(value) or 0)
+    local value_str = tostring(value)
+    if Loci and Loci.Commands and Loci.Commands.set_property then
+        Loci.Commands.set_property(entity_id, "shield", value_str)
+    end
+    local after_raw = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "shield")
+    local after_num = tonumber(after_raw)
+    if after_raw ~= value_str and after_num ~= value then
+        pending_shield[entity_id] = {
+            tick = resolve_current_tick(current_tick),
+            base = after_num or 0,
+            shield = value,
+        }
+    else
+        pending_shield[entity_id] = nil
     end
 end
 
@@ -323,9 +369,9 @@ function CombatSystem.apply_shield(entity_id, amount, duration_ticks, current_ti
         return false
     end
 
-    current_tick = current_tick or 0
-    local end_tick = current_tick + (duration_ticks or 0)
-    Loci.Commands.set_property(entity_id, "shield", tostring(amount))
+    local cur_tick = resolve_current_tick(current_tick)
+    local end_tick = cur_tick + (duration_ticks or 0)
+    CombatSystem.write_shield(entity_id, amount, cur_tick)
     Loci.Commands.set_property(entity_id, "shield_active", "1")
     Loci.Commands.set_property(entity_id, "shield_end_tick", tostring(end_tick))
     if Loci and Loci.Log then
@@ -336,8 +382,8 @@ function CombatSystem.apply_shield(entity_id, amount, duration_ticks, current_ti
 end
 
 -- Helper para limpar/remover escudo de uma entidade
-function CombatSystem.clear_shield(entity_id)
-    Loci.Commands.set_property(entity_id, "shield", "0")
+function CombatSystem.clear_shield(entity_id, current_tick)
+    CombatSystem.write_shield(entity_id, 0, current_tick)
     Loci.Commands.set_property(entity_id, "shield_active", "0")
     Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
 end
@@ -404,21 +450,22 @@ function CombatSystem.process_hit(attacker_id, target_id, base_damage, dmg_type,
     end
 
     -- 5.5. Verificar Escudo (absorve dano mitigado/final antes de reduzir o HP)
-    local shield = tonumber(Loci.get_entity_property(target_id, "shield")) or 0
+    -- Usa o escudo efetivo do tick para compor múltiplos hits/operações de
+    -- escudo antes do flush do CommandBuffer.
+    local shield = CombatSystem.get_effective_shield(target_id)
     local shield_absorbed = 0
     if shield > 0 and final_damage > 0 then
         shield_absorbed = math.min(shield, final_damage)
         final_damage = final_damage - shield_absorbed
-        shield = shield - shield_absorbed
-        Loci.Commands.set_property(target_id, "shield", tostring(shield))
-        
+        shield = math.max(0, shield - shield_absorbed)
+
         if shield <= 0 then
+            CombatSystem.clear_shield(target_id)
             shield = 0
-            Loci.Commands.set_property(target_id, "shield", "0")
-            Loci.Commands.set_property(target_id, "shield_active", "0")
-            Loci.Commands.set_property(target_id, "shield_end_tick", "0")
+        else
+            CombatSystem.write_shield(target_id, shield)
         end
-        
+
         if Loci and Loci.Log then
             Loci.Log.info(string.format("[Combat] Escudo absorveu %d de dano para %s (Restante no escudo: %d)", 
                 math.floor(shield_absorbed), tostring(target_id), math.floor(shield)))

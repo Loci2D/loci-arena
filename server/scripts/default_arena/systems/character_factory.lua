@@ -121,9 +121,7 @@ function CharacterFactory.update_tick(tick)
 
             local shield_end = tonumber(Loci.get_entity_property(entity_id, "shield_end_tick")) or 0
             if shield_end > 0 and current_tick >= shield_end then
-                Loci.Commands.set_property(entity_id, "shield", "0")
-                Loci.Commands.set_property(entity_id, "shield_active", "0")
-                Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
+                CombatSystem.clear_shield(entity_id, current_tick)
             end
 
             local speed_boost_until = tonumber(Loci.get_entity_property(entity_id, "speed_boost_until")) or 0
@@ -256,9 +254,7 @@ function CharacterFactory.create_character(entity_id, character_name)
     Loci.Commands.set_property(entity_id, "dashing_until", "0")
     Loci.Commands.set_property(entity_id, "casting_until", "0")
     CombatSystem.clear_slow(entity_id, current_tick)
-    Loci.Commands.set_property(entity_id, "shield", "0")
-    Loci.Commands.set_property(entity_id, "shield_active", "0")
-    Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
+    CombatSystem.clear_shield(entity_id, current_tick)
     Loci.Commands.set_property(entity_id, "speed_boost_until", "0")
     Loci.Commands.set_property(entity_id, "speed_boost_mult", "1")
     Loci.Commands.set_property(entity_id, "mag_def_bonus", "0")
@@ -300,6 +296,9 @@ function CharacterFactory.on_entity_remove(entity_id)
     end
     if CombatSystem.clear_pending_mana then
         CombatSystem.clear_pending_mana(entity_id)
+    end
+    if CombatSystem.clear_pending_shield then
+        CombatSystem.clear_pending_shield(entity_id)
     end
     
     for i = #active_entities, 1, -1 do

@@ -38,7 +38,7 @@ return {
 
         -- Não reduz um escudo existente maior: renova a duração com o valor atual
         local current_tick = CharacterFactory.get_current_tick()
-        local existing_shield = tonumber(Loci.get_entity_property(target_id, "shield")) or 0
+        local existing_shield = CombatSystem.get_effective_shield(target_id, current_tick)
         local shield_amount = math.max(existing_shield, skill_data.shield_amount)
         CombatSystem.apply_shield(target_id, shield_amount, skill_data.shield_duration_ticks, current_tick)
         local restored_mana = 0

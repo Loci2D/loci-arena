@@ -28,7 +28,7 @@ return {
 
         for _, id in ipairs(allies) do
             -- Não reduz um escudo existente maior: renova a duração com o valor atual
-            local existing_shield = tonumber(Loci.get_entity_property(id, "shield")) or 0
+            local existing_shield = CombatSystem.get_effective_shield(id, current_tick)
             local shield_amount = math.max(existing_shield, skill_data.shield_amount)
             CombatSystem.apply_shield(id, shield_amount, skill_data.duration_ticks, current_tick)
 

@@ -564,6 +564,162 @@ run_test("Deferred CommandBuffer: lethal hit blocks apply_shield, apply_slow, an
     assert(env.props[2].slowed_until == "0")
 end)
 
+run_test("Deferred CommandBuffer: shield break + second hit same tick does not absorb phantom shield", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(500)
+    CS.init_entity(1, 10000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+    env.flush()
+
+    -- Escudo de 400 aplicado e descarregado antes do tick de teste
+    assert(CS.apply_shield(2, 400, 300, 499) == true)
+    env.flush()
+    assert(env.props[2].shield == "400")
+
+    with_fixed_random(0.99, function()
+        -- Hit 1 de 500 (true): quebra o escudo (400 absorvidos, 100 no HP)
+        local r1 = CS.process_hit(1, 2, 500, CS.DamageType.TRUE, false)
+        assert(r1.success == true and r1.lethal == false)
+        assert_near(r1.shield_absorbed, 400)
+        assert_near(r1.damage_dealt, 100)
+        -- Hit 2 de 300 no MESMO tick: nao pode absorver os 400 antigos;
+        -- deve ir integralmente para o HP (400 efetivos restantes -> 100)
+        local r2 = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert(r2.success == true and r2.lethal == false)
+        assert_near(r2.shield_absorbed, 0)
+        assert_near(r2.damage_dealt, 300)
+    end)
+    env.flush()
+
+    assert(env.props[2].shield == "0", "shield must stay 0 after break, got " .. tostring(env.props[2].shield))
+    assert(env.props[2].shield_active == "0")
+    assert(env.props[2].shield_end_tick == "0")
+    assert_near(tonumber(env.props[2].hp), 4600, 1e-6, "HP must be 5000 - 100 - 300")
+end)
+
+run_test("Deferred CommandBuffer: multiple partial absorptions compose on effective shield", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(600)
+    CS.init_entity(1, 10000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+    env.flush()
+
+    assert(CS.apply_shield(2, 400, 300, 599) == true)
+    env.flush()
+
+    with_fixed_random(0.99, function()
+        -- 300 absorvidos -> escudo efetivo 100
+        local r1 = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert_near(r1.shield_absorbed, 300)
+        assert_near(r1.damage_dealt, 0)
+        -- +50 absorvidos -> escudo efetivo 50
+        local r2 = CS.process_hit(1, 2, 50, CS.DamageType.TRUE, false)
+        assert_near(r2.shield_absorbed, 50)
+        assert_near(r2.damage_dealt, 0)
+        -- +200: absorve os 50 restantes, 150 vão para o HP
+        local r3 = CS.process_hit(1, 2, 200, CS.DamageType.TRUE, false)
+        assert_near(r3.shield_absorbed, 50)
+        assert_near(r3.damage_dealt, 150)
+    end)
+    env.flush()
+
+    assert(env.props[2].shield == "0")
+    assert(env.props[2].shield_active == "0")
+    assert_near(tonumber(env.props[2].hp), 4850, 1e-6)
+end)
+
+run_test("Deferred CommandBuffer: apply_shield + hit same tick composes (no stale shield)", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(700)
+    CS.init_entity(1, 10000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+    env.flush()
+
+    with_fixed_random(0.99, function()
+        assert(CS.apply_shield(2, 400, 90, 700) == true)
+        -- get_effective_shield deve ver o escudo pendente antes do flush
+        assert_near(CS.get_effective_shield(2, 700), 400)
+        local r = CS.process_hit(1, 2, 500, CS.DamageType.TRUE, false)
+        assert_near(r.shield_absorbed, 400)
+        assert_near(r.damage_dealt, 100)
+        -- Reaplicar escudo no mesmo tick usa o valor efetivo (0), nao o antigo
+        assert(CS.apply_shield(2, 250, 90, 700) == true)
+        assert_near(CS.get_effective_shield(2, 700), 250)
+    end)
+    env.flush()
+
+    assert(env.props[2].shield == "250")
+    assert(env.props[2].shield_active == "1")
+    assert_near(tonumber(env.props[2].hp), 4900, 1e-6)
+end)
+
+run_test("Deferred CommandBuffer: shield expiry + hit same tick does not absorb stale shield", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(800)
+    -- create_character registra a entidade em active_entities (necessario para a expiracao)
+    CF.create_character(1, "default")
+    CF.create_character(2, "default")
+    env.flush()
+    -- Neutraliza regen para o assert de HP ser deterministico
+    env.props[1].hp_regen = "0"
+    env.props[2].hp_regen = "0"
+    env.props[1].mana_regen = "0"
+    env.props[2].mana_regen = "0"
+    local hp_before = tonumber(env.props[2].hp)
+
+    -- Escudo que expira no tick 810
+    assert(CS.apply_shield(2, 400, 10, 800) == true)
+    env.flush()
+    assert(env.props[2].shield == "400")
+    assert(env.props[2].shield_end_tick == "810")
+
+    CF.update_tick(810) -- expiracao no inicio do tick
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert_near(r.shield_absorbed, 0, 1e-6, "expired shield must not absorb same-tick damage")
+        assert_near(r.damage_dealt, 300)
+    end)
+    env.flush()
+
+    assert(env.props[2].shield == "0")
+    assert(env.props[2].shield_active == "0")
+    assert(env.props[2].shield_end_tick == "0")
+    assert_near(tonumber(env.props[2].hp), hp_before - 300, 1e-6)
+end)
+
+run_test("Deferred CommandBuffer: clear_shield + hit same tick sees zero effective shield", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(900)
+    CS.init_entity(1, 10000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+    env.flush()
+
+    assert(CS.apply_shield(2, 400, 300, 899) == true)
+    env.flush()
+
+    with_fixed_random(0.99, function()
+        CS.clear_shield(2, 900)
+        assert_near(CS.get_effective_shield(2, 900), 0)
+        local r = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert_near(r.shield_absorbed, 0)
+        assert_near(r.damage_dealt, 300)
+    end)
+    env.flush()
+
+    assert(env.props[2].shield == "0")
+    assert_near(tonumber(env.props[2].hp), 4700, 1e-6)
+end)
+
 run_test("Deferred CommandBuffer: init_entity (character swap) updates effective HP for same-tick hits", function()
     local env = make_deferred_env()
     local CS, CF = env.CombatSystem, env.CharacterFactory
