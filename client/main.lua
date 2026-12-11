@@ -1882,14 +1882,21 @@ local function draw_hotbar(my_entity)
 
     if cc_label then
         love.graphics.setFont(font_hud_small)
-        local cc_badge_name = (cc_label == "STUN" and "stun") or (cc_label == "DESARME" and "disarm") or "slow"
+        local cc_badge_name = (cc_label == "STUN" and "stun")
+            or (cc_label == "PARALISIA" and "paralyzed")
+            or (cc_label == "DESARME" and "disarm")
+            or "slow"
         local cc_badge = AssetCatalog.status_badge(cc_badge_name)
         local text_x = start_x
         if cc_badge then
-            AssetCatalog.draw_centered(cc_badge, start_x + 9, start_y - 11, 18, 18, 0, 1, 1, 1, 1)
-            text_x = start_x + 22
+            AssetCatalog.draw_centered(cc_badge, start_x + 11, start_y - 11, 22, 22, 0, 1, 1, 1, 1)
+            text_x = start_x + 26
         end
-        love.graphics.setColor(0.95, 0.3, 0.3, 0.95)
+        if cc_label == "PARALISIA" then
+            love.graphics.setColor(0.88, 0.68, 1.0, 1.0)
+        else
+            love.graphics.setColor(0.95, 0.3, 0.3, 0.95)
+        end
         love.graphics.print(string.format("CC ATIVO: %s (%.1fs)", cc_label, cc_remaining), text_x, start_y - 18)
     end
 
@@ -2541,6 +2548,26 @@ function draw_entity(ent, is_me)
     local team = raw_team ~= nil and tostring(raw_team) or nil
     draw_team_shadow(px, py, shadow_radius_x, shadow_radius_y, team, is_dead)
 
+    local cur_tick = tonumber(loci._last_state_tick) or 0
+    local function is_tick_active(val)
+        return val > 0 and (cur_tick == 0 or val > cur_tick)
+    end
+    local paralyzed_until = get_entity_prop_number(ent, "paralyzed_until")
+    local is_paralyzed = (not is_dead) and is_tick_active(paralyzed_until)
+
+    -- Aura roxa pulsante no chão quando a entidade está em PARALISIA (passiva da Arya)
+    if is_paralyzed then
+        local pulse = 0.5 + 0.5 * math.sin(get_client_time() * 8)
+        local halo_rx = (17 + pulse * 3) * scale
+        local halo_ry = (6.5 + pulse * 1.2) * scale
+        love.graphics.setColor(0.55, 0.25, 0.90, 0.22 + pulse * 0.12)
+        love.graphics.ellipse("fill", px, py, halo_rx, halo_ry)
+        love.graphics.setLineWidth(2.5)
+        love.graphics.setColor(0.82, 0.55, 1.0, 0.70 + pulse * 0.25)
+        love.graphics.ellipse("line", px, py, halo_rx, halo_ry)
+        love.graphics.setLineWidth(1)
+    end
+
     -- Aura persistente de escudo ao redor do personagem protegido (plano do chão 3/4)
     if not is_dead and shield_active and shield_value > 0 then
         VfxSystem.draw_entity_shield_aura(px, py - 10, math.max(76, sprite_h * scale * 1.25), char_name)
@@ -2639,12 +2666,7 @@ function draw_entity(ent, is_me)
     love.graphics.print(label, px - tw / 2, label_y)
 
     -- Status effects (Badges V2: Stun / Paralisia / Desarme / Slow / Frágil / Escudo / Velocidade / Fúria / Morto)
-    local cur_tick = tonumber(loci._last_state_tick) or 0
-    local function is_tick_active(val)
-        return val > 0 and (cur_tick == 0 or val > cur_tick)
-    end
     local stunned_until = tonumber(ent.stunned_until or (ent.properties and ent.properties["stunned_until"])) or 0
-    local paralyzed_until = get_entity_prop_number(ent, "paralyzed_until")
     local disarmed_until = tonumber(ent.disarmed_until or (ent.properties and ent.properties["disarmed_until"])) or 0
     local slowed_until = tonumber(ent.slowed_until or (ent.properties and ent.properties["slowed_until"])) or 0
     local speed_boost_until = tonumber(ent.speed_boost_until or (ent.properties and ent.properties["speed_boost_until"])) or 0
@@ -2659,7 +2681,6 @@ function draw_entity(ent, is_me)
     else
         local active_badges = {}
         if is_tick_active(stunned_until) then active_badges[#active_badges + 1] = "stun" end
-        if is_tick_active(paralyzed_until) then active_badges[#active_badges + 1] = "paralyzed" end
         if is_tick_active(disarmed_until) then active_badges[#active_badges + 1] = "disarm" end
         if is_tick_active(slowed_until) then active_badges[#active_badges + 1] = "slow" end
         if fragile_val == "1" then active_badges[#active_badges + 1] = "fragile" end
@@ -2667,7 +2688,7 @@ function draw_entity(ent, is_me)
         if is_tick_active(speed_boost_until) then active_badges[#active_badges + 1] = "speed_boost" end
         if fury_val == true or fury_val == "true" then active_badges[#active_badges + 1] = "fury_passive" end
 
-        local status_y = label_y - 13
+        local status_y = label_y - 16
         local drew_any_badge = false
         if #active_badges > 0 and AssetCatalog.is_available() then
             local badge_imgs = {}
@@ -2678,8 +2699,8 @@ function draw_entity(ent, is_me)
                 end
             end
             if #badge_imgs > 0 then
-                local badge_size = 18
-                local gap = 4
+                local badge_size = 24
+                local gap = 5
                 local total_w = (#badge_imgs * badge_size) + ((#badge_imgs - 1) * gap)
                 local start_bx = px - (total_w / 2) + (badge_size / 2)
                 for idx, bimg in ipairs(badge_imgs) do
@@ -2689,9 +2710,9 @@ function draw_entity(ent, is_me)
                 end
             end
         end
+        local text_y = label_y - 14
+        local drew_primary_cc = false
         if not drew_any_badge then
-            local text_y = label_y - 14
-            local drew_primary_cc = false
             if is_tick_active(stunned_until) then
                 love.graphics.setColor(1.0, 0.9, 0.2, 0.95)
                 local txt = "* STUNNED *"
@@ -2711,12 +2732,41 @@ function draw_entity(ent, is_me)
                 love.graphics.print(txt, px - tw_sl / 2, text_y)
                 drew_primary_cc = true
             end
-            if is_tick_active(paralyzed_until) then
-                love.graphics.setColor(0.75, 0.55, 1.0, 0.95)
-                local txt = "* PARALISIA *"
-                local tw_p = font:getWidth(txt)
-                love.graphics.print(txt, px - tw_p / 2, drew_primary_cc and (text_y - 12) or text_y)
+        end
+        if is_paralyzed then
+            local pill_font = font_hud_small or font
+            love.graphics.setFont(pill_font)
+            local para_badge = AssetCatalog.is_available() and AssetCatalog.status_badge("paralyzed") or nil
+            local txt = para_badge and "PARALISIA" or "* PARALISIA *"
+            local icon_size = para_badge and 22 or 0
+            local icon_gap = para_badge and 6 or 0
+            local tw_p = pill_font:getWidth(txt)
+            local th_p = pill_font:getHeight()
+            local pad_x = 9
+            local pill_h = math.max(26, th_p + 10)
+            local pill_w = icon_size + icon_gap + tw_p + pad_x * 2
+            local pill_cy
+            if drew_any_badge then
+                pill_cy = status_y - 12 - (pill_h / 2) - 4
+            elseif drew_primary_cc then
+                pill_cy = text_y - (pill_h / 2) - 6
+            else
+                pill_cy = label_y - (pill_h / 2) - 6
             end
+            local pill_x = px - pill_w / 2
+            local pill_y = pill_cy - pill_h / 2
+            love.graphics.setColor(0.12, 0.05, 0.22, 0.90)
+            love.graphics.rectangle("fill", pill_x, pill_y, pill_w, pill_h, 6, 6)
+            love.graphics.setLineWidth(2)
+            love.graphics.setColor(0.84, 0.60, 1.0, 0.95)
+            love.graphics.rectangle("line", pill_x, pill_y, pill_w, pill_h, 6, 6)
+            love.graphics.setLineWidth(1)
+            if para_badge then
+                AssetCatalog.draw_centered(para_badge, pill_x + pad_x + icon_size / 2, pill_cy, icon_size, icon_size, 0, 1, 1, 1, 1.0)
+            end
+            love.graphics.setColor(0.95, 0.85, 1.0, 1.0)
+            love.graphics.print(txt, pill_x + pad_x + icon_size + icon_gap, pill_cy - th_p / 2)
+            love.graphics.setFont(font)
         end
     end
     love.graphics.setColor(1, 1, 1, 1)

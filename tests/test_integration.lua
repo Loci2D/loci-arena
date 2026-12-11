@@ -1139,28 +1139,31 @@ do
     love.draw()
     assert(contains_text(captured_prints, "* PARALISIA *"), "Remote entity with active paralyzed_until must render * PARALISIA *")
 
-    -- Quando AssetCatalog fornece o badge "paralyzed", ele é solicitado e desenhado
+    -- Quando AssetCatalog fornece o badge "paralyzed", ele é desenhado em >= 20px E o rótulo PARALISIA continua visível na pílula
     local AssetCatalog = require("src.asset_catalog")
     local orig_badge = AssetCatalog.status_badge
     local orig_draw_centered = AssetCatalog.draw_centered
     local requested_badges = {}
-    local drew_paralyzed_badge = false
+    local drawn_w, drawn_h = 0, 0
     local fake_img = {}
     AssetCatalog.status_badge = function(name)
         requested_badges[name] = true
         if name == "paralyzed" then return fake_img end
         return orig_badge(name)
     end
-    AssetCatalog.draw_centered = function(img, ...)
+    AssetCatalog.draw_centered = function(img, cx, cy, w, h, ...)
         if img == fake_img then
-            drew_paralyzed_badge = true
+            drawn_w, drawn_h = w or 0, h or 0
             return true
         end
-        return orig_draw_centered(img, ...)
+        return orig_draw_centered(img, cx, cy, w, h, ...)
     end
+    reset_draw_captures()
     love.draw()
-    assert(requested_badges["paralyzed"] == true and drew_paralyzed_badge == true,
-        "Entity with active paralyzed_until must request and draw 'paralyzed' badge when AssetCatalog is available")
+    assert(requested_badges["paralyzed"] == true and drawn_w >= 20 and drawn_h >= 20,
+        "Entity with active paralyzed_until must draw 'paralyzed' badge at >= 20px when AssetCatalog is available")
+    assert(contains_text(captured_prints, "PARALISIA"),
+        "Entity with active paralyzed_until must keep PARALISIA banner text visible even when AssetCatalog badge is active")
 
     AssetCatalog.status_badge = orig_badge
     AssetCatalog.draw_centered = orig_draw_centered
