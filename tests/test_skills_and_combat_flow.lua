@@ -1303,11 +1303,16 @@ run_test("cleric kit: healing_light, sacred_ground zone regen + mag_def bonus, d
     assert(cleric.props.hp == "3500", "healing_light must self-heal when no ally is in cone")
 
     -- Slot 3: sacred_ground cria zona em (24, 0) r=12 -> ally em (20,0) dentro, enemy ignorado
+    cleric.props.mana_regen = "0"
+    cleric.x, cleric.y = 20, 0 -- Cleric dentro da própria zona não deve ganhar +20 MP
     CF.update_tick(400)
-    assert(CF.execute_skill(1, "sacred_ground", 1, 0) == true)
+    local cleric_mana_before = tonumber(cleric.props.mana)
+    assert(CF.execute_skill(1, "sacred_ground", 0.2, 0) == true)
+    assert(tonumber(cleric.props.mana) == cleric_mana_before - 40, "sacred_ground must cost 40 mana")
     env.step_ticks(401, 430) -- 1º pulso no tick 430: +80 HP e +20 mag_def_bonus
     assert(ally.props.hp == "3580", "sacred_ground must pulse +80 HP on allies inside zone")
     assert(ally.props.mana == "70", "sacred_ground must pulse +20 mana on allies inside zone")
+    assert(tonumber(cleric.props.mana) == cleric_mana_before - 40, "sacred_ground must NOT restore mana to caster itself")
     assert(ally.props.mag_def_bonus == "20", "sacred_ground must grant +20 mag_def_bonus")
 
     -- Restauração de mana respeita max_mana (default: 150)
@@ -1346,6 +1351,14 @@ run_test("enchanter kit: aegis_barrier, gravity_surge pull+stun (no corpse pull)
     assert(on_action(1, 2, 1, 0) == true)
     assert(p3.props.shield == "850", "aegis_barrier must grant 850 shield to ally in cone")
     assert(p3.props.mana == "90", "aegis_barrier must restore 50 mana to protected ally")
+
+    -- Self-cast de aegis_barrier (mirando longe de aliados) protege o Enchanter sem restaurar mana
+    local p5 = env.join_player(5, 0, 50)
+    env.CharacterFactory.create_character(5, "enchanter")
+    p5.props.mana = "100"
+    assert(on_action(5, 2, 0, 1) == true)
+    assert(p5.props.shield == "850", "self-cast aegis_barrier must still grant shield")
+    assert(p5.props.mana == "65", "self-cast aegis_barrier must only cost 35 mana without self-restore")
 
     -- Slot 3: gravity_surge em (32, 0) r=10 pega p2 (vivo) e p4 (hit letal)
     env.step_ticks(51, 80)
@@ -1632,6 +1645,82 @@ run_test("Deferred CommandBuffer: lethal hit prevents same-tick corpse stun and 
     end
     assert(frag.props.hp == "0" and frag.props.is_dead == "true")
     assert(frag.props.stunned_until == "0", "lethal blade_throw must not leave stunned_until > 0 on corpse")
+end)
+
+run_test("TeamUtils.restore_mana respects death/bounds and composes mana_regen + sacred_ground + consume_mana under deferred CommandBuffer", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+    local TU = require("core.team_utils")
+
+    local cleric = env.spawn_entity(1, "cleric", "1", 0, 0)
+    local enchanter = env.spawn_entity(2, "enchanter", "1", 10, 0)
+    local ally = env.spawn_entity(3, "default", "1", 24, 0) -- default: max_mana=150, mana_regen=10
+    local killer = env.spawn_entity(4, "mage", "2", 30, 0)
+    enchanter.props.mana = "200"
+    cleric.props.mana = "200"
+
+    -- Guardas básicas
+    assert(TU.restore_mana(nil, 50) == 0)
+    assert(TU.restore_mana(3, 0) == 0)
+    assert(TU.restore_mana(3, -10) == 0)
+    ally.props.mana = "150"
+    assert(TU.restore_mana(3, 50) == 0, "already full mana must return 0")
+
+    -- Ativa fila diferida de set_property
+    local queue = {}
+    local orig_set_prop = _G.Loci.Commands.set_property
+    _G.Loci.Commands.set_property = function(id, key, value)
+        table.insert(queue, { id = id, key = key, value = value })
+    end
+    local function flush_props()
+        for _, cmd in ipairs(queue) do
+            orig_set_prop(cmd.id, cmd.key, cmd.value)
+        end
+        queue = {}
+    end
+
+    -- 1. Morte no mesmo tick impede restore_mana antes do flush
+    CF.update_tick(10)
+    ally.props.hp = "100"
+    ally.props.mana = "50"
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(4, 3, 500, CS.DamageType.TRUE, false)
+        assert(r.lethal == true)
+    end)
+    assert(TU.restore_mana(3, 50) == 0, "restore_mana must reject entity killed earlier in same tick")
+    flush_props()
+    assert(ally.props.mana == "50", "dead ally mana must remain untouched after flush")
+
+    -- Revive ally para testar composição de mana_regen + sacred_ground no tick 30
+    require("respawn_system").mark_alive(3)
+    ally.props.hp = "5000"
+    ally.props.is_dead = "false"
+    ally.props.mana = "40"
+    flush_props()
+
+    -- Lança sacred_ground no tick 0 -> 1º pulso no tick 30 (mesmo tick do mana_regen!)
+    CF.update_tick(0)
+    assert(CF.execute_skill(1, "sacred_ground", 1, 0) == true)
+    flush_props()
+    ally.props.mana = "40"
+
+    -- Tick 30: CharacterFactory.update_tick aplica +10 mana_regen e ZoneSystem aplica +20 sacred_ground
+    CF.update_tick(30)
+    require("systems.zone_system").update_tick(30)
+    flush_props()
+    assert(ally.props.mana == "70", "tick 30 mana_regen (+10) + sacred_ground (+20) must compose to 70, got " .. tostring(ally.props.mana))
+
+    -- 2. Ally gasta mana (-35 de fireball) e recebe aegis_barrier (+50) no mesmo tick
+    CF.update_tick(60)
+    ally.props.skills_list = "fireball"
+    ally.props.mana = "80"
+    enchanter.x, enchanter.y = 10, 0
+    ally.x, ally.y = 24, 0
+    assert(CF.execute_skill(3, "fireball", 1, 0) == true) -- consome 35 -> 45
+    assert(CF.execute_skill(2, "aegis_barrier", 1, 0) == true) -- restaura +50 em ally -> 95
+    flush_props()
+    assert(ally.props.mana == "95", "same-tick consume_mana (-35) + aegis_barrier (+50) must compose to 95, got " .. tostring(ally.props.mana))
 end)
 
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

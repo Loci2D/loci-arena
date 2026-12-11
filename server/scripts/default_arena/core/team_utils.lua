@@ -198,12 +198,12 @@ function TeamUtils.restore_mana(entity_id, amount)
     if not entity_id or (amount or 0) <= 0 then return 0 end
     if TeamUtils.is_entity_dead(entity_id) then return 0 end
 
-    local mana = tonumber(Loci.get_entity_property(entity_id, "mana")) or 0
+    local mana = CombatSystem.get_effective_mana(entity_id)
     local max_mana = tonumber(Loci.get_entity_property(entity_id, "max_mana")) or mana
     if mana >= max_mana then return 0 end
 
     local restored = math.min(max_mana - mana, amount)
-    Loci.Commands.set_property(entity_id, "mana", tostring(mana + restored))
+    CombatSystem.write_mana(entity_id, mana + restored)
     return restored
 end
 

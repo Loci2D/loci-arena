@@ -662,6 +662,37 @@ run_test("VfxSystem handles floating damage, screen shake, projectile tracking, 
     assert(#VfxSystem.get_floating_damage() == 1)
     assert(VfxSystem.get_floating_damage()[1].value == 420 and VfxSystem.get_floating_damage()[1].is_critical == true)
 
+    -- Floating mana (+N MP) com arredondamento seguro para Lua 5.4 %d
+    VfxSystem.add_floating_damage({ x = 12, y = 24 }, 19.6, { is_mana = true })
+    assert(#VfxSystem.get_floating_damage() == 2)
+    assert(VfxSystem.get_floating_damage()[2].is_mana == true)
+    do
+        local printed, last_color = {}, nil
+        local orig_gfx = _G.love and _G.love.graphics
+        _G.love = _G.love or {}
+        _G.love.graphics = {
+            getFont = function() return { getWidth = function(_, s) return #s * 8 end } end,
+            setFont = function() end,
+            push = function() end,
+            pop = function() end,
+            translate = function() end,
+            scale = function() end,
+            setColor = function(r, g, b, a) last_color = { r, g, b, a } end,
+            print = function(txt) table.insert(printed, { text = txt, color = last_color }) end,
+        }
+        VfxSystem.draw_floating_damage()
+        _G.love.graphics = orig_gfx
+        local found_mp = false
+        for _, entry in ipairs(printed) do
+            if entry.text == "+20 MP" then
+                found_mp = true
+                assert(math.abs(entry.color[1] - 0.45) < 1e-6 and math.abs(entry.color[3] - 1.0) < 1e-6,
+                    "mana floating text must use blue color")
+            end
+        end
+        assert(found_mp, "draw_floating_damage must render '+20 MP' without Lua 5.4 %d error")
+    end
+
     VfxSystem.trigger_shake(300, 0.2)
     local sx, sy = VfxSystem.get_shake_offset()
     assert(type(sx) == "number" and type(sy) == "number")

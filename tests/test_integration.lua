@@ -1017,6 +1017,58 @@ love.update(0.1)
 love.draw()
 print("  -> Passed: VfxSystem projectile rendering and despawn impact synchronization verified.")
 
+-- Test 11b: Floating +N MP (ignora spawn, regen natural, mortos e inimigos escondidos em moita)
+do
+    local BushStealth = require("src.bush_stealth")
+    local ArenaMap = require("src.arena_map")
+    VfxSystem.reset()
+    my_ent.x, my_ent.y = 0, 0
+    my_ent.properties.is_dead = "false"
+    my_ent.properties.mana_regen = "10"
+
+    -- 1. Spawn (old_val == nil) não deve gerar "+N MP"
+    loci.on_property_changed(my_ent, "mana", nil, "200")
+    assert(#VfxSystem.get_floating_damage() == 0, "Spawn mana sync (old_val=nil) must not show +N MP")
+
+    -- 2. Regen natural (<= mana_regen) não deve gerar "+N MP"
+    loci.on_property_changed(my_ent, "mana", "50", "60")
+    assert(#VfxSystem.get_floating_damage() == 0, "Natural mana_regen (<=10) must not show +N MP")
+
+    -- 3. Restauração acima do regen a partir de 0 mana deve gerar "+20 MP"
+    loci.on_property_changed(my_ent, "mana", "0", "20")
+    assert(#VfxSystem.get_floating_damage() == 1 and VfxSystem.get_floating_damage()[1].is_mana == true,
+        "Support mana restore from 0 must show +20 MP")
+    assert(VfxSystem.get_floating_damage()[1].value == 20)
+
+    -- 4. Entidade morta não deve exibir "+N MP"
+    VfxSystem.reset()
+    local dead_ent = {
+        id = 950, x = 10, y = 0, is_dead = true,
+        properties = { team = "1", is_dead = "true", mana_regen = "10" },
+        get = function(self, k, d) return self.properties[k] ~= nil and self.properties[k] or d end,
+    }
+    loci.on_property_changed(dead_ent, "mana", "40", "90")
+    assert(#VfxSystem.get_floating_damage() == 0, "Dead entity must not show +N MP")
+
+    -- 5. Inimigo escondido na moita não deve vazar "+N MP"
+    local b = ArenaMap.bushes and ArenaMap.bushes[1]
+    if b then
+        local bx = (b.x0 + b.x1) * 0.5
+        local by = (b.y0 + b.y1) * 0.5
+        -- Garante que my_ent está fora da moita
+        my_ent.x, my_ent.y = 0, 0
+        local hidden_enemy = {
+            id = 951, x = bx, y = by, is_dead = false,
+            properties = { team = "2", is_dead = "false", mana_regen = "10" },
+            get = function(self, k, d) return self.properties[k] ~= nil and self.properties[k] or d end,
+        }
+        assert(BushStealth.is_hidden(hidden_enemy, my_ent) == true, "hidden_enemy must be hidden in bush")
+        loci.on_property_changed(hidden_enemy, "mana", "40", "90")
+        assert(#VfxSystem.get_floating_damage() == 0, "Hidden enemy in bush must not reveal +N MP")
+    end
+    VfxSystem.reset()
+end
+
 print("[Test 12] Testing Slow CC Visual Indicator (* SLOW *) & Prediction...")
 loci._last_state_tick = 200
 my_ent.properties.is_dead = false

@@ -1196,8 +1196,9 @@ function VfxSystem.draw_floating_damage()
             if config.font_damage_normal then love.graphics.setFont(config.font_damage_normal) end
         end
 
-        local damage_text = fd.is_mana and string.format("+%d MP", fd.value)
-            or (fd.is_heal and string.format("+%d", fd.value) or string.format("%d", fd.value))
+        local display_val = math.floor((tonumber(fd.value) or 0) + 0.5)
+        local damage_text = fd.is_mana and string.format("+%d MP", display_val)
+            or (fd.is_heal and string.format("+%d", display_val) or string.format("%d", display_val))
         local cur_font = love.graphics.getFont and love.graphics.getFont() or nil
         local tw = (cur_font and cur_font.getWidth) and cur_font:getWidth(damage_text) or (#damage_text * 10)
         love.graphics.print(damage_text, -tw / 2, 0)
