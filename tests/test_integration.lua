@@ -1531,4 +1531,211 @@ do
     print("  -> Passed: map_name sync updates ArenaMap and clamp bounds before entity clamping.")
 end
 
+-- 20. Auto-aim real reach (cone/strike) and love.draw() aim indicator geometry at entity feet
+do
+    local orig_send_action = loci.send_action
+    local orig_get_my = loci.get_my_entity
+    local orig_get_entities = loci.get_entities
+    local orig_isDown = love.keyboard.isDown
+    local orig_circle = love.graphics.circle
+    local orig_arc = love.graphics.arc
+    local orig_polygon = love.graphics.polygon
+    local orig_line = love.graphics.line
+
+    local recorded_actions = {}
+    loci.send_action = function(slot, dx, dy)
+        table.insert(recorded_actions, { slot = slot, dx = dx, dy = dy })
+    end
+
+    -- 20a: Cone auto-aim reach (healing_light / aegis_barrier): ignores ally at 36.8u, hits ally at 35.0u
+    local cleric = entity_mod.new_entity(920, "Cleric_Reach")
+    cleric.x, cleric.y = 0, 0
+    cleric.vx, cleric.vy = 0, 0
+    cleric.properties = {
+        entity_type = "player",
+        character_name = "cleric",
+        skills_list = "smite,healing_light,sacred_ground,divine_resurgence",
+        team = "1",
+        hp = "100", max_hp = "100",
+        mana = "300", max_mana = "300",
+        is_dead = false,
+    }
+    local ally_too_far = entity_mod.new_entity(921, "Ally_36_8")
+    ally_too_far.x, ally_too_far.y = 36.8, 0
+    ally_too_far.properties = { entity_type = "player", team = "1", hp = "10", max_hp = "100", is_dead = false }
+
+    local ally_in_cone = entity_mod.new_entity(922, "Ally_35_0")
+    ally_in_cone.x, ally_in_cone.y = 0, 35.0
+    ally_in_cone.properties = { entity_type = "player", team = "1", hp = "50", max_hp = "100", is_dead = false }
+
+    loci.get_my_entity = function() return cleric end
+    loci.get_entities = function() return { cleric, ally_too_far, ally_in_cone } end
+    love.keyboard.isDown = function(k) return k == "d" end -- fallback dir (1, 0)
+
+    virtual_joystick.reset()
+    virtual_joystick.update(1280, 720)
+    _G.love.timer._time = _G.love.timer._time + 20.0
+    love.update(0.016)
+    cleric.x, cleric.y = 0, 0
+    love.keypressed("j"); love.keyreleased("j")
+    assert(#recorded_actions == 1 and recorded_actions[1].slot == 2,
+        "expected 1 action on slot 2, got " .. tostring(#recorded_actions))
+    assert(math.abs(recorded_actions[1].dx) < 1e-4 and recorded_actions[1].dy > 0.99,
+        "healing_light must ignore ally at 36.8u (beyond cone range 36.0) and aim at ally at 35.0u")
+
+    -- aegis_barrier (enchanter, slot 2, ally_nearest): ignores ally at 36.8u, falls back to (1, 0)
+    local enchanter = entity_mod.new_entity(927, "Enchanter_Reach")
+    enchanter.x, enchanter.y = 0, 0
+    enchanter.vx, enchanter.vy = 0, 0
+    enchanter.properties = {
+        entity_type = "player",
+        character_name = "enchanter",
+        skills_list = "kinetic_pulse,aegis_barrier,gravity_surge,bastion_overload",
+        team = "1",
+        hp = "100", max_hp = "100",
+        mana = "300", max_mana = "300",
+        is_dead = false,
+    }
+    loci.get_my_entity = function() return enchanter end
+    loci.get_entities = function() return { enchanter, ally_too_far } end
+    _G.love.timer._time = _G.love.timer._time + 20.0
+    love.update(0.016)
+    enchanter.x, enchanter.y = 0, 0
+    love.keypressed("j"); love.keyreleased("j")
+    assert(#recorded_actions == 2 and recorded_actions[2].slot == 2,
+        "expected 2 actions after aegis_barrier, got " .. tostring(#recorded_actions))
+    assert(recorded_actions[2].dx > 0.99 and math.abs(recorded_actions[2].dy) < 1e-4,
+        "aegis_barrier must ignore ally at 36.8u (beyond cone range 36.0) and fall back to (1, 0)")
+
+    -- 20b: Strike auto-aim reach (fury_reward): ignores enemy at 22.5u, hits enemy at 20.0u
+    local arya = entity_mod.new_entity(923, "Arya_Reach")
+    arya.x, arya.y = 0, 0
+    arya.vx, arya.vy = 0, 0
+    arya.properties = {
+        entity_type = "player",
+        character_name = "arya",
+        skills_list = "slash,fury_reward,whirlwind_dash,blade_throw",
+        team = "1",
+        hp = "100", max_hp = "100",
+        mana = "300", max_mana = "300",
+        is_dead = false,
+    }
+    local enemy_too_far = entity_mod.new_entity(924, "Enemy_22_5")
+    enemy_too_far.x, enemy_too_far.y = 22.5, 0
+    enemy_too_far.properties = { entity_type = "player", team = "2", hp = "100", max_hp = "100", is_dead = false }
+
+    local enemy_in_strike = entity_mod.new_entity(925, "Enemy_20_0")
+    enemy_in_strike.x, enemy_in_strike.y = 0, -20.0
+    enemy_in_strike.properties = { entity_type = "player", team = "2", hp = "100", max_hp = "100", is_dead = false }
+
+    loci.get_my_entity = function() return arya end
+    loci.get_entities = function() return { arya, enemy_too_far, enemy_in_strike } end
+    _G.love.timer._time = _G.love.timer._time + 20.0
+    love.update(0.016)
+    arya.x, arya.y = 0, 0
+    love.keypressed("j"); love.keyreleased("j")
+    assert(#recorded_actions == 3 and recorded_actions[3].slot == 2)
+    assert(math.abs(recorded_actions[3].dx) < 1e-4 and recorded_actions[3].dy < -0.99,
+        "fury_reward must ignore enemy at 22.5u (beyond strike reach 21.0) and aim at enemy at 20.0u")
+
+    -- 20c: love.draw() aim indicator origin at entity feet (my_entity.y * VISUAL_SCALE) and shapes
+    local captured = { circles = {}, arcs = {}, polygons = {}, lines = {} }
+    love.graphics.circle = function(mode, x, y, r)
+        table.insert(captured.circles, { mode = mode, x = x, y = y, r = r })
+    end
+    love.graphics.arc = function(mode, arctype, x, y, r, a1, a2)
+        table.insert(captured.arcs, { mode = mode, arctype = arctype, x = x, y = y, r = r, a1 = a1, a2 = a2 })
+    end
+    love.graphics.polygon = function(mode, ...)
+        table.insert(captured.polygons, { mode = mode, args = { ... } })
+    end
+    love.graphics.line = function(x1, y1, x2, y2)
+        table.insert(captured.lines, { x1 = x1, y1 = y1, x2 = x2, y2 = y2 })
+    end
+
+    local function draw_while_holding(entity, key, x, y)
+        captured.circles, captured.arcs, captured.polygons, captured.lines = {}, {}, {}, {}
+        loci.get_my_entity = function() return entity end
+        loci.get_entities = function() return { entity } end
+        love.keyboard.isDown = function(k) return k == "d" end
+        _G.love.timer._time = _G.love.timer._time + 20.0
+        love.update(0.016)
+        entity.x, entity.y = x, y
+        love.keypressed(key)
+        love.draw()
+        love.keyreleased(key)
+    end
+
+    -- Strike (fury_reward, slot 2 / "j", aoe = 9 * VISUAL_SCALE(8) = 72px) at feet (0, 20 * 8 = 160) -> 4 semicircles closing both ends
+    draw_while_holding(arya, "j", 0, 20)
+    local strike_arcs = 0
+    for _, a in ipairs(captured.arcs) do
+        if math.abs(a.y - 160) < 1e-4 and math.abs(a.r - 72) < 1e-4 then
+            strike_arcs = strike_arcs + 1
+        end
+    end
+    assert(#captured.polygons >= 2 and strike_arcs == 4,
+        "strike aim preview must render closed capsule with 4 semicircles (r=72) at entity feet y=160")
+
+    -- Corridor (whirlwind_dash, slot 3 / "k", aoe = 10 * 8 = 80px) -> 4 semicircles closing both ends
+    draw_while_holding(arya, "k", 0, 20)
+    local corridor_arcs = 0
+    for _, a in ipairs(captured.arcs) do
+        if math.abs(a.y - 160) < 1e-4 and math.abs(a.r - 80) < 1e-4 then
+            corridor_arcs = corridor_arcs + 1
+        end
+    end
+    assert(#captured.polygons >= 2 and corridor_arcs == 4,
+        "corridor aim preview must render closed capsule with 4 semicircles (r=80) at entity feet y=160")
+
+    -- Cone (healing_light, slot 2 / "j", range = 36 * 8 = 288px) -> 2 pie arcs (fill + outline) at feet, no tip circle (r=12)
+    draw_while_holding(cleric, "j", 0, 20)
+    local cone_pies = 0
+    for _, a in ipairs(captured.arcs) do
+        if a.arctype == "pie" and math.abs(a.y - 160) < 1e-4 and math.abs(a.r - 288) < 1e-4 then
+            cone_pies = cone_pies + 1
+        end
+    end
+    assert(cone_pies == 2, "cone aim preview must render 2 pie arcs (fill+line, r=288) at entity feet y=160")
+    for _, c in ipairs(captured.circles) do
+        assert(not (math.abs(c.y - 160) < 1e-4 and math.abs(c.r - 12) < 1e-4),
+            "cone aim preview must not draw protruding visual aoe=1.5 circle (r=12)")
+    end
+
+    -- Point with aoe == 0 (piercing_arrow, slot 2 / "j") -> no zero-radius circle, centerline at y=160
+    local archer = entity_mod.new_entity(926, "Archer_Point0")
+    archer.x, archer.y = 0, 20
+    archer.vx, archer.vy = 0, 0
+    archer.properties = {
+        entity_type = "player",
+        character_name = "archer",
+        skills_list = "quick_shot,piercing_arrow,tactical_roll,arrow_rain",
+        team = "1",
+        hp = "100", max_hp = "100",
+        mana = "300", max_mana = "300",
+        is_dead = false,
+    }
+    draw_while_holding(archer, "j", 0, 20)
+    for _, c in ipairs(captured.circles) do
+        assert(c.r > 0.5, "point skill with aoe == 0 must not draw degenerate zero-radius circle")
+    end
+    local has_point_centerline = false
+    for _, l in ipairs(captured.lines) do
+        if math.abs(l.y1 - 160) < 1e-4 and math.abs(l.y2 - 160) < 1e-4 then
+            has_point_centerline = true
+        end
+    end
+    assert(has_point_centerline, "point skill with aoe == 0 must still draw aim centerline at y=160")
+
+    loci.send_action = orig_send_action
+    loci.get_my_entity = orig_get_my
+    loci.get_entities = orig_get_entities
+    love.keyboard.isDown = orig_isDown
+    love.graphics.circle = orig_circle
+    love.graphics.arc = orig_arc
+    love.graphics.polygon = orig_polygon
+    love.graphics.line = orig_line
+    print("  -> Passed: Auto-aim real reach (cone/strike) and love.draw() aim indicator shapes verified.")
+end
+
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")

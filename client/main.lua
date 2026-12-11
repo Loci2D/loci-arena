@@ -1242,7 +1242,16 @@ local function auto_aim_range_for_slot(my_entity, slot)
     if slot == 1 then
         return math.max(range or 0, AutoAim.DEFAULT_MAX_RANGE)
     end
-    return (range and range > 0) and range or AutoAim.DEFAULT_MAX_RANGE
+    if range and range > 0 then
+        -- ground_aoe: o dist_ratio enviado ao servidor é derivado deste alcance
+        -- para centralizar a zona no alvo — precisa continuar sendo `range`.
+        if SkillRanges.supports_distance_aim(skill_name) then
+            return range
+        end
+        -- Demais skills: detecta alvos até o alcance real de acerto (strike/corridor/AoE)
+        return SkillRanges.aim_reach(skill_name) or range
+    end
+    return AutoAim.DEFAULT_MAX_RANGE
 end
 
 -- Envia ação de habilidade para o servidor preservando `dist_ratio` (0..1) quando < 1.0
@@ -2155,8 +2164,9 @@ function love.draw()
                 end
 
                 if math.abs(aim_dx) > 0.01 or math.abs(aim_dy) > 0.01 then
+                    -- Origem nos pés da entidade: mesma posição que o servidor usa nas hitboxes
                     local player_x = my_entity.x * VISUAL_SCALE
-                    local player_y = (my_entity.y * VISUAL_SCALE) - (SPRITE_BASE_SIZE * SPRITE_SCALE) / 2 -- Centro do corpo a partir dos pés do modelo escalado
+                    local player_y = my_entity.y * VISUAL_SCALE
                     local max_aim_length = skill_range_world * VISUAL_SCALE
                     local dist_ratio = 1.0
                     if SkillRanges.supports_distance_aim(aim_skill) then
@@ -2169,49 +2179,102 @@ function love.draw()
                         end
                     end
                     local aim_length = max_aim_length * dist_ratio
-                    local end_x = player_x + aim_dx * aim_length
-                    local end_y = player_y + aim_dy * aim_length
 
-                    -- Linha de mira no chão (vermelho se cancelado, amarelo se aiming)
-                    if aim_length > 0 then
-                        if is_cancelled then
-                            love.graphics.setColor(1.0, 0.2, 0.2, 0.6)
-                        else
-                            love.graphics.setColor(1.0, 1.0, 0.3, 0.6)
-                        end
-                        love.graphics.setLineWidth(3)
-                        love.graphics.line(player_x, player_y, end_x, end_y)
-                    end
-
-                    -- Círculo no final (indicando o alcance ou área de impacto)
-                    local circle_radius = SkillRanges.aoe(aim_skill, 1) * VISUAL_SCALE -- raio real da AoE
+                    local cr, cg, cb = 1.0, 1.0, 0.3
                     if is_cancelled then
-                        love.graphics.setColor(1.0, 0.2, 0.2, 0.3)
-                        love.graphics.circle("fill", end_x, end_y, circle_radius)
-                        love.graphics.setColor(1.0, 0.2, 0.2, 0.8)
-                    else
-                        love.graphics.setColor(1.0, 1.0, 0.3, 0.3)
-                        love.graphics.circle("fill", end_x, end_y, circle_radius)
-                        love.graphics.setColor(1.0, 1.0, 0.3, 0.8)
+                        cr, cg, cb = 1.0, 0.2, 0.2
                     end
-                    love.graphics.circle("line", end_x, end_y, circle_radius)
+
+                    -- Segmento (px a partir do jogador) efetivamente coberto pela hitbox real.
+                    -- "strike" só acerta nas frações de STRIKE_OFFSETS; "corridor" cobre o
+                    -- percurso inteiro com raio de AoE; "cone" cobre um setor angular a partir
+                    -- do jogador até `range`; "point" usa o alcance cheio.
+                    local aim_shape = SkillRanges.aim_shape(aim_skill)
+                    local aoe_px = SkillRanges.aoe(aim_skill, 1) * VISUAL_SCALE -- raio real da AoE
+                    local seg_near, seg_far = 0, aim_length
+                    if aim_shape == "strike" then
+                        local offsets = SkillRanges.strike_offsets(aim_skill)
+                        if offsets then
+                            seg_near = aim_length * (offsets[1] or 0)
+                            seg_far = aim_length * (offsets[#offsets] or 1)
+                        end
+                    end
+                    local is_capsule = (aim_shape == "corridor" or aim_shape == "strike") and aoe_px > 0.5
+                    local tip_x = player_x + aim_dx * seg_far
+                    local tip_y = player_y + aim_dy * seg_far
+
+                    if aim_shape == "cone" and aim_length > 0 then
+                        local cone_dot = SkillRanges.cone_dot(aim_skill) or 0.2
+                        local half_angle = math.acos(math.max(-1, math.min(1, cone_dot)))
+                        local angle = math.atan2(aim_dy, aim_dx)
+                        love.graphics.setColor(cr, cg, cb, is_cancelled and 0.16 or 0.24)
+                        love.graphics.arc("fill", "pie", player_x, player_y, aim_length, angle - half_angle, angle + half_angle)
+                        love.graphics.setLineWidth(2)
+                        love.graphics.setColor(cr, cg, cb, is_cancelled and 0.55 or 0.8)
+                        love.graphics.arc("line", "pie", player_x, player_y, aim_length, angle - half_angle, angle + half_angle)
+                        love.graphics.setColor(cr, cg, cb, is_cancelled and 0.45 or 0.6)
+                        love.graphics.line(player_x, player_y, tip_x, tip_y)
+                        love.graphics.setLineWidth(1)
+                    elseif is_capsule then
+                        -- Cápsula limpa (retângulo + semicírculos externos sem sobreposição de alfa)
+                        local sx = player_x + aim_dx * seg_near
+                        local sy = player_y + aim_dy * seg_near
+                        local vec_len = math.sqrt(aim_dx * aim_dx + aim_dy * aim_dy)
+                        local ux = vec_len > 0 and (aim_dx / vec_len) or 1
+                        local uy = vec_len > 0 and (aim_dy / vec_len) or 0
+                        local nx, ny = -uy, ux
+                        local angle = math.atan2(uy, ux)
+
+                        love.graphics.setColor(cr, cg, cb, is_cancelled and 0.16 or 0.22)
+                        love.graphics.polygon("fill",
+                            sx + nx * aoe_px, sy + ny * aoe_px,
+                            tip_x + nx * aoe_px, tip_y + ny * aoe_px,
+                            tip_x - nx * aoe_px, tip_y - ny * aoe_px,
+                            sx - nx * aoe_px, sy - ny * aoe_px
+                        )
+                        love.graphics.arc("fill", "pie", sx, sy, aoe_px, angle + math.pi * 0.5, angle + math.pi * 1.5)
+                        love.graphics.arc("fill", "pie", tip_x, tip_y, aoe_px, angle - math.pi * 0.5, angle + math.pi * 0.5)
+
+                        love.graphics.setLineWidth(2)
+                        love.graphics.setColor(cr, cg, cb, is_cancelled and 0.55 or 0.8)
+                        love.graphics.line(sx + nx * aoe_px, sy + ny * aoe_px, tip_x + nx * aoe_px, tip_y + ny * aoe_px)
+                        love.graphics.line(sx - nx * aoe_px, sy - ny * aoe_px, tip_x - nx * aoe_px, tip_y - ny * aoe_px)
+                        love.graphics.arc("line", "open", sx, sy, aoe_px, angle + math.pi * 0.5, angle + math.pi * 1.5)
+                        love.graphics.arc("line", "open", tip_x, tip_y, aoe_px, angle - math.pi * 0.5, angle + math.pi * 0.5)
+
+                        love.graphics.setColor(cr, cg, cb, is_cancelled and 0.45 or 0.55)
+                        love.graphics.line(sx, sy, tip_x, tip_y)
+                        love.graphics.setLineWidth(1)
+                    else
+                        if seg_far > 0 then
+                            -- Linha de mira no chão (vermelho se cancelado, amarelo se aiming)
+                            love.graphics.setColor(cr, cg, cb, 0.6)
+                            love.graphics.setLineWidth(3)
+                            love.graphics.line(player_x, player_y, tip_x, tip_y)
+                            love.graphics.setLineWidth(1)
+                        end
+
+                        -- Círculo no ponto de impacto (raio real da AoE quando > 0)
+                        if aoe_px > 0.5 then
+                            love.graphics.setColor(cr, cg, cb, 0.3)
+                            love.graphics.circle("fill", tip_x, tip_y, aoe_px)
+                            love.graphics.setColor(cr, cg, cb, 0.8)
+                            love.graphics.circle("line", tip_x, tip_y, aoe_px)
+                        end
+                    end
 
                     -- Pequeno triângulo na direção (apenas para habilidades direcionadas com range > 0)
-                    if aim_length > 0 then
+                    if seg_far > 0 then
                         local arrow_size = 15
                         local angle = math.atan2(aim_dy, aim_dx)
-                        if is_cancelled then
-                            love.graphics.setColor(1.0, 0.2, 0.2, 0.9)
-                        else
-                            love.graphics.setColor(1.0, 1.0, 0.3, 0.9)
-                        end
+                        love.graphics.setColor(cr, cg, cb, 0.9)
                         love.graphics.polygon("fill",
-                            end_x,
-                            end_y,
-                            end_x - math.cos(angle - 0.4) * arrow_size,
-                            end_y - math.sin(angle - 0.4) * arrow_size,
-                            end_x - math.cos(angle + 0.4) * arrow_size,
-                            end_y - math.sin(angle + 0.4) * arrow_size
+                            tip_x,
+                            tip_y,
+                            tip_x - math.cos(angle - 0.4) * arrow_size,
+                            tip_y - math.sin(angle - 0.4) * arrow_size,
+                            tip_x - math.cos(angle + 0.4) * arrow_size,
+                            tip_y - math.sin(angle + 0.4) * arrow_size
                         )
                     end
                     love.graphics.setLineWidth(1)

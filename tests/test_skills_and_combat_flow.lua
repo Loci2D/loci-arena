@@ -732,6 +732,44 @@ run_test("server publishes skill_ranges from data/skills and the client defaults
         assert_near(meta.cooldown * 30, data.cooldown, 1e-3, "client SKILL_META cooldown drifted from server for " .. name)
         assert_near(meta.mana_cost, data.mana_cost or 0, 1e-3, "client SKILL_META mana_cost drifted from server for " .. name)
     end
+
+    -- Anti-deriva da geometria de mira (indicador drag-to-aim): os shapes declarados
+    -- no cliente precisam refletir a hitbox real implementada em data/skills/*.lua.
+    assert(SkillRanges.aim_shape("slash") == "strike", "slash must be a strike (hit test só em frações do range)")
+    assert(SkillRanges.aim_shape("heavy_strike") == "strike", "heavy_strike must be a strike (hit test só em frações do range)")
+    assert(SkillRanges.aim_shape("fury_reward") == "strike", "fury_reward must be a strike (hit test só em frações do range)")
+    assert(SkillRanges.aim_shape("whirlwind_dash") == "corridor", "whirlwind_dash must be a corridor (dano ao longo do percurso)")
+    assert(SkillRanges.aim_shape("shield_bash") == "corridor", "shield_bash must be a corridor (dano ao longo do percurso)")
+    assert(SkillRanges.aim_shape("healing_light") == "cone", "healing_light must be a cone (hit test em setor angular)")
+    assert(SkillRanges.aim_shape("aegis_barrier") == "cone", "aegis_barrier must be a cone (hit test em setor angular)")
+    assert(SkillRanges.aim_shape("fireball") == "point", "projectile/zone skills keep the point shape")
+    assert(SkillRanges.aim_shape("skill_desconhecida") == "point", "unknown skills fall back to point")
+
+    -- aim_reach: alcance real de acerto usado pelo auto-aim
+    assert_near(SkillRanges.aim_reach("slash"), 16.0 * 0.5 + 7.0, 1e-6, "slash real reach = 0.5*range + aoe")
+    assert_near(SkillRanges.aim_reach("heavy_strike"), 16.0 * 0.5 + 7.0, 1e-6, "heavy_strike real reach = 0.5*range + aoe")
+    assert_near(SkillRanges.aim_reach("fury_reward"), 24.0 * 0.5 + 9.0, 1e-6, "fury_reward real reach = 0.5*range + aoe")
+    assert_near(SkillRanges.aim_reach("whirlwind_dash"), 40.0 + 10.0, 1e-6, "corridor reach = range + aoe")
+    assert_near(SkillRanges.aim_reach("healing_light"), 36.0, 1e-6, "cone reach = range (sem somar aoe visual)")
+    assert_near(SkillRanges.aim_reach("aegis_barrier"), 36.0, 1e-6, "cone reach = range (sem somar aoe visual)")
+    assert_near(SkillRanges.aim_reach("meteor_strike"), 56.0 + 18.0, 1e-6, "ground_aoe reach = range + aoe")
+
+    -- strike_offsets do cliente == strike_offsets publicado no data file do servidor
+    for skill_name, client_offsets in pairs(SkillRanges.STRIKE_OFFSETS) do
+        local data = require("data.skills." .. skill_name)
+        assert(data.strike_offsets, "strike_offsets must exist on server for " .. skill_name)
+        assert(#client_offsets == #data.strike_offsets, "strike offsets count drifted for " .. skill_name)
+        for i, frac in ipairs(client_offsets) do
+            assert_near(frac, data.strike_offsets[i], 1e-9, "strike offset " .. i .. " drifted for " .. skill_name)
+        end
+    end
+
+    -- cone_dot do cliente == cone_dot publicado no data file do servidor
+    for skill_name, client_dot in pairs(SkillRanges.CONE_DOTS) do
+        local data = require("data.skills." .. skill_name)
+        assert(data.cone_dot, "cone_dot must exist on server for " .. skill_name)
+        assert_near(client_dot, data.cone_dot, 1e-9, "cone_dot drifted for " .. skill_name)
+    end
 end)
 
 run_test("cast_lock_ticks: attacks root via casting_until while whirlwind_dash and shield do not", function()

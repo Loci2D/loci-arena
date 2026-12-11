@@ -106,6 +106,43 @@ SkillRanges.AIM_MODES = {
     kinetic_pulse     = "basic",
 }
 
+-- Geometria real da hitbox por habilidade, usada pelo indicador de mira
+-- (drag-to-aim) para desenhar exatamente a região que o servidor atinge:
+--   "point"    : linha até o ponto de impacto + círculo de AoE na ponta
+--                (projéteis, zonas no chão, deslocamentos)
+--   "corridor" : cápsula de raio `aoe` ao longo de todo o percurso até `range`
+--                (dash/avanço que amostra inimigos no caminho: whirlwind_dash,
+--                shield_bash — ver os loops `while d < skill_data.range` no servidor)
+--   "strike"   : golpe corpo a corpo que só faz hit test em frações do `range`
+--                declarado (ver STRIKE_OFFSETS; ex.: fury_reward testa 0.2 e 0.5)
+--   "cone"     : setor cônico originado no jogador até `range`, com abertura
+--                definida pelo dot-product mínimo em CONE_DOTS (ex.: healing_light, aegis_barrier)
+SkillRanges.AIM_SHAPES = {
+    slash            = "strike",
+    heavy_strike     = "strike",
+    fury_reward      = "strike",
+    whirlwind_dash   = "corridor",
+    shield_bash      = "corridor",
+    healing_light    = "cone",
+    aegis_barrier    = "cone",
+}
+
+-- Frações do `range` em que as skills "strike" fazem hit test no servidor
+-- (espelha os test_points de server/scripts/default_arena/data/skills/*.lua;
+-- o teste anti-deriva garante que não divergem de `strike_offsets` no data file).
+SkillRanges.STRIKE_OFFSETS = {
+    slash        = { 0.25, 0.5 },
+    heavy_strike = { 0.25, 0.5 },
+    fury_reward  = { 0.2, 0.5 },
+}
+
+-- Produto escalar mínimo (cos do semi-ângulo) para skills em cone no servidor
+-- (espelha `cone_dot` de server/scripts/default_arena/data/skills/*.lua).
+SkillRanges.CONE_DOTS = {
+    healing_light = 0.2,
+    aegis_barrier = 0.2,
+}
+
 -- Política de alvo para auto-aim (quick-tap no mobile e teclado no PC):
 --   "enemy_nearest"  : inimigo vivo mais próximo dentro do alcance
 --   "ally_lowest_hp" : aliado vivo com menor fração de HP dentro do alcance
@@ -216,6 +253,30 @@ function SkillRanges.supports_distance_aim(skill_name)
     return SkillRanges.aim_mode(skill_name) == "ground_aoe"
 end
 
+--- Retorna a geometria da hitbox para o indicador de mira:
+--- "point" (padrão), "corridor", "strike" ou "cone".
+function SkillRanges.aim_shape(skill_name)
+    if not skill_name then return "point" end
+    local key = string.lower(tostring(skill_name))
+    return SkillRanges.AIM_SHAPES[key] or "point"
+end
+
+--- Para skills "strike", retorna as frações do alcance em que o servidor
+--- faz hit test (ordenadas). nil para demais habilidades.
+function SkillRanges.strike_offsets(skill_name)
+    if not skill_name then return nil end
+    local key = string.lower(tostring(skill_name))
+    return SkillRanges.STRIKE_OFFSETS[key]
+end
+
+--- Para skills "cone", retorna o dot-product mínimo (cos do semi-ângulo).
+--- nil para demais habilidades.
+function SkillRanges.cone_dot(skill_name)
+    if not skill_name then return nil end
+    local key = string.lower(tostring(skill_name))
+    return SkillRanges.CONE_DOTS[key]
+end
+
 --- Retorna a política de alvo para auto-aim ("enemy_nearest", "ally_lowest_hp", "ally_nearest", "none").
 function SkillRanges.target_policy(skill_name)
     if not skill_name then return "none" end
@@ -238,7 +299,7 @@ function SkillRanges.parse(raw)
         local range = tonumber(range_str)
         local aoe = tonumber(aoe_str)
         if name and range and aoe then
-            result[name] = { range = range, aoe = aoe }
+            result[string.lower(name)] = { range = range, aoe = aoe }
         end
     end
     return result
@@ -264,7 +325,9 @@ function SkillRanges.reset()
 end
 
 local function lookup(skill_name)
-    return published[skill_name] or SkillRanges.DEFAULTS[skill_name]
+    if not skill_name then return nil end
+    local key = string.lower(tostring(skill_name))
+    return published[key] or SkillRanges.DEFAULTS[key]
 end
 
 --- Alcance da habilidade em unidades do mundo (ou `fallback` se desconhecida).
@@ -277,6 +340,24 @@ end
 function SkillRanges.aoe(skill_name, fallback)
     local entry = lookup(skill_name)
     return entry and entry.aoe or fallback
+end
+
+--- Alcance máximo em que a habilidade pode efetivamente acertar (unidades do mundo):
+--- "strike" usa a maior fração de STRIKE_OFFSETS + AoE; as demais somam a AoE
+--- ao alcance (impacto de projétil, fim do corredor de dash, borda da zona).
+--- Usado pelo auto-aim para não travar em alvos que a skill não alcança.
+function SkillRanges.aim_reach(skill_name, fallback)
+    local entry = lookup(skill_name)
+    if not entry then return fallback end
+    local shape = SkillRanges.aim_shape(skill_name)
+    if shape == "strike" then
+        local offsets = SkillRanges.strike_offsets(skill_name)
+        local far = (offsets and offsets[#offsets]) or 0.5
+        return entry.range * far + (entry.aoe or 0)
+    elseif shape == "cone" then
+        return entry.range
+    end
+    return entry.range + (entry.aoe or 0)
 end
 
 return SkillRanges

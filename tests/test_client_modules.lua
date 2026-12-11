@@ -1609,4 +1609,35 @@ run_test("RuntimePaths.should_show_connect_screen enforces mobile/fused/CLI/env 
     assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, arg = { "--connect-ui", "--quick-connect" } }) == true, "--connect-ui beats --quick-connect")
 end)
 
+run_test("SkillRanges aim geometry (aim_shape, strike_offsets, cone_dot, aim_reach, case-insensitivity, update)", function()
+    package.loaded["skill_ranges"] = nil
+    local SkillRanges = require("skill_ranges")
+    SkillRanges.reset()
+
+    assert(SkillRanges.aim_shape("SLASH") == "strike")
+    assert(SkillRanges.aim_shape("Heavy_Strike") == "strike")
+    assert(SkillRanges.aim_shape("fury_reward") == "strike")
+    assert(SkillRanges.aim_shape("whirlwind_dash") == "corridor")
+    assert(SkillRanges.aim_shape("shield_bash") == "corridor")
+    assert(SkillRanges.aim_shape("healing_light") == "cone")
+    assert(SkillRanges.aim_shape("aegis_barrier") == "cone")
+    assert(SkillRanges.aim_shape("fireball") == "point")
+
+    local slash_offsets = SkillRanges.strike_offsets("SLASH")
+    assert(slash_offsets and #slash_offsets == 2 and slash_offsets[1] == 0.25 and slash_offsets[2] == 0.5)
+    assert_near(SkillRanges.cone_dot("HEALING_LIGHT"), 0.2, 1e-9)
+    assert(SkillRanges.cone_dot("fireball") == nil)
+
+    assert_near(SkillRanges.aim_reach("FURY_REWARD"), 21.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("HEALING_LIGHT"), 36.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("aegis_barrier"), 36.0, 1e-6)
+
+    -- Dynamic update normalizes case and updates aim_reach
+    SkillRanges.update("FURY_REWARD=30:10,Healing_Light=40:2")
+    assert_near(SkillRanges.range("fury_reward"), 30.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("fury_reward"), 30.0 * 0.5 + 10.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("healing_light"), 40.0, 1e-6)
+    SkillRanges.reset()
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

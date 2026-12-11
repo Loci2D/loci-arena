@@ -23,6 +23,7 @@ return {
     damage = 570,
     damage_type = CombatSystem.DamageType.PHYSICAL,
     aoe_radius = 7.0,  -- unidades do mundo
+    strike_offsets = { 0.25, 0.5 },
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data, opts)
         -- Normaliza vetor de mira
@@ -37,17 +38,17 @@ return {
         local pos = Loci.get_entity_position(entity_id)
         local caster_x, caster_y = get_coords(pos)
 
-        -- Ponto de impacto na direção da mira
-        local target_x = caster_x + aim_x * (skill_data.range * 0.5)
-        local target_y = caster_y + aim_y * (skill_data.range * 0.5)
-
         local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
         local hit_ids = {}
         local hit_set = {}
-        local sample_points = {
-            { x = caster_x + aim_x * (skill_data.range * 0.25), y = caster_y + aim_y * (skill_data.range * 0.25) },
-            { x = target_x, y = target_y }
-        }
+        local sample_points = {}
+        local offsets = skill_data.strike_offsets or { 0.25, 0.5 }
+        for _, offset in ipairs(offsets) do
+            table.insert(sample_points, {
+                x = caster_x + aim_x * (skill_data.range * offset),
+                y = caster_y + aim_y * (skill_data.range * offset)
+            })
+        end
 
         -- Target-lock (ataque básico corpo a corpo): a posição exata do alvo
         -- travado entra como ponto de amostragem para garantir o acerto mesmo
