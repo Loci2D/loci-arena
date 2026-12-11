@@ -38,9 +38,9 @@ return {
             -- Se não houver aliados na partida (ex: duelo 1v1 ou modo treino), desbloqueia a habilidade.
             local has_allies = false
             local all_entities = Loci.get_entities_in_radius({ x = 0, y = 0 }, 10000)
-            if all_entities then
+            if caster_team ~= nil and all_entities then
                 for _, other_id in ipairs(all_entities) do
-                    if other_id ~= entity_id then
+                    if other_id ~= entity_id and not TeamUtils.is_projectile(other_id) then
                         local other_team = Loci.get_entity_property(other_id, "team")
                         if other_team ~= nil and tostring(other_team) == tostring(caster_team) then
                             has_allies = true

@@ -2691,27 +2691,31 @@ function draw_entity(ent, is_me)
         end
         if not drew_any_badge then
             local text_y = label_y - 14
+            local drew_primary_cc = false
             if is_tick_active(stunned_until) then
                 love.graphics.setColor(1.0, 0.9, 0.2, 0.95)
                 local txt = "* STUNNED *"
                 local tw_s = font:getWidth(txt)
                 love.graphics.print(txt, px - tw_s / 2, text_y)
+                drew_primary_cc = true
             elseif is_tick_active(disarmed_until) then
                 love.graphics.setColor(1.0, 0.4, 0.4, 0.95)
                 local txt = "[DESARMADA]"
                 local tw_d = font:getWidth(txt)
                 love.graphics.print(txt, px - tw_d / 2, text_y)
+                drew_primary_cc = true
             elseif is_tick_active(slowed_until) then
                 love.graphics.setColor(0.35, 0.85, 1.0, 0.95)
                 local txt = "* SLOW *"
                 local tw_sl = font:getWidth(txt)
                 love.graphics.print(txt, px - tw_sl / 2, text_y)
+                drew_primary_cc = true
             end
             if is_tick_active(paralyzed_until) then
                 love.graphics.setColor(0.75, 0.55, 1.0, 0.95)
                 local txt = "* PARALISIA *"
                 local tw_p = font:getWidth(txt)
-                love.graphics.print(txt, px - tw_p / 2, text_y - 12)
+                love.graphics.print(txt, px - tw_p / 2, drew_primary_cc and (text_y - 12) or text_y)
             end
         end
     end

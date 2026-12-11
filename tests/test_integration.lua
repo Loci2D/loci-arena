@@ -1113,10 +1113,59 @@ reset_draw_captures()
 love.draw()
 assert(contains_text(captured_prints, "* PARALISIA *"), "Entity with active paralyzed_until must render * PARALISIA * above head")
 
-my_ent.properties.paralyzed_until = 0
+-- Expiração natural por tick (cur_tick >= paralyzed_until) deve limpar * PARALISIA *
+loci._last_state_tick = 320
 reset_draw_captures()
 love.draw()
-assert(not contains_text(captured_prints, "* PARALISIA *"), "* PARALISIA * indicator must clear once paralysis expires")
+assert(not contains_text(captured_prints, "* PARALISIA *"), "* PARALISIA * must clear when cur_tick reaches paralyzed_until")
+
+my_ent.properties.paralyzed_until = 0
+loci._last_state_tick = 260
+
+-- Outro jogador (entidade remota) também exibe * PARALISIA * quando paralyzed_until está ativo
+do
+    local orig_get_entities = loci.get_entities
+    local remote_arya = {
+        id = 777, x = 8, y = 0, vx = 0, vy = 0,
+        properties = {
+            entity_type = "player", character_name = "arya",
+            hp = "100", max_hp = "100", is_dead = false,
+            paralyzed_until = 320,
+        },
+        get = function(self, k, d) local v = self.properties[k]; if v == nil then return d end; return v end,
+    }
+    loci.get_entities = function() return { my_ent, remote_arya } end
+    reset_draw_captures()
+    love.draw()
+    assert(contains_text(captured_prints, "* PARALISIA *"), "Remote entity with active paralyzed_until must render * PARALISIA *")
+
+    -- Quando AssetCatalog fornece o badge "paralyzed", ele é solicitado e desenhado
+    local AssetCatalog = require("src.asset_catalog")
+    local orig_badge = AssetCatalog.status_badge
+    local orig_draw_centered = AssetCatalog.draw_centered
+    local requested_badges = {}
+    local drew_paralyzed_badge = false
+    local fake_img = {}
+    AssetCatalog.status_badge = function(name)
+        requested_badges[name] = true
+        if name == "paralyzed" then return fake_img end
+        return orig_badge(name)
+    end
+    AssetCatalog.draw_centered = function(img, ...)
+        if img == fake_img then
+            drew_paralyzed_badge = true
+            return true
+        end
+        return orig_draw_centered(img, ...)
+    end
+    love.draw()
+    assert(requested_badges["paralyzed"] == true and drew_paralyzed_badge == true,
+        "Entity with active paralyzed_until must request and draw 'paralyzed' badge when AssetCatalog is available")
+
+    AssetCatalog.status_badge = orig_badge
+    AssetCatalog.draw_centered = orig_draw_centered
+    loci.get_entities = orig_get_entities
+end
 print("  -> Passed: Slow/Paralysis CC visual feedback, floor zone rendering, and local prediction verified.")
 
 -- ============================================================================

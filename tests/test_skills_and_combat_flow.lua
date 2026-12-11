@@ -389,6 +389,103 @@ run_test("TeamUtils.get_enemies normaliza times mistos e ignora sem time, projé
     assert(enemy_set[5] ~= true, "projectile must be ignored")
     assert(enemy_set[6] ~= true, "dead enemy must be ignored")
     assert(#enemies == 1, "only the living enemy should be returned")
+
+    -- Caster sem team não deve acertar ninguém (evita friendly fire)
+    env.entities[1].props.team = nil
+    local no_team_enemies = TeamUtils.get_enemies(1, 0, 0, 20)
+    assert(#no_team_enemies == 0, "caster with nil team must return 0 enemies")
+
+    -- Com caster_team_override explícito, usa o time capturado no momento do cast
+    local override_enemies = TeamUtils.get_enemies(1, 0, 0, 20, "1")
+    assert(#override_enemies == 1 and override_enemies[1] == 3, "explicit caster_team_override must return only enemy 3")
+end)
+
+run_test("skills migradas (frost_nova, slash, meteor_strike, fury_reward) filtram times e projéteis em runtime", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local DelayedCasts = env.DelayedCasts
+
+    CF.update_tick(100)
+    local mage = env.spawn_entity(1, "mage", "1", 0, 0)
+    local ally_num = env.spawn_entity(2, "default", "1", 5, 0)
+    local enemy_num = env.spawn_entity(3, "default", "2", 6, 0)
+    local teamless = env.spawn_entity(4, "default", "1", 4, 0)
+    local enemy_proj = env.spawn_entity(5, "default", "2", 3, 0)
+
+    ally_num.props.team = 1 -- tipo numérico misto
+    enemy_num.props.team = 2 -- tipo numérico misto
+    teamless.props.team = nil
+    enemy_proj.entity_type = "Projectile"
+    enemy_proj.props.entity_type = "projectile"
+
+    -- 1. frost_nova: atinge apenas enemy_num (id 3), poupando ally_num, teamless e enemy_proj
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "frost_nova", 1, 0) == true)
+    end)
+    assert(tonumber(enemy_num.props.hp) < 5000, "frost_nova must damage enemy with numeric team")
+    assert(ally_num.props.hp == "5000", "frost_nova must spare ally with numeric team")
+    assert(teamless.props.hp == "5000", "frost_nova must ignore entity without team")
+    assert(enemy_proj.props.hp == "5000", "frost_nova must ignore projectile")
+
+    -- 2. slash: também filtra times mistos, sem team e projéteis
+    local arya = env.spawn_entity(10, "arya", "1", 100, 0)
+    local slash_ally = env.spawn_entity(11, "default", "1", 105, 0)
+    local slash_enemy = env.spawn_entity(12, "default", "2", 106, 0)
+    local slash_teamless = env.spawn_entity(13, "default", "1", 104, 0)
+    slash_ally.props.team = 1
+    slash_enemy.props.team = 2
+    slash_teamless.props.team = nil
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(10, "slash", 1, 0) == true)
+    end)
+    assert(tonumber(slash_enemy.props.hp) < 5000, "slash must damage numeric enemy")
+    assert(slash_ally.props.hp == "5000", "slash must spare numeric ally")
+    assert(slash_teamless.props.hp == "5000", "slash must ignore teamless entity")
+
+    -- 3. meteor_strike: captura team no cast (se caster perder team antes do impacto, não dá friendly fire)
+    local prev_enemy_hp = tonumber(enemy_num.props.hp)
+    mage.props.mana = "1000"
+    CF.update_tick(200)
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "meteor_strike", 0.1, 0) == true)
+    end)
+    mage.props.team = nil -- simula desconexão/limpeza antes da queda do meteoro
+    for t = 201, 230 do
+        CF.update_tick(t)
+        DelayedCasts.update_tick(t)
+    end
+    assert(tonumber(enemy_num.props.hp) < prev_enemy_hp, "meteor_strike must still hit enemy using captured caster_team")
+    assert(ally_num.props.hp == "5000", "meteor_strike must still spare ally even if caster team became nil")
+
+    -- 4. meteor_strike com caster já sem team no momento do cast não atinge ninguém
+    local ally_hp_before = tonumber(ally_num.props.hp)
+    local enemy_hp_before = tonumber(enemy_num.props.hp)
+    mage.props.mana = "1000"
+    CF.update_tick(800)
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "meteor_strike", 0.1, 0) == true)
+    end)
+    for t = 801, 830 do
+        CF.update_tick(t)
+        DelayedCasts.update_tick(t)
+    end
+    assert(tonumber(ally_num.props.hp) >= ally_hp_before and tonumber(enemy_num.props.hp) >= enemy_hp_before,
+        "meteor_strike cast with nil team must deal no damage")
+
+    -- 5. fury_reward em 1v1 com projétil aliado no ar não deve ser bloqueado
+    local env_1v1 = make_server_env(false)
+    env_1v1.CharacterFactory.update_tick(100)
+    local duelist = env_1v1.spawn_entity(20, "arya", "1", 0, 0)
+    local duel_enemy = env_1v1.spawn_entity(21, "default", "2", 10, 0)
+    local allied_proj = env_1v1.spawn_entity(22, "default", "1", 4, 0)
+    allied_proj.entity_type = "Projectile"
+    allied_proj.props.entity_type = "projectile"
+    duelist.props.fury_active = "false"
+    with_fixed_random(0.99, function()
+        local ok = env_1v1.CharacterFactory.execute_skill(20, "fury_reward", 1, 0)
+        assert(ok == true, "fury_reward in 1v1 must not be blocked by an allied projectile")
+    end)
+    assert(tonumber(duel_enemy.props.hp) < 5000, "fury_reward must damage enemy in 1v1 even with allied projectile active")
 end)
 
 run_test("skills AoE/melee usam TeamUtils.get_enemies sem fallback assimétrico de team", function()
