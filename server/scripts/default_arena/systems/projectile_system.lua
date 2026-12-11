@@ -113,21 +113,25 @@ local function execute_default_aoe_impact(proj, impact_x, impact_y, direct_targe
             if target_id ~= proj.caster_id and not ProjectileSystem.is_projectile(target_id) and not is_entity_dead(target_id) then
                 local target_team = (Loci and Loci.get_entity_property and Loci.get_entity_property(target_id, "team")) or "2"
                 if tostring(target_team) ~= tostring(proj.team) then
+                    local hit_result = nil
                     if proj.damage and proj.damage > 0 then
-                        CombatSystem.process_hit(proj.caster_id, target_id, proj.damage, proj.damage_type)
+                        hit_result = CombatSystem.process_hit(proj.caster_id, target_id, proj.damage, proj.damage_type)
                     end
 
-                    if proj.stun_duration_ticks and proj.stun_duration_ticks > 0 and not is_entity_dead(target_id) then
-                        local stun_until = current_tick + proj.stun_duration_ticks
-                        Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
-                        Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
-                    end
+                    local target_invuln = CombatSystem.is_invulnerable(target_id, current_tick)
+                    if (not hit_result or hit_result.success) and not target_invuln then
+                        if proj.stun_duration_ticks and proj.stun_duration_ticks > 0 and not is_entity_dead(target_id) then
+                            local stun_until = current_tick + proj.stun_duration_ticks
+                            Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
+                            Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                        end
 
-                    if proj.slow_duration_ticks and proj.slow_duration_ticks > 0 and not is_entity_dead(target_id) then
-                        CombatSystem.apply_slow(target_id, proj.slow_multiplier or 0.5, proj.slow_duration_ticks, current_tick)
-                    end
+                        if proj.slow_duration_ticks and proj.slow_duration_ticks > 0 and not is_entity_dead(target_id) then
+                            CombatSystem.apply_slow(target_id, proj.slow_multiplier or 0.5, proj.slow_duration_ticks, current_tick)
+                        end
 
-                    hit_count = hit_count + 1
+                        hit_count = hit_count + 1
+                    end
                 end
             end
         end

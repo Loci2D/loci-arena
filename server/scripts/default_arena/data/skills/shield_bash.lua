@@ -87,13 +87,16 @@ return {
         local stun_until = current_tick + skill_data.stun_duration_ticks
         for _, target_id in ipairs(hit_ids) do
             local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
-            -- Stun frontal: imobiliza e cancela conjurações ativas do alvo (apenas se sobreviveu ao golpe)
-            if hit_result and hit_result.success and not hit_result.lethal and not TeamUtils.is_entity_dead(target_id) then
-                Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
-                Loci.Commands.set_property(target_id, "casting_until", "0")
-                Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+            if hit_result and hit_result.success then
+                -- Stun frontal: imobiliza e cancela conjurações ativas do alvo (apenas se sobreviveu ao golpe)
+                if not hit_result.lethal and not TeamUtils.is_entity_dead(target_id)
+                    and not CombatSystem.is_invulnerable(target_id, current_tick) then
+                    Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
+                    Loci.Commands.set_property(target_id, "casting_until", "0")
+                    Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                end
+                hit_count = hit_count + 1
             end
-            hit_count = hit_count + 1
         end
 
         Loci.Log.info(string.format("[Shield Bash] Executado por %s (acertou %d alvos)", tostring(entity_id), hit_count))

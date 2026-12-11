@@ -1801,4 +1801,111 @@ do
     print("  -> Passed: Auto-aim real reach (cone/strike) and love.draw() aim indicator shapes verified.")
 end
 
+-- 21. Arya Fury HUD countdown pill (PC + mobile), invulnerability/Fury visuals, and trigger_ally_death dedup
+do
+    local sprite_anim = require("src.sprite_anim")
+    local orig_get_my = loci.get_my_entity
+    local orig_get_entities = loci.get_entities
+    local orig_ellipse = love.graphics.ellipse
+    local orig_trigger = sprite_anim.trigger_ally_death
+
+    local arya = entity_mod.new_entity(930, "Arya_Fury_UI")
+    arya.x, arya.y = 0, 0
+    arya.vx, arya.vy = 0, 0
+    arya.properties = {
+        entity_type = "player",
+        character_name = "arya",
+        skills_list = "slash,fury_reward,whirlwind_dash,blade_throw",
+        team = "1",
+        hp = "100", max_hp = "100",
+        mana = "300", max_mana = "300",
+        is_dead = false,
+        fury_active = "true",
+        fury_until = 280,
+        paralyzed_until = 160,
+        invulnerable_until = 160,
+    }
+
+    local captured_ellipses = {}
+    love.graphics.ellipse = function(mode, x, y, rx, ry)
+        table.insert(captured_ellipses, { mode = mode, x = x, y = y, rx = rx, ry = ry })
+    end
+
+    loci.get_my_entity = function() return arya end
+    loci.get_entities = function() return { arya } end
+    loci._last_state_tick = 100 -- 180 ticks remaining = 6.0s Fury; paralyzed & invuln active (160 > 100)
+    virtual_joystick.reset()
+    virtual_joystick.update(1280, 720)
+    _G.love.timer._time = _G.love.timer._time + 20.0
+    love.update(0.016)
+    reset_draw_captures()
+    love.draw()
+
+    -- 21a: PC hotbar mostra "6.0s" e mobile virtual_joystick recebe buff_remaining=6.0
+    assert(contains_text(captured_printf, "6.0s"), "PC hotbar must show Fury countdown pill '6.0s'")
+    assert(math.abs((virtual_joystick.get_skill_state(2).buff_remaining or 0) - 6.0) < 0.05,
+        "Mobile virtual_joystick must sync buff_remaining=6.0 for fury_reward")
+
+    -- 21b: Luto com invulnerabilidade mostra "* PARALISIA • IMUNE *" e halos no plano do chão
+    assert(contains_text(captured_prints, "PARALISIA • IMUNE"),
+        "Paralyzed + invulnerable Arya must render PARALISIA • IMUNE pill")
+    assert(#captured_ellipses >= 4, "Invulnerable + paralyzed Arya must render team shadow + ground halos")
+
+    -- 21c: Mesmo se fury_reward entrar em cooldown (ex.: 2a baixa aliada), pílula "6.0s" continua visível
+    love.keypressed("j"); love.keyreleased("j")
+    reset_draw_captures()
+    love.draw()
+    assert(contains_text(captured_printf, "6.0s"),
+        "Fury countdown pill '6.0s' must remain visible even when fury_reward is on cooldown")
+
+    -- 21d: Pós-luto (tick 180 >= 160): invulnerabilidade/paralisia encerram e Fúria mantém aura no chão
+    loci._last_state_tick = 180 -- 100 ticks remaining (~3.3s)
+    arya.properties.paralyzed_until = 0
+    arya.properties.invulnerable_until = 0
+    captured_ellipses = {}
+    love.update(0.016)
+    reset_draw_captures()
+    love.draw()
+    assert(contains_text(captured_printf, "3.3s") and contains_text(captured_prints, "3.3s"),
+        "Fury countdown must update to 3.3s on both PC hotbar and mobile button")
+    assert(not contains_text(captured_prints, "PARALISIA"), "PARALISIA must clear after grief ends")
+    assert(#captured_ellipses >= 3, "Post-grief active Fury must render Fury ground aura alongside shadow")
+
+    -- 21e: Expiração de fury_until (tick 280) limpa timer e buff_remaining
+    loci._last_state_tick = 280
+    love.update(0.016)
+    reset_draw_captures()
+    love.draw()
+    assert(not contains_text(captured_prints, "3.3s") and not contains_text(captured_prints, "0.0s"),
+        "Expired Fury must clear countdown pill")
+    assert((virtual_joystick.get_skill_state(2).buff_remaining or 0) == 0,
+        "Expired Fury must clear virtual_joystick buff_remaining")
+
+    -- 21f: trigger_ally_death dispara apenas 1x na 1a morte aliada (paralyzed_until + fury_active) e 1x na 2a morte
+    local grief_calls = 0
+    sprite_anim.trigger_ally_death = function(...)
+        grief_calls = grief_calls + 1
+        return orig_trigger(...)
+    end
+    local a2 = entity_mod.new_entity(931, "Arya_Dedup")
+    a2.properties = { entity_type = "player", character_name = "arya", dashing_until = 0, paralyzed_until = 0, fury_active = false }
+    loci._last_state_tick = 400
+    a2.properties.paralyzed_until = 490
+    loci.on_property_changed(a2, "paralyzed_until", 0, 490)
+    a2.properties.fury_active = true
+    loci.on_property_changed(a2, "fury_active", false, true)
+    assert(grief_calls == 1, "1st ally death updating paralyzed_until + fury_active must trigger grief animation once, got " .. tostring(grief_calls))
+
+    loci._last_state_tick = 450
+    a2.properties.paralyzed_until = 540
+    loci.on_property_changed(a2, "paralyzed_until", 490, 540)
+    assert(grief_calls == 2, "2nd ally death increasing paralyzed_until must re-trigger grief animation, got " .. tostring(grief_calls))
+
+    sprite_anim.trigger_ally_death = orig_trigger
+    love.graphics.ellipse = orig_ellipse
+    loci.get_my_entity = orig_get_my
+    loci.get_entities = orig_get_entities
+    print("  -> Passed: Fury HUD countdown pill, invulnerability/Fury visuals, and grief dedup verified.")
+end
+
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")

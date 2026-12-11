@@ -5,6 +5,8 @@ local pending_slow_state = {} -- [entity_id] = { tick = number, expected_prop_un
 local pending_velocity = {}   -- [entity_id] = { tick = number, expected_vx = number, expected_vy = number, vx = number, vy = number }
 local pending_hp = {}         -- [entity_id] = { tick = number, base = number, hp = number }
 local pending_mana = {}       -- [entity_id] = { tick = number, base = number, mana = number }
+local pending_invulnerable = {} -- [entity_id] = { tick = number, expected_prop = string|nil, until_tick = number }
+local pending_fury = {}         -- [entity_id] = { tick = number, expected_active = any, expected_until = string|nil, active = boolean, until_tick = number }
 
 local function is_dead_prop_value(val)
     return val == "true" or val == true or val == "1" or val == 1
@@ -72,7 +74,13 @@ CombatSystem.CONST = {
     CRIT_CHANCE_BASE = 0.0,        -- Crítico aleatório base zerado (reservado para futuros itens/skills)
     CRIT_MULTIPLIER = 2.25,        -- Dano x 2.25 quando crita
     FRAGILITY_MULT = 1.30,         -- 30% a mais de dano se o alvo for "Frágil"
-    VISUAL_SCALE = 8               -- Escala do cliente (8 pixels = 1 unidade/metro no mundo)
+    VISUAL_SCALE = 8,              -- Escala do cliente (8 pixels = 1 unidade/metro no mundo)
+    -- Passiva da Arya (luto por baixa aliada): 90 ticks = 3s a 30Hz de paralisia
+    -- + invulnerabilidade; a Fúria dura mais FURY_DURATION_TICKS após o fim do luto.
+    FURY_GRIEF_TICKS = 90,
+    FURY_DURATION_TICKS = 240,     -- 8s úteis de Fúria pós-luto
+    FURY_SPEED_MULT = 1.2,         -- +20% velocidade de movimento durante a Fúria
+    FURY_DAMAGE_MULT = 1.2,        -- +20% dano durante a Fúria
 }
 
 -- Tipos de Dano Suportados
@@ -99,6 +107,8 @@ function CombatSystem.init_entity(entity_id, max_hp, phys_def, mag_def)
     pending_slow_state[entity_id] = nil
     pending_velocity[entity_id] = nil
     pending_mana[entity_id] = nil
+    pending_invulnerable[entity_id] = nil
+    pending_fury[entity_id] = nil
     
     Loci.Log.info("[Combat] Atributos base definidos para " .. tostring(entity_id))
 end
@@ -120,10 +130,12 @@ function CombatSystem.get_effective_hp(entity_id, current_tick)
     return raw_hp
 end
 
--- Limpa estado transitório de HP de uma entidade (ex.: ao desconectar)
+-- Limpa estado transitório de HP/buffers de uma entidade (ex.: ao desconectar)
 function CombatSystem.clear_pending_hp(entity_id)
     if entity_id ~= nil then
         pending_hp[entity_id] = nil
+        pending_invulnerable[entity_id] = nil
+        pending_fury[entity_id] = nil
     end
 end
 
@@ -218,6 +230,86 @@ function CombatSystem.get_slow_multiplier(entity_id, current_tick)
     return mult
 end
 
+-- Invulnerabilidade total (ex.: luto da Arya): bloqueia dano e novos CCs, com suporte
+-- imediato no mesmo tick sob CommandBuffer diferido.
+function CombatSystem.set_invulnerable(entity_id, until_tick, current_tick)
+    if not entity_id then return end
+    local val = math.max(0, tonumber(until_tick) or 0)
+    local val_str = tostring(val)
+    if Loci and Loci.Commands and Loci.Commands.set_property then
+        Loci.Commands.set_property(entity_id, "invulnerable_until", val_str)
+    end
+    local after_raw = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "invulnerable_until")
+    if after_raw ~= val_str then
+        pending_invulnerable[entity_id] = {
+            tick = resolve_current_tick(current_tick),
+            expected_prop = after_raw,
+            until_tick = val,
+        }
+    else
+        pending_invulnerable[entity_id] = nil
+    end
+end
+
+function CombatSystem.is_invulnerable(entity_id, current_tick)
+    if not (entity_id and Loci and Loci.get_entity_property) then return false end
+    local cur = resolve_current_tick(current_tick)
+    local raw = Loci.get_entity_property(entity_id, "invulnerable_until")
+    local p = pending_invulnerable[entity_id]
+    if p then
+        if p.tick == cur and raw == p.expected_prop then
+            return p.until_tick > cur
+        end
+        pending_invulnerable[entity_id] = nil
+    end
+    local until_tick = tonumber(raw) or 0
+    return until_tick > cur
+end
+
+-- Fúria ativa somente dentro da janela autoritativa fury_until (com suporte
+-- imediato no mesmo tick sob CommandBuffer diferido).
+function CombatSystem.set_fury_state(entity_id, active, until_tick, current_tick)
+    if not entity_id then return end
+    local is_active = (active == true or active == "true")
+    local active_str = is_active and "true" or "false"
+    local val = is_active and math.max(0, tonumber(until_tick) or 0) or 0
+    local val_str = tostring(val)
+    if Loci and Loci.Commands and Loci.Commands.set_property then
+        Loci.Commands.set_property(entity_id, "fury_active", active_str)
+        Loci.Commands.set_property(entity_id, "fury_until", val_str)
+    end
+    local after_active = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "fury_active")
+    local after_until = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "fury_until")
+    if after_active ~= active_str or after_until ~= val_str then
+        pending_fury[entity_id] = {
+            tick = resolve_current_tick(current_tick),
+            expected_active = after_active,
+            expected_until = after_until,
+            active = is_active,
+            until_tick = val,
+        }
+    else
+        pending_fury[entity_id] = nil
+    end
+end
+
+function CombatSystem.is_fury_active(entity_id, current_tick)
+    if not (entity_id and Loci and Loci.get_entity_property) then return false end
+    local cur = resolve_current_tick(current_tick)
+    local raw_active = Loci.get_entity_property(entity_id, "fury_active")
+    local raw_until = Loci.get_entity_property(entity_id, "fury_until")
+    local p = pending_fury[entity_id]
+    if p then
+        if p.tick == cur and raw_active == p.expected_active and raw_until == p.expected_until then
+            return p.active and (p.until_tick > cur)
+        end
+        pending_fury[entity_id] = nil
+    end
+    if raw_active ~= "true" and raw_active ~= true then return false end
+    local until_tick = tonumber(raw_until) or 0
+    return until_tick > cur
+end
+
 -- Aplica desaceleração (Slow CC) e reduz imediatamente a velocidade caso a entidade esteja em movimento
 function CombatSystem.apply_slow(entity_id, slow_multiplier, duration_ticks, current_tick)
     if not entity_id then return false end
@@ -232,6 +324,11 @@ function CombatSystem.apply_slow(entity_id, slow_multiplier, duration_ticks, cur
     end
     local hp_raw = Loci and Loci.get_entity_property and Loci.get_entity_property(entity_id, "hp")
     if (hp_raw ~= nil or pending_hp[entity_id] ~= nil) and CombatSystem.get_effective_hp(entity_id, current_tick) <= 0 then
+        return false
+    end
+
+    -- Alvo invulnerável (ex.: Arya em luto) não recebe novos CCs
+    if CombatSystem.is_invulnerable(entity_id, resolve_current_tick(current_tick)) then
         return false
     end
 
@@ -367,6 +464,11 @@ function CombatSystem.process_hit(attacker_id, target_id, base_damage, dmg_type,
         return { success = false, reason = "target_dead" }
     end
 
+    -- 1.5. Alvo invulnerável (ex.: Arya em luto) não sofre dano de nenhum tipo
+    if CombatSystem.is_invulnerable(target_id) then
+        return { success = false, reason = "invulnerable" }
+    end
+
     -- 2. Identificar qual Defesa usar
     local def = 0
     if dmg_type == CombatSystem.DamageType.PHYSICAL then
@@ -387,6 +489,11 @@ function CombatSystem.process_hit(attacker_id, target_id, base_damage, dmg_type,
     -- 3. Calcular Dano Mitigado
     local mitigation = CombatSystem.calculate_mitigation(def)
     local final_damage = base_damage * (1 - mitigation)
+
+    -- 3.5. Buff de dano da Fúria (ex.: Arya): +FURY_DAMAGE_MULT enquanto a janela estiver ativa
+    if CombatSystem.is_fury_active(attacker_id) then
+        final_damage = final_damage * CombatSystem.CONST.FURY_DAMAGE_MULT
+    end
 
     -- 4. Processar Crítico (determinístico via force_crit ou RNG quando CRIT_CHANCE_BASE > 0)
     local crit_chance = CombatSystem.CONST.CRIT_CHANCE_BASE or 0

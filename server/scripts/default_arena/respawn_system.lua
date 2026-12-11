@@ -44,6 +44,17 @@ function respawn_system.mark_dead(entity_id)
     Loci.Commands.set_property(entity_id, "shield_active", "0")
     Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
     local cs = package.loaded["core.combat_system"]
+    if cs and cs.set_fury_state then
+        cs.set_fury_state(entity_id, false, 0, current_tick_internal)
+    else
+        Loci.Commands.set_property(entity_id, "fury_active", "false")
+        Loci.Commands.set_property(entity_id, "fury_until", "0")
+    end
+    if cs and cs.set_invulnerable then
+        cs.set_invulnerable(entity_id, 0, current_tick_internal)
+    else
+        Loci.Commands.set_property(entity_id, "invulnerable_until", "0")
+    end
     if cs and cs.clear_slow then
         cs.clear_slow(entity_id, current_tick_internal)
     end
@@ -78,6 +89,17 @@ function respawn_system.mark_alive(entity_id)
     Loci.Commands.set_property(entity_id, "shield_active", "0")
     Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
     local cs = package.loaded["core.combat_system"]
+    if cs and cs.set_fury_state then
+        cs.set_fury_state(entity_id, false, 0, current_tick_internal)
+    else
+        Loci.Commands.set_property(entity_id, "fury_active", "false")
+        Loci.Commands.set_property(entity_id, "fury_until", "0")
+    end
+    if cs and cs.set_invulnerable then
+        cs.set_invulnerable(entity_id, 0, current_tick_internal)
+    else
+        Loci.Commands.set_property(entity_id, "invulnerable_until", "0")
+    end
     if cs and cs.clear_slow then
         cs.clear_slow(entity_id, current_tick_internal)
     end
