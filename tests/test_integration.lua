@@ -1106,7 +1106,70 @@ my_ent.properties.slow_multiplier = 1.0
 reset_draw_captures()
 love.draw()
 assert(not contains_text(captured_prints, "* SLOW *"), "* SLOW * indicator must clear once slow expires")
-print("  -> Passed: Slow CC visual feedback, floor zone rendering, and local prediction verified.")
+
+-- Paralisia da Arya deve aparecer acima da cabeça enquanto paralyzed_until estiver ativo
+my_ent.properties.paralyzed_until = 320
+reset_draw_captures()
+love.draw()
+assert(contains_text(captured_prints, "* PARALISIA *"), "Entity with active paralyzed_until must render * PARALISIA * above head")
+
+-- Expiração natural por tick (cur_tick >= paralyzed_until) deve limpar * PARALISIA *
+loci._last_state_tick = 320
+reset_draw_captures()
+love.draw()
+assert(not contains_text(captured_prints, "* PARALISIA *"), "* PARALISIA * must clear when cur_tick reaches paralyzed_until")
+
+my_ent.properties.paralyzed_until = 0
+loci._last_state_tick = 260
+
+-- Outro jogador (entidade remota) também exibe * PARALISIA * quando paralyzed_until está ativo
+do
+    local orig_get_entities = loci.get_entities
+    local remote_arya = {
+        id = 777, x = 8, y = 0, vx = 0, vy = 0,
+        properties = {
+            entity_type = "player", character_name = "arya",
+            hp = "100", max_hp = "100", is_dead = false,
+            paralyzed_until = 320,
+        },
+        get = function(self, k, d) local v = self.properties[k]; if v == nil then return d end; return v end,
+    }
+    loci.get_entities = function() return { my_ent, remote_arya } end
+    reset_draw_captures()
+    love.draw()
+    assert(contains_text(captured_prints, "* PARALISIA *"), "Remote entity with active paralyzed_until must render * PARALISIA *")
+
+    -- Quando AssetCatalog fornece o badge "paralyzed", ele é desenhado em >= 20px E o rótulo PARALISIA continua visível na pílula
+    local AssetCatalog = require("src.asset_catalog")
+    local orig_badge = AssetCatalog.status_badge
+    local orig_draw_centered = AssetCatalog.draw_centered
+    local requested_badges = {}
+    local drawn_w, drawn_h = 0, 0
+    local fake_img = {}
+    AssetCatalog.status_badge = function(name)
+        requested_badges[name] = true
+        if name == "paralyzed" then return fake_img end
+        return orig_badge(name)
+    end
+    AssetCatalog.draw_centered = function(img, cx, cy, w, h, ...)
+        if img == fake_img then
+            drawn_w, drawn_h = w or 0, h or 0
+            return true
+        end
+        return orig_draw_centered(img, cx, cy, w, h, ...)
+    end
+    reset_draw_captures()
+    love.draw()
+    assert(requested_badges["paralyzed"] == true and drawn_w >= 20 and drawn_h >= 20,
+        "Entity with active paralyzed_until must draw 'paralyzed' badge at >= 20px when AssetCatalog is available")
+    assert(contains_text(captured_prints, "PARALISIA"),
+        "Entity with active paralyzed_until must keep PARALISIA banner text visible even when AssetCatalog badge is active")
+
+    AssetCatalog.status_badge = orig_badge
+    AssetCatalog.draw_centered = orig_draw_centered
+    loci.get_entities = orig_get_entities
+end
+print("  -> Passed: Slow/Paralysis CC visual feedback, floor zone rendering, and local prediction verified.")
 
 -- ============================================================================
 -- Test 13: Local Player Death Clears Velocity & Reconciliation Drift (Card #116)

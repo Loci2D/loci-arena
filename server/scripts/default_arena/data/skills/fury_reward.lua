@@ -1,5 +1,6 @@
 -- Fury Reward Skill Data
 local CombatSystem = require("core.combat_system")
+local TeamUtils = require("core.team_utils")
 
 local function get_coords(pos)
     if not pos then return 0, 0 end
@@ -28,7 +29,7 @@ return {
     strike_offsets = { 0.2, 0.5 },
 
     on_execute = function(entity_id, aim_x, aim_y, skill_data)
-        local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
+        local caster_team = Loci.get_entity_property(entity_id, "team")
 
         -- Check if Fury is active
         local is_fury = Loci.get_entity_property(entity_id, "fury_active") == "true"
@@ -37,11 +38,11 @@ return {
             -- Se não houver aliados na partida (ex: duelo 1v1 ou modo treino), desbloqueia a habilidade.
             local has_allies = false
             local all_entities = Loci.get_entities_in_radius({ x = 0, y = 0 }, 10000)
-            if all_entities then
+            if caster_team ~= nil and all_entities then
                 for _, other_id in ipairs(all_entities) do
-                    if other_id ~= entity_id then
+                    if other_id ~= entity_id and not TeamUtils.is_projectile(other_id) then
                         local other_team = Loci.get_entity_property(other_id, "team")
-                        if other_team == caster_team then
+                        if other_team ~= nil and tostring(other_team) == tostring(caster_team) then
                             has_allies = true
                             break
                         end
@@ -79,25 +80,20 @@ return {
         end
 
         for _, pt in ipairs(test_points) do
-            local nearby = Loci.get_entities_in_radius(pt, skill_data.aoe_radius)
-            if nearby then
-                for _, target_id in ipairs(nearby) do
-                    if target_id ~= entity_id and not hit_set[target_id] then
-                        hit_set[target_id] = true
-                        table.insert(hit_ids, target_id)
-                    end
+            local enemies = TeamUtils.get_enemies(entity_id, pt.x, pt.y, skill_data.aoe_radius)
+            for _, target_id in ipairs(enemies) do
+                if not hit_set[target_id] then
+                    hit_set[target_id] = true
+                    table.insert(hit_ids, target_id)
                 end
             end
         end
 
         local hit_count = 0
         for _, target_id in ipairs(hit_ids) do
-            local target_team = Loci.get_entity_property(target_id, "team") or "2"
-            if target_team ~= caster_team then
-                -- Força o critico pelo golpe devastador impulsionado por fúria
-                CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type, true)
-                hit_count = hit_count + 1
-            end
+            -- Força o critico pelo golpe devastador impulsionado por fúria
+            CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type, true)
+            hit_count = hit_count + 1
         end
 
         -- Desativa a fúria após o uso

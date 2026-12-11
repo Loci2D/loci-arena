@@ -1274,13 +1274,13 @@ end)
 -- ----------------------------------------------------------------------------
 -- AssetCatalog V2 file integrity, caching, and 9-slice tests
 -- ----------------------------------------------------------------------------
-run_test("AssetCatalog verifies all 72 V2 PNG files, nearest filter caching, and 9-slice rendering", function()
+run_test("AssetCatalog verifies all 73 V2 PNG files, nearest filter caching, and 9-slice rendering", function()
     package.loaded["src.asset_catalog"] = nil
     package.loaded["asset_catalog"] = nil
     local AssetCatalog = require("src.asset_catalog")
     AssetCatalog.reset()
 
-    assert(#AssetCatalog.ALL_ASSET_PATHS == 72, "ALL_ASSET_PATHS must list 72 assets, got " .. tostring(#AssetCatalog.ALL_ASSET_PATHS))
+    assert(#AssetCatalog.ALL_ASSET_PATHS == 73, "ALL_ASSET_PATHS must list 73 assets, got " .. tostring(#AssetCatalog.ALL_ASSET_PATHS))
     for _, rel_path in ipairs(AssetCatalog.ALL_ASSET_PATHS) do
         local f = assert(io.open("client/" .. rel_path, "rb"), "missing curated V2 asset: client/" .. rel_path)
         local data = f:read("*a")
