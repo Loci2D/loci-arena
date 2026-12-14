@@ -217,6 +217,11 @@ end
 
 -- Camera state (tracked directly in world coordinates)
 local cam_x, cam_y = 0, 0
+local MOBILE_CAMERA_ZOOM = 1.25
+
+local function get_camera_zoom()
+    return is_mobile_os and MOBILE_CAMERA_ZOOM or 1.0
+end
 
 local VISUAL_SCALE = 8 -- Pixels per Meter (escala para desenho)
 
@@ -1581,8 +1586,9 @@ function love.update(dt)
         cam_x = my_entity.x * VISUAL_SCALE
         cam_y = my_entity.y * VISUAL_SCALE
         -- Não mostra o vazio além da arte do mapa
-        cam_x = clamp_camera_axis(cam_x, MAP_ORIGIN_X, MAP_SCREEN_W, GAME_WIDTH)
-        cam_y = clamp_camera_axis(cam_y, MAP_ORIGIN_Y, MAP_SCREEN_H, GAME_HEIGHT)
+        local camera_zoom = get_camera_zoom()
+        cam_x = clamp_camera_axis(cam_x, MAP_ORIGIN_X, MAP_SCREEN_W, GAME_WIDTH / camera_zoom)
+        cam_y = clamp_camera_axis(cam_y, MAP_ORIGIN_Y, MAP_SCREEN_H, GAME_HEIGHT / camera_zoom)
     end
 
     -- Efeitos do mapa (caixas, moitas, árvores, terremoto) e relógio do esconderijo
@@ -2185,6 +2191,7 @@ function love.draw()
 
     local center_x = sw / 2
     local center_y = sh / 2
+    local camera_zoom = get_camera_zoom()
 
     -- 1. Arena World Rendering
     love.graphics.push()
@@ -2193,7 +2200,9 @@ function love.draw()
     -- Apply screen shake offset when active (smooth linear damping over duration)
     local shake_offset_x, shake_offset_y = VfxSystem.get_shake_offset()
     local quake_x, quake_y = MapQuake.get_shake()
-    love.graphics.translate(-cam_x + shake_offset_x + quake_x, -cam_y + shake_offset_y + quake_y)
+    love.graphics.translate(shake_offset_x + quake_x, shake_offset_y + quake_y)
+    love.graphics.scale(camera_zoom, camera_zoom)
+    love.graphics.translate(-cam_x, -cam_y)
 
     -- Draw background grid & physical collision boundaries
     draw_arena_grid()
