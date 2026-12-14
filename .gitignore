@@ -27,3 +27,7 @@ Thumbs.db
 
 # Pacote Love2D gerado por scripts/package_love.sh
 /dist/
+
+# Python bytecode
+__pycache__/
+*.py[cod]

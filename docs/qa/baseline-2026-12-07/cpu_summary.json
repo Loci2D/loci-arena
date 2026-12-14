@@ -1,0 +1,35 @@
+{
+  "chaos_runs": 5350,
+  "chaos_ok": 473,
+  "chaos_fail": 4877,
+  "chaos_infra": 0,
+  "sdk_runs": 668,
+  "sdk_ok": 668,
+  "sdk_fail": 0,
+  "soak_runs": 80,
+  "soak_max_rss_mb": 22.31,
+  "soak_max_p99_ms": 36.31,
+  "dash_samples": 17254,
+  "failure_signatures": {
+    "lua_or_rust_runtime_error": {
+      "count": 624,
+      "deterministic_count": 529,
+      "example_dir": "outputs/cpu/repros/lua_or_rust_runtime_error/seed_387744345_reconnect_chaos_rough"
+    },
+    "replay_diverged": {
+      "count": 4224,
+      "deterministic_count": 3954,
+      "example_dir": ""
+    },
+    "obstacle_penetration": {
+      "count": 535,
+      "deterministic_count": 312,
+      "example_dir": "outputs/cpu/repros/obstacle_penetration/seed_429234591_wall_obstacle_grinder_burst_loss"
+    },
+    "dead_with_positive_hp": {
+      "count": 2,
+      "deterministic_count": 2,
+      "example_dir": "outputs/cpu/repros/dead_with_positive_hp/seed_1240596361_reconnect_chaos_burst_loss"
+    }
+  }
+}
