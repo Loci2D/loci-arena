@@ -105,8 +105,14 @@ end
 --- Habilidade lançada: se a área do golpe tocar o botão, ativa.
 function MapQuake.on_skill_cast(entity_id, skill_name, skill, x, y, aim_x, aim_y, current_tick)
     if st.phase ~= PHASE.READY then return false end
-    for _, c in ipairs(SkillAreas.circles(skill_name, skill, x, y, aim_x, aim_y)) do
-        if touches_button(c.x, c.y, c.r) then
+    for _, area in ipairs(SkillAreas.for_cast(skill_name, skill, x, y, aim_x, aim_y)) do
+        local hit
+        if area.sector then
+            hit = area.sector:touches_circle(MapQuake.BUTTON_X, MapQuake.BUTTON_Y, MapQuake.BUTTON_R)
+        else
+            hit = touches_button(area.x, area.y, area.r)
+        end
+        if hit then
             return MapQuake.activate(entity_id, current_tick, skill_name)
         end
     end
@@ -222,7 +228,8 @@ local function wave(current_tick, ids, is_alive)
     local until_tick = current_tick + MapQuake.STUN_TICKS
     for _, id in ipairs(ids) do
         if is_alive(id) and not is_airborne(id, current_tick)
-            and LociUtil.get_number(id, "stunned_until", 0) < until_tick then
+            and LociUtil.get_number(id, "stunned_until", 0) < until_tick
+            and not CombatSystem.is_invulnerable(id, current_tick) then
             LociUtil.set_prop(id, "stunned_until", tostring(until_tick))
             LociUtil.set_prop(id, "casting_until", "0")
             LociUtil.stop(id)

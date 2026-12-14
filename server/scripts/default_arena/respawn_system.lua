@@ -44,6 +44,17 @@ function respawn_system.mark_dead(entity_id)
     Loci.Commands.set_property(entity_id, "shield_active", "0")
     Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
     local cs = package.loaded["core.combat_system"]
+    if cs and cs.set_fury_state then
+        cs.set_fury_state(entity_id, false, 0, current_tick_internal)
+    else
+        Loci.Commands.set_property(entity_id, "fury_active", "false")
+        Loci.Commands.set_property(entity_id, "fury_until", "0")
+    end
+    if cs and cs.set_invulnerable then
+        cs.set_invulnerable(entity_id, 0, current_tick_internal)
+    else
+        Loci.Commands.set_property(entity_id, "invulnerable_until", "0")
+    end
     if cs and cs.clear_slow then
         cs.clear_slow(entity_id, current_tick_internal)
     end
@@ -78,6 +89,17 @@ function respawn_system.mark_alive(entity_id)
     Loci.Commands.set_property(entity_id, "shield_active", "0")
     Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
     local cs = package.loaded["core.combat_system"]
+    if cs and cs.set_fury_state then
+        cs.set_fury_state(entity_id, false, 0, current_tick_internal)
+    else
+        Loci.Commands.set_property(entity_id, "fury_active", "false")
+        Loci.Commands.set_property(entity_id, "fury_until", "0")
+    end
+    if cs and cs.set_invulnerable then
+        cs.set_invulnerable(entity_id, 0, current_tick_internal)
+    else
+        Loci.Commands.set_property(entity_id, "invulnerable_until", "0")
+    end
     if cs and cs.clear_slow then
         cs.clear_slow(entity_id, current_tick_internal)
     end
@@ -108,8 +130,13 @@ function respawn_system.revive_player(entity_id)
     if idx then
         local max_hp = tonumber(Loci.get_entity_property(entity_id, "max_hp") or 100) or 100
         
-        -- Restaurar HP
-        Loci.Commands.set_property(entity_id, "hp", tostring(max_hp))
+        -- Restaurar HP (write_hp mantém o HP pendente do tick consistente)
+        local cs = package.loaded["core.combat_system"]
+        if cs and cs.write_hp then
+            cs.write_hp(entity_id, max_hp)
+        else
+            Loci.Commands.set_property(entity_id, "hp", tostring(max_hp))
+        end
         Loci.Commands.set_property(entity_id, "is_dead", "false")
 
         -- Renasce na base do próprio time (mapa principal)
