@@ -41,7 +41,7 @@ local original_path = package.path
 dofile("tests/open_arena_map.lua") -- arena aberta [-500, +500] para estes cenários
 local original_cpath = package.cpath
 
-local function reset_lua_env()
+local function reset_lua_env(map_name)
     for k in pairs(package.loaded) do
         if base_loaded[k] == nil then
             package.loaded[k] = nil
@@ -49,14 +49,20 @@ local function reset_lua_env()
     end
     package.path = original_path
     package.cpath = original_cpath
-    dofile("tests/open_arena_map.lua") -- reinstala a arena aberta após o reset de módulos
+    if map_name then
+        package.path = "./server/scripts/default_arena/?.lua;" .. original_path
+        local map = require("core.arena_map")
+        assert(map.use(map_name))
+    else
+        dofile("tests/open_arena_map.lua")
+    end
 end
 
 -- ============================================================================
 -- SERVER SIMULATION HARNESS (mirrors loci2d simulation.rs & intent_handler.rs)
 -- ============================================================================
-local function create_server_harness()
-    reset_lua_env()
+local function create_server_harness(map_name)
+    reset_lua_env(map_name)
     package.path = "./server/scripts/default_arena/?.lua;" .. original_path
 
     local state = {
@@ -250,6 +256,63 @@ local function create_server_harness()
 end
 
 print("=== [2/4] Server Wall Collision & Dash Projection Tests ===")
+
+-- Centro livre junto às duas faces da ponte; o guarda-corpo fica 2u além.
+local bridges = {
+    { map = "mata_mata", x = 20, south_x = -22, north = -16, south = 14, dash_x = -22 },
+    { map = "mata_mata_grande", x = 29, north = -26, south = 23, dash_x = -29 },
+}
+
+for _, bridge in ipairs(bridges) do
+    for _, outward in ipairs({ -1, 1 }) do
+        local y = outward < 0 and bridge.north or bridge.south
+        local x = outward > 0 and bridge.south_x or bridge.x
+        local h = create_server_harness(bridge.map)
+        local map = require("core.arena_map")
+        local a = h.spawn_player(1, x, y, 2.2)
+        local b = h.spawn_player(2, x, y - 2 * outward, 2.2)
+        assert(h.move_intent(1, 0, outward))
+        for tick = 1, 6 do
+            h.step_tick()
+            for _, p in ipairs({ a, b }) do
+                assert(map.circle_free(p.x, p.y) and (p.y - y) * outward <= 1e-6,
+                    bridge.map .. ": bodyblock crossed the rail at tick " .. tick)
+            end
+        end
+        assert(math.abs(a.y - b.y) >= 6.5 - 1e-4, "blocked separation must move the free player")
+        assert(h.move_intent(2, 0, -outward))
+        local before = b.y
+        h.step_tick()
+        assert((b.y - before) * outward < 0, "players must be able to disengage")
+
+        -- A aproximação diagonal desliza pela lateral. Inverter a direção deve
+        -- liberar também o jogador que estava pressionando o guarda-corpo.
+        assert(h.move_intent(1, 1, outward))
+        h.step_tick()
+        assert(a.x > x and math.abs(a.y - y) < 1e-6, "diagonal input must slide along the rail")
+        assert(h.move_intent(1, 0, -outward))
+        h.step_tick()
+        assert((a.y - y) * outward < 0 and map.circle_free(a.x, a.y), "player must leave the rail")
+    end
+
+    for _, dash in ipairs({ false, true }) do
+        local h = create_server_harness(bridge.map)
+        local p = h.spawn_player(1, bridge.dash_x, bridge.north - 1, 2.2)
+        if dash then
+            assert(h.action_intent(1, 3, 1, 0))
+        else
+            assert(h.move_intent(1, 1, 0))
+        end
+        assert_near(p.vy, 0, 1e-6, "recovery must not enter requested velocity")
+        for tick = 1, 6 do
+            h.step_tick()
+            assert_near(p.y, bridge.north, 1e-6, "one-time correction at tick " .. tick)
+            assert_near(p.vy, 0, 1e-6, "horizontal movement must stay horizontal")
+        end
+        local expected_dx = dash and 40 or 6 * 2.2
+        assert_near(p.x, bridge.dash_x + expected_dx, 1e-5, "full tangential travel")
+    end
+end
 
 -- Test A: Walk at speed = 3.0 & speed = 3.2 (Arya) across all 4 walls with zero CommandBuffer lag
 do
@@ -610,8 +673,8 @@ end
 -- ============================================================================
 print("=== [3/4] Client Prediction, Reconciliation, Remote Clamping & VFX Tests ===")
 
-local function create_client_harness()
-    reset_lua_env()
+local function create_client_harness(map_name)
+    reset_lua_env(map_name)
 
     local sent_packets = {}
     local recv_queue = {}
@@ -797,6 +860,30 @@ local function create_client_harness()
         enqueue_udp_snapshot = enqueue_udp_snapshot,
         advance_time = advance_time
     }
+end
+
+-- Mesmo ponto de partida bloqueado no SDK: caminhada usa o handler e o dash
+-- é integrado pelo próprio SDK. Nenhum recebe velocidade lateral da reposição.
+for _, bridge in ipairs(bridges) do
+    for _, dash in ipairs({ false, true }) do
+        local c = create_client_harness(bridge.map)
+        local speed = dash and 40 / 6 or 2.2
+        c.push_snapshot(20, 2000, {
+            { id = 1, name = "LocalHero", x = bridge.dash_x, y = bridge.north - 1,
+              vx = speed, vy = 0, props = { move_speed = "2.2", map_name = bridge.map,
+                  dashing_until = dash and "26" or "0" } }
+        })
+        local me = c.loci.get_my_entity()
+        c.keys_down.d = true
+        c.loci.send_move(1, 0)
+        for frame = 1, 6 do
+            c.advance_time(1 / 30)
+            love.update(1 / 30)
+            assert_near(me.y, bridge.north, 1e-4, "client stays on the bridge after recovery")
+            assert_near(me.vy, 0, 1e-4, "client recovery must not affect velocity")
+            assert_near(me.x, bridge.dash_x + speed * frame, 1e-3, "prediction follows server trajectory")
+        end
+    end
 end
 
 -- Client Test F1: Local walk prediction at wall + no reconciliation bounce-back

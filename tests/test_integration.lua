@@ -268,6 +268,7 @@ my_ent.x = 0.0
 print("[Test 4] Testing Dash Processing (dashing_until) & Border Clamp via love.update...")
 my_ent.x = 0.0
 my_ent.y = 0.0
+my_ent.server_vx, my_ent.server_vy = 10.0, 0.0 -- impulso recebido do servidor
 my_ent.vx = 10.0 -- 10 units/tick * 30 ticks = 300 units/sec
 my_ent.vy = 0.0
 my_ent.properties.dashing_until = 110 -- Active dash (cur_tick = 100)

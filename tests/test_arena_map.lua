@@ -78,10 +78,11 @@ do
     assert(M.cell_at(math.floor(bx - M.MIN_X), math.floor(by - M.MIN_Y)) == M.FREE,
         "cenário precisa de célula livre sob o centro")
     assert(not M.circle_free(bx, by), "cenário precisa de colisor bloqueado na ponte")
+    local origin_x, origin_y = M.recover_position(bx, by)
     for k = 0, 7 do
         local a = k * math.pi / 4
         local sx, sy = M.project_step(bx, by, math.cos(a) * 2, math.sin(a) * 2)
-        local lx, ly = bx + sx, by + sy
+        local lx, ly = origin_x + sx, origin_y + sy
         check(M.circle_free(lx, ly), string.format("passo bloqueado (dir %d) termina livre", k))
         check(math.abs(lx) <= M.MAX_X and math.abs(ly) <= M.MAX_Y,
             string.format("passo bloqueado (dir %d) não sai do mapa", k))
