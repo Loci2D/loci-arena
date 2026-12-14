@@ -322,6 +322,7 @@ function VfxSystem.add_floating_damage(entity_or_pos, damage, opts)
         is_critical = opts.is_critical == true,
         is_shield = opts.is_shield == true,
         is_heal = opts.is_heal == true,
+        is_mana = opts.is_mana == true,
     })
 end
 
@@ -474,6 +475,27 @@ local function draw_vfx_sprite(subcat, id, x, y, target_w, target_h, angle, alph
         love.graphics.setColor(1, 1, 1, 1)
     end
     return ok
+end
+
+-- A textura de 128px tem a frente da onda em (107, 64) e o centro do arco
+-- perto de (44, 64). O leque limita os texels à mesma abertura usada na mira.
+local fury_mesh, fury_mesh_image, fury_mesh_half
+local function draw_fury_wave(image, x, y, angle, half, radius, alpha)
+    if image ~= fury_mesh_image or half ~= fury_mesh_half then
+        local pivot_u, tip_u = 44 / 128, 107 / 128
+        local vertices = { { 0, 0, pivot_u, 0.5 } }
+        for i = 0, 32 do
+            local a = -half + 2 * half * i / 32
+            local dx, dy = math.cos(a), math.sin(a)
+            vertices[#vertices + 1] = { dx, dy, pivot_u + dx * (tip_u - pivot_u), 0.5 + dy * 0.48 }
+        end
+        fury_mesh = love.graphics.newMesh(vertices, "fan", "static")
+        fury_mesh:setTexture(image)
+        fury_mesh_image, fury_mesh_half = image, half
+    end
+    love.graphics.setColor(1, 1, 1, alpha)
+    love.graphics.draw(fury_mesh, x, y, angle, radius, radius)
+    love.graphics.setColor(1, 1, 1, 1)
 end
 
 local function draw_vfx_ellipse(subcat, id, x, y, width_px, alpha, r, g, b)
@@ -631,11 +653,25 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         -- Arco de corte em leque: a onda parte do conjurador e cobre o setor
         -- cônico real da hitbox (mesmo semi-ângulo do indicador de mira).
         local angle = math.atan2(fx.dir_y or 0, fx.dir_x or 1)
-        local half = SkillRanges.half_angle(skill_name) or math.rad(60)
         local ground_y = (fx.y or 0) * scale
-        local burst_r = range_px * (0.55 + 0.45 * inv_prog)
-        local sprite_sz = math.max(72, range_px * 1.5 * (0.7 + 0.4 * inv_prog))
-        if draw_vfx_sprite("impacts", "fury_reward_burst", fx_start_x, ground_y, sprite_sz, sprite_sz, angle, progress) then
+        local half = SkillRanges.half_angle(skill_name)
+        if not half then
+            -- Servidor legado com impacto em dois pontos de amostragem.
+            local dist = range_px * 0.5
+            local hit_x = fx_start_x + math.cos(angle) * dist
+            local hit_y = ground_y + math.sin(angle) * dist
+            local size = aoe_px * 2
+            if not draw_vfx_sprite("impacts", "fury_reward_burst", hit_x, hit_y, size, size, angle, progress) then
+                love.graphics.setColor(1, 0.25, 0.25, progress)
+                love.graphics.circle("line", hit_x, hit_y, aoe_px)
+            end
+            return
+        end
+        -- Chega à borda antes do fade terminar, inclusive com a textura carregada.
+        local burst_r = range_px * (0.55 + 0.45 * math.min(1, inv_prog / 0.65))
+        local image = AssetCatalog and AssetCatalog.vfx("impacts", "fury_reward_burst")
+        if image then
+            draw_fury_wave(image, fx_start_x, ground_y, angle, half, burst_r, progress)
             return
         end
         love.graphics.setColor(1.0, 0.25, 0.25, progress * 0.5)
@@ -1179,7 +1215,10 @@ function VfxSystem.draw_floating_damage()
         love.graphics.translate(text_x, text_y)
         love.graphics.scale(text_scale, text_scale)
 
-        if fd.is_heal then
+        if fd.is_mana then
+            love.graphics.setColor(0.45, 0.65, 1.0, alpha)
+            if config.font_damage_normal then love.graphics.setFont(config.font_damage_normal) end
+        elseif fd.is_heal then
             love.graphics.setColor(0.35, 1.0, 0.45, alpha)
             if config.font_damage_normal then love.graphics.setFont(config.font_damage_normal) end
         elseif fd.is_shield then
@@ -1193,7 +1232,9 @@ function VfxSystem.draw_floating_damage()
             if config.font_damage_normal then love.graphics.setFont(config.font_damage_normal) end
         end
 
-        local damage_text = fd.is_heal and string.format("+%d", fd.value) or string.format("%d", fd.value)
+        local display_val = math.floor((tonumber(fd.value) or 0) + 0.5)
+        local damage_text = fd.is_mana and string.format("+%d MP", display_val)
+            or (fd.is_heal and string.format("+%d", display_val) or string.format("%d", display_val))
         local cur_font = love.graphics.getFont and love.graphics.getFont() or nil
         local tw = (cur_font and cur_font.getWidth) and cur_font:getWidth(damage_text) or (#damage_text * 10)
         love.graphics.print(damage_text, -tw / 2, 0)

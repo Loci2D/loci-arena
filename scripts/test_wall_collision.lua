@@ -966,14 +966,13 @@ do
     local me = c.loci.get_my_entity()
 
     -- Fury Reward (habilidade 2, lifetime 0.35s): hitbox em leque — o VFX é um setor
-    -- cônico com raio range * (0.55 + 0.45 * inv_prog) partindo do conjurador.
-    -- Em inv_prog = 0.8 o raio vale 0.91 * range.
+    -- cônico que já alcançou o raio total em inv_prog = 0.8.
     c.loci.on_action_cast(me, 2, 1, 0)
     c.advance_time(0.28)
     love.update(0.28)
     for i = #c.drawn_ops, 1, -1 do c.drawn_ops[i] = nil end
     love.draw()
-    local fury_r = FURY_DATA.range * 8.0 * (0.55 + 0.45 * 0.8)
+    local fury_r = FURY_DATA.range * 8.0
     local fury_half = math.rad(FURY_DATA.cone_half_angle_deg or 60)
     local fury_found = false
     for _, op in ipairs(c.drawn_ops) do
@@ -986,6 +985,37 @@ do
         end
     end
     assert(fury_found, "Expected fury_reward cone sector VFX sized by the server range and half-angle")
+
+    local asset_catalog = require("src.asset_catalog")
+    local original_vfx = asset_catalog.vfx
+    local texture, mesh, vertices = {}, {}, nil
+    asset_catalog.vfx = function(category, id)
+        assert(category == "impacts" and id == "fury_reward_burst")
+        return texture
+    end
+    love.graphics.newMesh = function(points, mode)
+        assert(mode == "fan")
+        vertices = points
+        return mesh
+    end
+    mesh.setTexture = function(_, image) assert(image == texture) end
+    local drew_wave = false
+    love.graphics.draw = function(obj, x, y, angle, sx, sy)
+        assert(obj == mesh and x == 16 and y == 32)
+        assert_near(angle, math.pi / 2, 1e-6, "texture rotates with aim")
+        assert_near(sx, fury_r, 1e-6, "textured wave reaches full range before fading")
+        assert(sx == sy and vertices[1][1] == 0 and vertices[1][2] == 0)
+        local tip = vertices[2 + (#vertices - 2) / 2]
+        assert_near(tip[1], 1, 1e-6, "mesh front reaches the sector tip")
+        assert_near(tip[3], 107 / 128, 1e-6, "tip samples the visible front of the texture")
+        drew_wave = true
+    end
+    require("src.vfx_system").draw_procedural_skill_fx({
+        x = 2, y = 4, dir_x = 0, dir_y = 1, skill_name = "fury_reward",
+        lifetime = 0.07, max_lifetime = 0.35,
+    })
+    assert(drew_wave, "expected textured fury wave")
+    asset_catalog.vfx = original_vfx
 
     -- Blade Throw (habilidade 4, lifetime 0.60s): em inv_prog = 0.8 a lamina chegou ao alcance maximo
     -- e o choque do Stun tem raio aoe * (0.8 - 0.45) / 0.55

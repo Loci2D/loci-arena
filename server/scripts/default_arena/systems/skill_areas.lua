@@ -1,6 +1,6 @@
 -- Áreas no chão que uma habilidade lançada acerta, para objetos do mapa que não são entidades
 -- (caixas quebráveis, botão do terremoto). As próprias habilidades continuam calculando o dano
--- nos jogadores; aqui é só uma aproximação em círculos {x, y, r} do alcance do golpe.
+-- nos jogadores; o leque compartilha a geometria com o dano nos jogadores.
 --
 -- Formatos:
 --   projectile  nada no lançamento (o projétil conta quando bate em algo)
@@ -13,6 +13,8 @@
 -- O formato vem de SHAPES quando a habilidade está listada; se não estiver, é deduzido dos
 -- dados (projectile_speed = projétil, range 0 = em volta). Habilidade nova só precisa entrar
 -- em SHAPES se for de área mirada ou de avanço.
+
+local Sector = require("core.sector")
 
 local SkillAreas = {}
 
@@ -28,7 +30,6 @@ SkillAreas.MELEE_MAX_REACH = 8    -- u: centro do golpe corpo a corpo, no máxim
 SkillAreas.MELEE_EXTRA_RADIUS = 1 -- u
 SkillAreas.DASH_STEP = 4          -- u entre os círculos do rastro
 SkillAreas.DASH_RADIUS_RATIO = 0.6
-SkillAreas.CONE_STEP = 4          -- u entre os círculos do leque
 
 --- Formato da área da habilidade (ver o topo do arquivo).
 function SkillAreas.shape_of(skill_name, skill)
@@ -47,9 +48,9 @@ local function aim_direction(aim_x, aim_y)
     return ax / len, ay / len, math.min(1, len)
 end
 
---- Círculos {x, y, r} que a habilidade acerta no chão. Habilidades sem dano (cura, escudo,
+--- Círculos {x, y, r} ou um setor {sector} que a habilidade acerta no chão. Habilidades sem dano (cura, escudo,
 --- buff) e projéteis não acertam nada aqui.
-function SkillAreas.circles(skill_name, skill, x, y, aim_x, aim_y)
+function SkillAreas.for_cast(skill_name, skill, x, y, aim_x, aim_y)
     if not (skill and x and y) then return {} end
     if (tonumber(skill.damage) or 0) <= 0 then return {} end
 
@@ -74,23 +75,7 @@ function SkillAreas.circles(skill_name, skill, x, y, aim_x, aim_y)
         end
         return out
     elseif shape == "cone" then
-        -- Aproxima o setor cônico por discos cujo raio é a semi-largura do cone
-        -- naquela distância (d * tan(half_angle)); o círculo central cobre o corpo a corpo.
-        local half = math.rad(tonumber(skill.cone_half_angle_deg) or 60)
-        local tan_half = math.tan(half)
-        local out = { { x = x, y = y, r = math.max(aoe, SkillAreas.MIN_RADIUS) } }
-        local last_d = 0
-        for d = SkillAreas.CONE_STEP, range, SkillAreas.CONE_STEP do
-            local half_w = math.max(d * tan_half, SkillAreas.MIN_RADIUS)
-            out[#out + 1] = { x = x + ux * d, y = y + uy * d, r = half_w }
-            last_d = d
-        end
-        if last_d < range then
-            local d = range
-            local half_w = math.max(d * tan_half, SkillAreas.MIN_RADIUS)
-            out[#out + 1] = { x = x + ux * d, y = y + uy * d, r = half_w }
-        end
-        return out
+        return { { sector = Sector.new(x, y, ux, uy, range, skill.cone_half_angle_deg) } }
     end
     local reach = math.min(range * 0.5, SkillAreas.MELEE_MAX_REACH)
     return { { x = x + ux * reach, y = y + uy * reach, r = r + SkillAreas.MELEE_EXTRA_RADIUS } }

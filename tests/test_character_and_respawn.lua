@@ -325,10 +325,17 @@ run_test("CharacterFactory.on_entity_die activates Arya passive only for living 
     CF.on_entity_die(1)
 
     assert(env.props[2].paralyzed_until == "290", "living allied Arya must be paralyzed for 90 ticks")
+    assert(env.props[2].invulnerable_until == "290", "living allied Arya must be invulnerable for the 3s grief")
     assert(env.props[2].fury_active == "true", "living allied Arya must activate fury")
+    assert(env.props[2].fury_until == "530", "fury window = grief (90) + 240 ticks post-grief")
     assert(env.props[3].fury_active == "false", "dead Arya must not trigger passive")
     assert(env.props[4].fury_active == "false", "enemy Arya must not trigger passive")
     assert(env.props[5].fury_active == "false", "non-Arya ally must not trigger passive")
+
+    -- Expirar fury_until desativa fury_active automaticamente no update_tick
+    CF.update_tick(531)
+    assert(env.props[2].fury_active == "false", "fury_active must clear when fury_until expires")
+    assert(env.props[2].fury_until == "0")
 end)
 
 run_test("RespawnSystem tracks death, clears status/shields, revives after 300 ticks, and cleans up", function()
@@ -346,6 +353,9 @@ run_test("RespawnSystem tracks death, clears status/shields, revives after 300 t
         shield = "400",
         shield_active = "1",
         shield_end_tick = "999",
+        fury_active = "true",
+        fury_until = "999",
+        invulnerable_until = "999",
     }
     env.velocities[1] = { x = 2.2, y = -1.1 }
     env.props[2] = { max_hp = "4000", hp = "0" }
@@ -364,6 +374,9 @@ run_test("RespawnSystem tracks death, clears status/shields, revives after 300 t
     assert(env.props[1].shield == "0")
     assert(env.props[1].shield_active == "0")
     assert(env.props[1].shield_end_tick == "0")
+    assert(env.props[1].fury_active == "false")
+    assert(env.props[1].fury_until == "0")
+    assert(env.props[1].invulnerable_until == "0")
     assert(env.velocities[1].x == 0 and env.velocities[1].y == 0, "mark_dead must zero entity velocity")
 
     -- Player 2 dies at tick 100 as well; Player 3 dies at tick 150 then disconnects
@@ -393,12 +406,18 @@ run_test("RespawnSystem tracks death, clears status/shields, revives after 300 t
     env.props[1].stunned_until = "500"
     env.props[1].casting_until = "500"
     env.props[1].shield = "100"
+    env.props[1].fury_active = "true"
+    env.props[1].fury_until = "999"
+    env.props[1].invulnerable_until = "999"
     RS.mark_alive(1)
     assert(RS.is_dead(1) == false)
     assert(env.props[1].is_dead == "false")
     assert(env.props[1].stunned_until == "0")
     assert(env.props[1].casting_until == "0")
     assert(env.props[1].shield == "0")
+    assert(env.props[1].fury_active == "false")
+    assert(env.props[1].fury_until == "0")
+    assert(env.props[1].invulnerable_until == "0")
 
     -- Fallback max_hp=100 when max_hp property is missing
     env.props[4] = { hp = "0" }

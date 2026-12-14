@@ -358,6 +358,154 @@ run_test("slash deals physical damage once to enemies in front, sparing allies a
     assert(enemy_far.props.hp == "5000", "slash is melee: enemy beyond ~2 character heights must not be hit")
 end)
 
+run_test("TeamUtils.get_enemies normaliza times mistos e ignora sem time, projéteis e mortos", function()
+    local env = make_server_env(false)
+    local TeamUtils = require("core.team_utils")
+
+    env.spawn_entity(1, "arya", "1", 0, 0)
+    env.spawn_entity(2, "default", "1", 1, 0)   -- aliado com team numérico 1
+    env.spawn_entity(3, "default", "2", 2, 0)   -- inimigo com team numérico 2
+    env.spawn_entity(4, "default", "1", 3, 0)   -- sem team
+    env.spawn_entity(5, "default", "2", 4, 0)   -- projétil inimigo
+    env.spawn_entity(6, "default", "2", 5, 0)   -- inimigo morto
+
+    env.entities[1].props.team = "1"            -- caster com team string
+    env.entities[2].props.team = 1              -- mesmo time, tipo misto
+    env.entities[3].props.team = 2              -- time diferente, tipo misto
+    env.entities[4].props.team = nil
+    env.entities[5].entity_type = "Projectile"
+    env.entities[5].props.entity_type = "projectile"
+    env.entities[5].props.team = "2"
+    env.entities[6].props.is_dead = "true"
+
+    local enemies = TeamUtils.get_enemies(1, 0, 0, 20)
+    local enemy_set = {}
+    for _, id in ipairs(enemies) do
+        enemy_set[id] = true
+    end
+    assert(enemy_set[3] == true, "enemy with numeric team 2 must be returned")
+    assert(enemy_set[2] ~= true, "ally with numeric team 1 must be spared")
+    assert(enemy_set[4] ~= true, "entity without team must be ignored")
+    assert(enemy_set[5] ~= true, "projectile must be ignored")
+    assert(enemy_set[6] ~= true, "dead enemy must be ignored")
+    assert(#enemies == 1, "only the living enemy should be returned")
+
+    -- Caster sem team não deve acertar ninguém (evita friendly fire)
+    env.entities[1].props.team = nil
+    local no_team_enemies = TeamUtils.get_enemies(1, 0, 0, 20)
+    assert(#no_team_enemies == 0, "caster with nil team must return 0 enemies")
+
+    -- Com caster_team_override explícito, usa o time capturado no momento do cast
+    local override_enemies = TeamUtils.get_enemies(1, 0, 0, 20, "1")
+    assert(#override_enemies == 1 and override_enemies[1] == 3, "explicit caster_team_override must return only enemy 3")
+end)
+
+run_test("skills migradas (frost_nova, slash, meteor_strike, fury_reward) filtram times e projéteis em runtime", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local DelayedCasts = env.DelayedCasts
+
+    CF.update_tick(100)
+    local mage = env.spawn_entity(1, "mage", "1", 0, 0)
+    local ally_num = env.spawn_entity(2, "default", "1", 5, 0)
+    local enemy_num = env.spawn_entity(3, "default", "2", 6, 0)
+    local teamless = env.spawn_entity(4, "default", "1", 4, 0)
+    local enemy_proj = env.spawn_entity(5, "default", "2", 3, 0)
+
+    ally_num.props.team = 1 -- tipo numérico misto
+    enemy_num.props.team = 2 -- tipo numérico misto
+    teamless.props.team = nil
+    enemy_proj.entity_type = "Projectile"
+    enemy_proj.props.entity_type = "projectile"
+
+    -- 1. frost_nova: atinge apenas enemy_num (id 3), poupando ally_num, teamless e enemy_proj
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "frost_nova", 1, 0) == true)
+    end)
+    assert(tonumber(enemy_num.props.hp) < 5000, "frost_nova must damage enemy with numeric team")
+    assert(ally_num.props.hp == "5000", "frost_nova must spare ally with numeric team")
+    assert(teamless.props.hp == "5000", "frost_nova must ignore entity without team")
+    assert(enemy_proj.props.hp == "5000", "frost_nova must ignore projectile")
+
+    -- 2. slash: também filtra times mistos, sem team e projéteis
+    local arya = env.spawn_entity(10, "arya", "1", 100, 0)
+    local slash_ally = env.spawn_entity(11, "default", "1", 105, 0)
+    local slash_enemy = env.spawn_entity(12, "default", "2", 106, 0)
+    local slash_teamless = env.spawn_entity(13, "default", "1", 104, 0)
+    slash_ally.props.team = 1
+    slash_enemy.props.team = 2
+    slash_teamless.props.team = nil
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(10, "slash", 1, 0) == true)
+    end)
+    assert(tonumber(slash_enemy.props.hp) < 5000, "slash must damage numeric enemy")
+    assert(slash_ally.props.hp == "5000", "slash must spare numeric ally")
+    assert(slash_teamless.props.hp == "5000", "slash must ignore teamless entity")
+
+    -- 3. meteor_strike: captura team no cast (se caster perder team antes do impacto, não dá friendly fire)
+    local prev_enemy_hp = tonumber(enemy_num.props.hp)
+    mage.props.mana = "1000"
+    CF.update_tick(200)
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "meteor_strike", 0.1, 0) == true)
+    end)
+    mage.props.team = nil -- simula desconexão/limpeza antes da queda do meteoro
+    for t = 201, 230 do
+        CF.update_tick(t)
+        DelayedCasts.update_tick(t)
+    end
+    assert(tonumber(enemy_num.props.hp) < prev_enemy_hp, "meteor_strike must still hit enemy using captured caster_team")
+    assert(ally_num.props.hp == "5000", "meteor_strike must still spare ally even if caster team became nil")
+
+    -- 4. meteor_strike com caster já sem team no momento do cast não atinge ninguém
+    local ally_hp_before = tonumber(ally_num.props.hp)
+    local enemy_hp_before = tonumber(enemy_num.props.hp)
+    mage.props.mana = "1000"
+    CF.update_tick(800)
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "meteor_strike", 0.1, 0) == true)
+    end)
+    for t = 801, 830 do
+        CF.update_tick(t)
+        DelayedCasts.update_tick(t)
+    end
+    assert(tonumber(ally_num.props.hp) >= ally_hp_before and tonumber(enemy_num.props.hp) >= enemy_hp_before,
+        "meteor_strike cast with nil team must deal no damage")
+
+    -- 5. fury_reward em 1v1 com projétil aliado no ar não deve ser bloqueado
+    local env_1v1 = make_server_env(false)
+    env_1v1.CharacterFactory.update_tick(100)
+    local duelist = env_1v1.spawn_entity(20, "arya", "1", 0, 0)
+    local duel_enemy = env_1v1.spawn_entity(21, "default", "2", 10, 0)
+    local allied_proj = env_1v1.spawn_entity(22, "default", "1", 4, 0)
+    allied_proj.entity_type = "Projectile"
+    allied_proj.props.entity_type = "projectile"
+    duelist.props.fury_active = "false"
+    with_fixed_random(0.99, function()
+        local ok = env_1v1.CharacterFactory.execute_skill(20, "fury_reward", 1, 0)
+        assert(ok == true, "fury_reward in 1v1 must not be blocked by an allied projectile")
+    end)
+    assert(tonumber(duel_enemy.props.hp) < 5000, "fury_reward must damage enemy in 1v1 even with allied projectile active")
+end)
+
+run_test("skills AoE/melee usam TeamUtils.get_enemies sem fallback assimétrico de team", function()
+    local skills = {
+        "frost_nova", "shield_bash", "earthquake_slam", "whirlwind_dash",
+        "slash", "heavy_strike", "fury_reward", "meteor_strike",
+    }
+    for _, skill_name in ipairs(skills) do
+        local path = "server/scripts/default_arena/data/skills/" .. skill_name .. ".lua"
+        local f = assert(io.open(path, "rb"), "missing skill file: " .. path)
+        local src = f:read("*a")
+        f:close()
+        assert(src:find('require%("core%.team_utils"%)') ~= nil, skill_name .. " must require core.team_utils")
+        assert(src:find("TeamUtils.get_enemies") ~= nil, skill_name .. " must use TeamUtils.get_enemies")
+        assert(src:find("target_team") == nil, skill_name .. " must not compare target_team manually")
+        assert(src:find('or%s+"1"') == nil, skill_name .. " must not use asymmetric team fallback or \"1\"")
+        assert(src:find('or%s+"2"') == nil, skill_name .. " must not use asymmetric team fallback or \"2\"")
+    end
+end)
+
 run_test("fireball spawns authoritative Projectile entity, travels across ticks, deals magical AoE damage and spares allies", function()
     local env = make_server_env(false)
     local CF = env.CharacterFactory
@@ -494,15 +642,18 @@ run_test("fury_reward enforces ally lock in team games, unlocks in 1v1, and forc
     assert(ok == false and err:find("bloqueada"))
     assert(enemy.props.hp == "5000")
 
-    -- Activate fury -> succeeds, forces crit (750 * 2.25 * 100/180), and clears fury_active
+    -- Activate fury -> succeeds, forces crit (750 * 2.25 * 100/180), and clears fury_active/fury_until
     env.entities[1].props.fury_active = "true"
+    env.entities[1].props.fury_until = "999"
     with_fixed_random(0.99, function()
         ok = CF.execute_skill(1, "fury_reward", 1, 0)
         assert(ok == true)
     end)
-    local expected_crit_dmg = 750 * (100 / 180) * 2.25
+    -- Dano: base * ratio de ataque * crit * buff de Fúria (+20% no atacante em Fúria)
+    local expected_crit_dmg = 750 * (100 / 180) * 2.25 * 1.2
     assert_near(tonumber(enemy.props.hp), 5000 - expected_crit_dmg, 1e-4)
     assert(env.entities[1].props.fury_active == "false", "fury_active must reset after use")
+    assert(env.entities[1].props.fury_until == "0", "fury_until must reset after use (buffs end immediately)")
 
     -- 1v1 mode (remove ally): unlocks even with fury_active="false"
     env.entities[2] = nil
@@ -535,6 +686,10 @@ run_test("fury_reward cone hitbox: frontal sector hits, behind/beyond/edge misse
         no_regen(e)
     end
 
+    local a = math.rad(64)
+    no_regen(env.spawn_entity(18, "default", "2", 25.9 * math.cos(a), 25.9 * math.sin(a)))
+    no_regen(env.spawn_entity(19, "default", "2", 26, 0))
+
     CF.update_tick(1000)
     with_fixed_random(0.99, function()
         assert(CF.execute_skill(1, "fury_reward", 1, 0) == true)
@@ -547,6 +702,8 @@ run_test("fury_reward cone hitbox: frontal sector hits, behind/beyond/edge misse
     assert_near(hp(12), 5000, 1e-4, "inimigo fora do semi-ângulo não deve apanhar")
     assert_near(hp(13), 5000, 1e-4, "inimigo atrás não deve apanhar")
     assert_near(hp(14), 5000, 1e-4, "inimigo além do alcance não deve apanhar")
+    assert_near(hp(18), 5000, 1e-4, "corpo fora da ponta deve escapar")
+    assert_near(hp(19), 5000 - expected_crit_dmg, 1e-4, "contato tangente ao arco deve acertar")
     assert_near(hp(16), 5000, 1e-4, "inimigo colado atrás não deve apanhar")
 
     -- Cast seguinte mirado em +Y (0,1): o inimigo ao norte apanha e o a leste (90°) erra
@@ -783,6 +940,44 @@ run_test("server publishes skill_ranges from data/skills and the client defaults
         local data = require("data.skills." .. name)
         assert_near(meta.cooldown * 30, data.cooldown, 1e-3, "client SKILL_META cooldown drifted from server for " .. name)
         assert_near(meta.mana_cost, data.mana_cost or 0, 1e-3, "client SKILL_META mana_cost drifted from server for " .. name)
+    end
+
+    -- Anti-deriva da geometria de mira (indicador drag-to-aim): os shapes declarados
+    -- no cliente precisam refletir a hitbox real implementada em data/skills/*.lua.
+    assert(SkillRanges.aim_shape("slash") == "strike", "slash must be a strike (hit test só em frações do range)")
+    assert(SkillRanges.aim_shape("heavy_strike") == "strike", "heavy_strike must be a strike (hit test só em frações do range)")
+    assert(SkillRanges.aim_shape("fury_reward") == "cone", "fury_reward must use its full sector")
+    assert(SkillRanges.aim_shape("whirlwind_dash") == "corridor", "whirlwind_dash must be a corridor (dano ao longo do percurso)")
+    assert(SkillRanges.aim_shape("shield_bash") == "corridor", "shield_bash must be a corridor (dano ao longo do percurso)")
+    assert(SkillRanges.aim_shape("healing_light") == "cone", "healing_light must be a cone (hit test em setor angular)")
+    assert(SkillRanges.aim_shape("aegis_barrier") == "cone", "aegis_barrier must be a cone (hit test em setor angular)")
+    assert(SkillRanges.aim_shape("fireball") == "point", "projectile/zone skills keep the point shape")
+    assert(SkillRanges.aim_shape("skill_desconhecida") == "point", "unknown skills fall back to point")
+
+    -- aim_reach: alcance real de acerto usado pelo auto-aim
+    assert_near(SkillRanges.aim_reach("slash"), 16.0 * 0.5 + 7.0, 1e-6, "slash real reach = 0.5*range + aoe")
+    assert_near(SkillRanges.aim_reach("heavy_strike"), 16.0 * 0.5 + 7.0, 1e-6, "heavy_strike real reach = 0.5*range + aoe")
+    assert_near(SkillRanges.aim_reach("fury_reward"), 24.0, 1e-6, "fury_reward cone reaches the full range")
+    assert_near(SkillRanges.aim_reach("whirlwind_dash"), 40.0 + 10.0, 1e-6, "corridor reach = range + aoe")
+    assert_near(SkillRanges.aim_reach("healing_light"), 36.0, 1e-6, "cone reach = range (sem somar aoe visual)")
+    assert_near(SkillRanges.aim_reach("aegis_barrier"), 36.0, 1e-6, "cone reach = range (sem somar aoe visual)")
+    assert_near(SkillRanges.aim_reach("meteor_strike"), 56.0 + 18.0, 1e-6, "ground_aoe reach = range + aoe")
+
+    -- strike_offsets do cliente == strike_offsets publicado no data file do servidor
+    for skill_name, client_offsets in pairs(SkillRanges.STRIKE_OFFSETS) do
+        local data = require("data.skills." .. skill_name)
+        assert(data.strike_offsets, "strike_offsets must exist on server for " .. skill_name)
+        assert(#client_offsets == #data.strike_offsets, "strike offsets count drifted for " .. skill_name)
+        for i, frac in ipairs(client_offsets) do
+            assert_near(frac, data.strike_offsets[i], 1e-9, "strike offset " .. i .. " drifted for " .. skill_name)
+        end
+    end
+
+    -- cone_dot do cliente == cone_dot publicado no data file do servidor
+    for skill_name, client_dot in pairs(SkillRanges.CONE_DOTS) do
+        local data = require("data.skills." .. skill_name)
+        assert(data.cone_dot, "cone_dot must exist on server for " .. skill_name)
+        assert_near(client_dot, data.cone_dot, 1e-9, "cone_dot drifted for " .. skill_name)
     end
 end)
 
@@ -1340,6 +1535,8 @@ run_test("cleric kit: healing_light, sacred_ground zone regen + mag_def bonus, d
     local enemy = env.spawn_entity(3, "mage", "2", 24, 0)
     cleric.props.hp_regen = "0"
     ally.props.hp_regen = "0"
+    ally.props.mana = "50"
+    ally.props.mana_regen = "0"
 
     -- Slot 2: healing_light cura o aliado mais ferido no cone de mira (+500 HP)
     ally.props.hp = "3000"
@@ -1353,11 +1550,22 @@ run_test("cleric kit: healing_light, sacred_ground zone regen + mag_def bonus, d
     assert(cleric.props.hp == "3500", "healing_light must self-heal when no ally is in cone")
 
     -- Slot 3: sacred_ground cria zona em (24, 0) r=12 -> ally em (20,0) dentro, enemy ignorado
+    cleric.props.mana_regen = "0"
+    cleric.x, cleric.y = 20, 0 -- Cleric dentro da própria zona não deve ganhar +20 MP
     CF.update_tick(400)
-    assert(CF.execute_skill(1, "sacred_ground", 1, 0) == true)
+    local cleric_mana_before = tonumber(cleric.props.mana)
+    assert(CF.execute_skill(1, "sacred_ground", 0.2, 0) == true)
+    assert(tonumber(cleric.props.mana) == cleric_mana_before - 40, "sacred_ground must cost 40 mana")
     env.step_ticks(401, 430) -- 1º pulso no tick 430: +80 HP e +20 mag_def_bonus
     assert(ally.props.hp == "3580", "sacred_ground must pulse +80 HP on allies inside zone")
+    assert(ally.props.mana == "70", "sacred_ground must pulse +20 mana on allies inside zone")
+    assert(tonumber(cleric.props.mana) == cleric_mana_before - 40, "sacred_ground must NOT restore mana to caster itself")
     assert(ally.props.mag_def_bonus == "20", "sacred_ground must grant +20 mag_def_bonus")
+
+    -- Restauração de mana respeita max_mana (default: 150)
+    ally.props.mana = "145"
+    env.step_ticks(431, 460) -- 2º pulso: restaura apenas 5 de mana
+    assert(ally.props.mana == "150", "sacred_ground mana restore must clamp to max_mana")
 
     -- Dano mágico contra ally deve usar mag_def=60 + 20 = 80 -> 180 * (100/180) = 100
     with_fixed_random(0.99, function()
@@ -1386,8 +1594,18 @@ run_test("enchanter kit: aegis_barrier, gravity_surge pull+stun (no corpse pull)
 
     env.step_ticks(1, 50)
     -- Slot 2: aegis_barrier aplica 850 de escudo ao aliado no cone
+    p3.props.mana = "40"
     assert(on_action(1, 2, 1, 0) == true)
     assert(p3.props.shield == "850", "aegis_barrier must grant 850 shield to ally in cone")
+    assert(p3.props.mana == "90", "aegis_barrier must restore 50 mana to protected ally")
+
+    -- Self-cast de aegis_barrier (mirando longe de aliados) protege o Enchanter sem restaurar mana
+    local p5 = env.join_player(5, 0, 50)
+    env.CharacterFactory.create_character(5, "enchanter")
+    p5.props.mana = "100"
+    assert(on_action(5, 2, 0, 1) == true)
+    assert(p5.props.shield == "850", "self-cast aegis_barrier must still grant shield")
+    assert(p5.props.mana == "65", "self-cast aegis_barrier must only cost 35 mana without self-restore")
 
     -- Slot 3: gravity_surge em (32, 0) r=10 pega p2 (vivo) e p4 (hit letal)
     env.step_ticks(51, 80)
@@ -1593,6 +1811,351 @@ run_test("TeamUtils.resolve_aim_and_range and ground_aoe skills support partial 
     with_fixed_random(0.99, function() env.step_ticks(1101, 1110) end)
     assert(tonumber(w_mid.props.hp) < 5000, "earthquake_slam at 0.5x range must hit enemy at 14u")
     assert(w_far.props.hp == "5000", "earthquake_slam at 0.5x range must NOT hit enemy at 32u")
+end)
+
+run_test("Deferred CommandBuffer: lethal hit prevents same-tick corpse stun and dead-caster delayed slam", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+
+    local mage = env.spawn_entity(1, "mage", "1", 0, 0)
+    local warrior = env.spawn_entity(2, "warrior", "1", 0, 0)
+    local victim = env.spawn_entity(3, "default", "2", 5, 0)
+    local victim2 = env.spawn_entity(4, "default", "2", 6, 0)
+    mage.props.mana = "200"
+    warrior.props.mana = "200"
+
+    -- Ativa fila diferida de set_property
+    local queue = {}
+    local orig_set_prop = _G.Loci.Commands.set_property
+    _G.Loci.Commands.set_property = function(id, key, value)
+        table.insert(queue, { id = id, key = key, value = value })
+    end
+    local function flush_props()
+        for _, cmd in ipairs(queue) do
+            orig_set_prop(cmd.id, cmd.key, cmd.value)
+        end
+        queue = {}
+    end
+
+    CF.update_tick(100)
+
+    -- 1. Mata victim no tick 100 antes do flush; frost_nova e shield_bash no mesmo tick não podem aplicar stunned_until
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 3, 6000, CS.DamageType.TRUE, false)
+        assert(r.lethal == true)
+        assert(CF.execute_skill(1, "frost_nova", 1, 0) == true)
+        assert(CF.execute_skill(2, "shield_bash", 1, 0) == true)
+    end)
+    flush_props()
+    assert(victim.props.hp == "0" and victim.props.is_dead == "true")
+    assert(victim.props.stunned_until == "0", "frost_nova/shield_bash must not stun corpse killed in same tick")
+
+    -- 2. earthquake_slam: se o warrior morre no tick da aterrissagem (antes de DelayedCasts.update_tick), slam não dispara
+    CF.update_tick(400)
+    assert(CF.execute_skill(2, "earthquake_slam", 0.2, 0) == true) -- agenda para tick 408
+    flush_props()
+    CF.update_tick(408)
+    with_fixed_random(0.99, function()
+        local r_kill = CS.process_hit(4, 2, 6000, CS.DamageType.TRUE, false)
+        assert(r_kill.lethal == true)
+    end)
+    local hp_before = victim2.props.hp
+    env.DelayedCasts.update_tick(408)
+    flush_props()
+    assert(warrior.props.is_dead == "true")
+    assert(victim2.props.hp == hp_before, "dead warrior must not detonate delayed earthquake_slam in same tick")
+
+    -- 3. blade_throw letal não deve aplicar stunned_until > 0 em cadáver
+    local archer_or_arya = env.spawn_entity(5, "arya", "1", 0, 30)
+    local frag = env.spawn_entity(6, "default", "2", 4, 30)
+    flush_props()
+    frag.props.hp = "100"
+    archer_or_arya.props.mana = "200"
+    CF.update_tick(500)
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(5, "blade_throw", 1, 0) == true)
+    end)
+    flush_props()
+    for t = 501, 505 do
+        CF.update_tick(t)
+        with_fixed_random(0.99, function()
+            env.ProjectileSystem.update_tick(t)
+            local px, py = frag.x, frag.y
+            for id, ent in pairs(env.entities) do
+                if ent.entity_type == "Projectile" and math.abs(ent.x - px) < 5 and math.abs(ent.y - py) < 5 then
+                    env.ProjectileSystem.on_collision(id, 6)
+                end
+            end
+        end)
+        flush_props()
+    end
+    assert(frag.props.hp == "0" and frag.props.is_dead == "true")
+    assert(frag.props.stunned_until == "0", "lethal blade_throw must not leave stunned_until > 0 on corpse")
+end)
+
+run_test("TeamUtils.restore_mana respects death/bounds and composes mana_regen + sacred_ground + consume_mana under deferred CommandBuffer", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+    local TU = require("core.team_utils")
+
+    local cleric = env.spawn_entity(1, "cleric", "1", 0, 0)
+    local enchanter = env.spawn_entity(2, "enchanter", "1", 10, 0)
+    local ally = env.spawn_entity(3, "default", "1", 24, 0) -- default: max_mana=150, mana_regen=10
+    local killer = env.spawn_entity(4, "mage", "2", 30, 0)
+    enchanter.props.mana = "200"
+    cleric.props.mana = "200"
+
+    -- Guardas básicas
+    assert(TU.restore_mana(nil, 50) == 0)
+    assert(TU.restore_mana(3, 0) == 0)
+    assert(TU.restore_mana(3, -10) == 0)
+    ally.props.mana = "150"
+    assert(TU.restore_mana(3, 50) == 0, "already full mana must return 0")
+
+    -- Ativa fila diferida de set_property
+    local queue = {}
+    local orig_set_prop = _G.Loci.Commands.set_property
+    _G.Loci.Commands.set_property = function(id, key, value)
+        table.insert(queue, { id = id, key = key, value = value })
+    end
+    local function flush_props()
+        for _, cmd in ipairs(queue) do
+            orig_set_prop(cmd.id, cmd.key, cmd.value)
+        end
+        queue = {}
+    end
+
+    -- 1. Morte no mesmo tick impede restore_mana antes do flush
+    CF.update_tick(10)
+    ally.props.hp = "100"
+    ally.props.mana = "50"
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(4, 3, 500, CS.DamageType.TRUE, false)
+        assert(r.lethal == true)
+    end)
+    assert(TU.restore_mana(3, 50) == 0, "restore_mana must reject entity killed earlier in same tick")
+    flush_props()
+    assert(ally.props.mana == "50", "dead ally mana must remain untouched after flush")
+
+    -- Revive ally para testar composição de mana_regen + sacred_ground no tick 30
+    require("respawn_system").mark_alive(3)
+    ally.props.hp = "5000"
+    ally.props.is_dead = "false"
+    ally.props.mana = "40"
+    flush_props()
+
+    -- Lança sacred_ground no tick 0 -> 1º pulso no tick 30 (mesmo tick do mana_regen!)
+    CF.update_tick(0)
+    assert(CF.execute_skill(1, "sacred_ground", 1, 0) == true)
+    flush_props()
+    ally.props.mana = "40"
+
+    -- Tick 30: CharacterFactory.update_tick aplica +10 mana_regen e ZoneSystem aplica +20 sacred_ground
+    CF.update_tick(30)
+    require("systems.zone_system").update_tick(30)
+    flush_props()
+    assert(ally.props.mana == "70", "tick 30 mana_regen (+10) + sacred_ground (+20) must compose to 70, got " .. tostring(ally.props.mana))
+
+    -- 2. Ally gasta mana (-35 de fireball) e recebe aegis_barrier (+50) no mesmo tick
+    CF.update_tick(60)
+    ally.props.skills_list = "fireball"
+    ally.props.mana = "80"
+    enchanter.x, enchanter.y = 10, 0
+    ally.x, ally.y = 24, 0
+    assert(CF.execute_skill(3, "fireball", 1, 0) == true) -- consome 35 -> 45
+    assert(CF.execute_skill(2, "aegis_barrier", 1, 0) == true) -- restaura +50 em ally -> 95
+    flush_props()
+    assert(ally.props.mana == "95", "same-tick consume_mana (-35) + aegis_barrier (+50) must compose to 95, got " .. tostring(ally.props.mana))
+end)
+
+run_test("Arya fury grants +20% move speed only inside the fury_until window", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)
+    env.join_player(2, 60, 0)
+    env.step_ticks(1, 10)
+
+    -- Sem Fúria: velocidade base 2.2
+    assert(on_move_intent(1, 1, 0) == true)
+    assert_near(p1.vx, 2.2, 1e-4, "base walk speed without fury")
+
+    -- Janela de Fúria ativa: +20% -> 2.64
+    p1.props.fury_active = "true"
+    p1.props.fury_until = "200"
+    assert(on_move_intent(1, 1, 0) == true)
+    assert_near(p1.vx, 2.64, 1e-4, "fury speed buff must grant +20%")
+
+    -- Expiração automática no update_tick devolve a velocidade base
+    env.step_ticks(11, 200)
+    assert(p1.props.fury_active == "false" and p1.props.fury_until == "0",
+        "fury must auto-expire at fury_until")
+    -- O jogador correu até a parede durante os ticks; teleporta de volta antes de medir
+    p1.x, p1.y, p1.vx, p1.vy = 0, 0, 0, 0
+    assert(on_move_intent(1, 1, 0) == true)
+    assert_near(p1.vx, 2.2, 1e-4, "speed must return to base after fury expiry")
+end)
+
+run_test("Arya invulnerability blocks CCs/debuffs across real skills, projectiles, and map_quake", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+    local PS = require("systems.projectile_system")
+    local MapQuake = require("systems.map_quake")
+
+    CF.update_tick(100)
+    local mage = env.spawn_entity(1, "mage", "1", 0, 0)
+    local warrior = env.spawn_entity(2, "warrior", "1", 0, 0)
+    local enchanter = env.spawn_entity(3, "enchanter", "1", 0, 0)
+    local archer = env.spawn_entity(4, "archer", "1", 0, 0)
+    local arya = env.spawn_entity(5, "arya", "2", 5, 0)
+    mage.props.mana, warrior.props.mana, enchanter.props.mana, archer.props.mana = "500", "500", "500", "500"
+
+    CS.set_invulnerable(5, 250, 100)
+    arya.props.stunned_until = "0"
+    arya.props.fragile = "0"
+    arya.props.dashing_until = "0"
+
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "frost_nova", 1, 0) == true)
+        assert(CF.execute_skill(2, "shield_bash", 1, 0) == true)
+        assert(CF.execute_skill(3, "gravity_surge", 0.15, 0) == true)
+        assert(CF.execute_skill(4, "piercing_arrow", 1, 0) == true)
+    end)
+    CF.update_tick(101)
+    PS.update_tick(101)
+
+    assert(arya.props.hp == "5000", "invulnerable Arya must take 0 damage from skills")
+    assert(arya.props.stunned_until == "0", "invulnerable Arya must not be stunned by frost_nova/shield_bash/gravity_surge")
+    assert(arya.props.fragile == "0", "invulnerable Arya must not get fragile from piercing_arrow")
+    assert(arya.props.dashing_until == "0", "invulnerable Arya must not be pulled by gravity_surge")
+
+    -- earthquake_slam landing while target is invulnerable
+    CF.update_tick(110)
+    assert(CF.execute_skill(2, "earthquake_slam", 0.15, 0) == true)
+    for t = 111, 130 do
+        CF.update_tick(t)
+        env.DelayedCasts.update_tick(t)
+    end
+    assert(arya.props.hp == "5000" and arya.props.stunned_until == "0",
+        "invulnerable Arya must ignore earthquake_slam damage and stun")
+
+    -- blade_throw projectile stun blocked while invulnerable
+    local arya_attacker = env.spawn_entity(6, "arya", "1", 0, 0)
+    arya_attacker.props.mana = "500"
+    CF.update_tick(140)
+    assert(CF.execute_skill(6, "blade_throw", 1, 0) == true)
+    PS.on_collision(PS._get_active_id and PS._get_active_id() or nil, 5)
+    for t = 141, 146 do
+        CF.update_tick(t)
+        PS.update_tick(t)
+    end
+    assert(arya.props.hp == "5000" and arya.props.stunned_until == "0",
+        "invulnerable Arya must ignore blade_throw damage and stun")
+
+    -- map_quake wave stun blocked while invulnerable
+    MapQuake.reset()
+    local q_ids = { 5 }
+    local is_alive = function(id) return id == 5 end
+    local get_xy = function(id) return 5, 0 end
+    assert(MapQuake.activate(1, 150, "test") == true)
+    for t = 151, 249 do
+        CF.update_tick(t)
+        MapQuake.update_tick(t, q_ids, is_alive, get_xy)
+        assert(arya.props.stunned_until == "0", "map_quake must not stun invulnerable Arya at tick " .. t)
+    end
+end)
+
+run_test("Arya grief invulnerability protects immediately in same tick under deferred CommandBuffer", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+
+    -- Simula escrita diferida em Loci.Commands.set_property
+    local queued = {}
+    local orig_set = Loci.Commands.set_property
+    Loci.Commands.set_property = function(id, k, v)
+        table.insert(queued, { id = id, k = k, v = v })
+    end
+    local function flush_props()
+        for _, cmd in ipairs(queued) do
+            orig_set(cmd.id, cmd.k, cmd.v)
+        end
+        queued = {}
+    end
+
+    local mage = env.spawn_entity(1, "mage", "1", 0, 0)
+    local ally = env.spawn_entity(2, "default", "2", 3, 0)
+    local arya = env.spawn_entity(3, "arya", "2", 5, 0)
+    flush_props()
+    ally.props.hp = "100"
+    mage.props.mana = "500"
+    CF.update_tick(100)
+
+    -- No mesmo tick, ally morre (1 hit letal) e em seguida frost_nova tenta atingir Arya
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 200, CS.DamageType.TRUE, false)
+        assert(r.lethal == true)
+        assert(CF.execute_skill(1, "frost_nova", 1, 0) == true)
+    end)
+    flush_props()
+
+    assert(arya.props.invulnerable_until == "190", "Arya must enter 90-tick invulnerability")
+    assert(arya.props.hp == "5000", "Arya must take 0 damage from same-tick frost_nova after ally death")
+    assert(arya.props.stunned_until == "0", "Arya must not be stunned in same tick after ally death")
+    Loci.Commands.set_property = orig_set
+end)
+
+run_test("fury_reward miss consumes fury, 2nd ally death refreshes grief/fury, create_character clears, speed stacks", function()
+    local env = make_server_env(true)
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+    local p1 = env.join_player(1, 0, 0)
+    local ally1 = env.join_player(2, -50, 0)
+    local ally2 = env.join_player(3, -60, 0)
+    local enemy = env.join_player(4, 150, 0)
+    ally1.props.team = 1 -- tipo misto numerico vs string "1"
+    ally2.props.team = "1"
+    p1.props.team = "1"
+    enemy.props.team = "2"
+    env.step_ticks(1, 50)
+
+    -- 1. 1a baixa aliada (team numerico 1 == "1"): ativa luto (50+90=140) e Furia (50+90+240=380)
+    ally1.props.hp = "0"
+    CF.on_entity_die(2)
+    assert(p1.props.paralyzed_until == "140" and p1.props.invulnerable_until == "140",
+        "mixed numeric/string team ally death must trigger Arya grief")
+    assert(p1.props.fury_active == "true" and p1.props.fury_until == "380")
+
+    -- 2. 2a baixa aliada no tick 100 reinicia luto e estende Furia (100+90=190, 100+330=430)
+    env.step_ticks(51, 100)
+    ally2.props.hp = "0"
+    CF.on_entity_die(3)
+    assert(p1.props.paralyzed_until == "190" and p1.props.invulnerable_until == "190",
+        "2nd ally death must refresh grief duration")
+    assert(p1.props.fury_until == "430", "2nd ally death must extend fury_until")
+
+    -- 3. Apos luto (tick 200), speed_boost_mult (1.3x) empilha com FURY_SPEED_MULT (1.2x) sem sobrescrever
+    env.step_ticks(101, 200)
+    p1.props.speed_boost_until = "250"
+    p1.props.speed_boost_mult = "1.3"
+    assert(on_move_intent(1, 1, 0) == true)
+    assert_near(p1.vx, 2.2 * 1.3 * 1.2, 1e-4, "fury speed buff must stack multiplicatively with speed_boost_mult")
+    assert(p1.props.speed_boost_mult == "1.3", "fury must not overwrite speed_boost_mult")
+
+    -- 4. Errar fury_reward (0 inimigos no alcance) consome Furia imediatamente
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "fury_reward", -1, 0) == true)
+    end)
+    assert(p1.props.fury_active == "false" and p1.props.fury_until == "0",
+        "missing fury_reward must immediately consume fury_active and fury_until")
+
+    -- 5. Troca de personagem (create_character) limpa fury_active, fury_until e invulnerable_until
+    CS.set_fury_state(1, true, 999, 200)
+    CS.set_invulnerable(1, 999, 200)
+    CF.create_character(1, "warrior")
+    assert(p1.props.fury_active == "false" and p1.props.fury_until == "0" and p1.props.invulnerable_until == "0",
+        "create_character must clear fury_active, fury_until, and invulnerable_until")
 end)
 
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

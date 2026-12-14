@@ -82,7 +82,10 @@ local function get_effective_walk_speed(entity_id, base_speed, current_tick)
     local cur_tick = current_tick or ((CharacterFactory and CharacterFactory.get_current_tick) and CharacterFactory.get_current_tick() or 0)
     local slow_mult = CombatSystem.get_slow_multiplier(entity_id, cur_tick)
     local boost_mult = get_speed_boost_mult(entity_id, cur_tick)
-    return spd * slow_mult * boost_mult
+    -- Buff de Fúria (Arya) multiplica sobre slow/boost sem sobrescrever speed_boost_mult
+    local fury_mult = CombatSystem.is_fury_active(entity_id, cur_tick)
+        and CombatSystem.CONST.FURY_SPEED_MULT or 1.0
+    return spd * slow_mult * boost_mult * fury_mult
 end
 
 local function is_player_alive(entity_id)

@@ -39,33 +39,36 @@ return {
         for _, target_id in ipairs(enemies) do
             local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
 
-            if hit_result and not hit_result.lethal and not TeamUtils.is_entity_dead(target_id) then
-                local stun_until = current_tick + skill_data.stun_duration_ticks
-                Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
-                Loci.Commands.set_property(target_id, "casting_until", "0")
+            if hit_result and hit_result.success then
+                if not hit_result.lethal and not TeamUtils.is_entity_dead(target_id)
+                    and not CombatSystem.is_invulnerable(target_id, current_tick) then
+                    local stun_until = current_tick + skill_data.stun_duration_ticks
+                    Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
+                    Loci.Commands.set_property(target_id, "casting_until", "0")
 
-                -- Puxão em direção ao centro do vórtice: dash físico de curta duração
-                -- garante que a velocidade de puxão não seja sobrescrita pelas intents.
-                local tx, ty = TeamUtils.get_entity_xy(target_id)
-                if tx then
-                    local dx, dy = zx - tx, zy - ty
-                    local dist = math.sqrt(dx * dx + dy * dy)
-                    if dist > 0.5 then
-                        local pull_ticks = math.min(
-                            skill_data.max_pull_ticks,
-                            math.max(1, math.ceil(dist / skill_data.pull_speed)))
-                        local step = dist / pull_ticks
-                        local pvx, pvy = ArenaBounds.project_velocity(
-                            tx, ty, (dx / dist) * step, (dy / dist) * step)
-                        Loci.Commands.set_property(target_id, "dashing_until", tostring(current_tick + pull_ticks))
-                        Loci.Commands.set_velocity(target_id, { x = pvx, y = pvy })
-                    else
-                        Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                    -- Puxão em direção ao centro do vórtice: dash físico de curta duração
+                    -- garante que a velocidade de puxão não seja sobrescrita pelas intents.
+                    local tx, ty = TeamUtils.get_entity_xy(target_id)
+                    if tx then
+                        local dx, dy = zx - tx, zy - ty
+                        local dist = math.sqrt(dx * dx + dy * dy)
+                        if dist > 0.5 then
+                            local pull_ticks = math.min(
+                                skill_data.max_pull_ticks,
+                                math.max(1, math.ceil(dist / skill_data.pull_speed)))
+                            local step = dist / pull_ticks
+                            local pvx, pvy = ArenaBounds.project_velocity(
+                                tx, ty, (dx / dist) * step, (dy / dist) * step)
+                            Loci.Commands.set_property(target_id, "dashing_until", tostring(current_tick + pull_ticks))
+                            Loci.Commands.set_velocity(target_id, { x = pvx, y = pvy })
+                        else
+                            Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                        end
                     end
                 end
-            end
 
-            hit_count = hit_count + 1
+                hit_count = hit_count + 1
+            end
         end
 
         if Loci and Loci.Log then

@@ -1017,6 +1017,58 @@ love.update(0.1)
 love.draw()
 print("  -> Passed: VfxSystem projectile rendering and despawn impact synchronization verified.")
 
+-- Test 11b: Floating +N MP (ignora spawn, regen natural, mortos e inimigos escondidos em moita)
+do
+    local BushStealth = require("src.bush_stealth")
+    local ArenaMap = require("src.arena_map")
+    VfxSystem.reset()
+    my_ent.x, my_ent.y = 0, 0
+    my_ent.properties.is_dead = "false"
+    my_ent.properties.mana_regen = "10"
+
+    -- 1. Spawn (old_val == nil) não deve gerar "+N MP"
+    loci.on_property_changed(my_ent, "mana", nil, "200")
+    assert(#VfxSystem.get_floating_damage() == 0, "Spawn mana sync (old_val=nil) must not show +N MP")
+
+    -- 2. Regen natural (<= mana_regen) não deve gerar "+N MP"
+    loci.on_property_changed(my_ent, "mana", "50", "60")
+    assert(#VfxSystem.get_floating_damage() == 0, "Natural mana_regen (<=10) must not show +N MP")
+
+    -- 3. Restauração acima do regen a partir de 0 mana deve gerar "+20 MP"
+    loci.on_property_changed(my_ent, "mana", "0", "20")
+    assert(#VfxSystem.get_floating_damage() == 1 and VfxSystem.get_floating_damage()[1].is_mana == true,
+        "Support mana restore from 0 must show +20 MP")
+    assert(VfxSystem.get_floating_damage()[1].value == 20)
+
+    -- 4. Entidade morta não deve exibir "+N MP"
+    VfxSystem.reset()
+    local dead_ent = {
+        id = 950, x = 10, y = 0, is_dead = true,
+        properties = { team = "1", is_dead = "true", mana_regen = "10" },
+        get = function(self, k, d) return self.properties[k] ~= nil and self.properties[k] or d end,
+    }
+    loci.on_property_changed(dead_ent, "mana", "40", "90")
+    assert(#VfxSystem.get_floating_damage() == 0, "Dead entity must not show +N MP")
+
+    -- 5. Inimigo escondido na moita não deve vazar "+N MP"
+    local b = ArenaMap.bushes and ArenaMap.bushes[1]
+    if b then
+        local bx = (b.x0 + b.x1) * 0.5
+        local by = (b.y0 + b.y1) * 0.5
+        -- Garante que my_ent está fora da moita
+        my_ent.x, my_ent.y = 0, 0
+        local hidden_enemy = {
+            id = 951, x = bx, y = by, is_dead = false,
+            properties = { team = "2", is_dead = "false", mana_regen = "10" },
+            get = function(self, k, d) return self.properties[k] ~= nil and self.properties[k] or d end,
+        }
+        assert(BushStealth.is_hidden(hidden_enemy, my_ent) == true, "hidden_enemy must be hidden in bush")
+        loci.on_property_changed(hidden_enemy, "mana", "40", "90")
+        assert(#VfxSystem.get_floating_damage() == 0, "Hidden enemy in bush must not reveal +N MP")
+    end
+    VfxSystem.reset()
+end
+
 print("[Test 12] Testing Slow CC Visual Indicator (* SLOW *) & Prediction...")
 loci._last_state_tick = 200
 my_ent.properties.is_dead = false
@@ -1054,7 +1106,70 @@ my_ent.properties.slow_multiplier = 1.0
 reset_draw_captures()
 love.draw()
 assert(not contains_text(captured_prints, "* SLOW *"), "* SLOW * indicator must clear once slow expires")
-print("  -> Passed: Slow CC visual feedback, floor zone rendering, and local prediction verified.")
+
+-- Paralisia da Arya deve aparecer acima da cabeça enquanto paralyzed_until estiver ativo
+my_ent.properties.paralyzed_until = 320
+reset_draw_captures()
+love.draw()
+assert(contains_text(captured_prints, "* PARALISIA *"), "Entity with active paralyzed_until must render * PARALISIA * above head")
+
+-- Expiração natural por tick (cur_tick >= paralyzed_until) deve limpar * PARALISIA *
+loci._last_state_tick = 320
+reset_draw_captures()
+love.draw()
+assert(not contains_text(captured_prints, "* PARALISIA *"), "* PARALISIA * must clear when cur_tick reaches paralyzed_until")
+
+my_ent.properties.paralyzed_until = 0
+loci._last_state_tick = 260
+
+-- Outro jogador (entidade remota) também exibe * PARALISIA * quando paralyzed_until está ativo
+do
+    local orig_get_entities = loci.get_entities
+    local remote_arya = {
+        id = 777, x = 8, y = 0, vx = 0, vy = 0,
+        properties = {
+            entity_type = "player", character_name = "arya",
+            hp = "100", max_hp = "100", is_dead = false,
+            paralyzed_until = 320,
+        },
+        get = function(self, k, d) local v = self.properties[k]; if v == nil then return d end; return v end,
+    }
+    loci.get_entities = function() return { my_ent, remote_arya } end
+    reset_draw_captures()
+    love.draw()
+    assert(contains_text(captured_prints, "* PARALISIA *"), "Remote entity with active paralyzed_until must render * PARALISIA *")
+
+    -- Quando AssetCatalog fornece o badge "paralyzed", ele é desenhado em >= 20px E o rótulo PARALISIA continua visível na pílula
+    local AssetCatalog = require("src.asset_catalog")
+    local orig_badge = AssetCatalog.status_badge
+    local orig_draw_centered = AssetCatalog.draw_centered
+    local requested_badges = {}
+    local drawn_w, drawn_h = 0, 0
+    local fake_img = {}
+    AssetCatalog.status_badge = function(name)
+        requested_badges[name] = true
+        if name == "paralyzed" then return fake_img end
+        return orig_badge(name)
+    end
+    AssetCatalog.draw_centered = function(img, cx, cy, w, h, ...)
+        if img == fake_img then
+            drawn_w, drawn_h = w or 0, h or 0
+            return true
+        end
+        return orig_draw_centered(img, cx, cy, w, h, ...)
+    end
+    reset_draw_captures()
+    love.draw()
+    assert(requested_badges["paralyzed"] == true and drawn_w >= 20 and drawn_h >= 20,
+        "Entity with active paralyzed_until must draw 'paralyzed' badge at >= 20px when AssetCatalog is available")
+    assert(contains_text(captured_prints, "PARALISIA"),
+        "Entity with active paralyzed_until must keep PARALISIA banner text visible even when AssetCatalog badge is active")
+
+    AssetCatalog.status_badge = orig_badge
+    AssetCatalog.draw_centered = orig_draw_centered
+    loci.get_entities = orig_get_entities
+end
+print("  -> Passed: Slow/Paralysis CC visual feedback, floor zone rendering, and local prediction verified.")
 
 -- ============================================================================
 -- Test 13: Local Player Death Clears Velocity & Reconciliation Drift (Card #116)
@@ -1477,6 +1592,321 @@ do
     loci.get_my_entity = orig_get_my
     loci.get_entities = orig_get_ents
     print("  -> Passed: map_name sync updates ArenaMap and clamp bounds before entity clamping.")
+end
+
+-- 20. Auto-aim real reach (cone/strike) and love.draw() aim indicator geometry at entity feet
+do
+    local orig_send_action = loci.send_action
+    local orig_get_my = loci.get_my_entity
+    local orig_get_entities = loci.get_entities
+    local orig_isDown = love.keyboard.isDown
+    local orig_circle = love.graphics.circle
+    local orig_arc = love.graphics.arc
+    local orig_polygon = love.graphics.polygon
+    local orig_line = love.graphics.line
+
+    local recorded_actions = {}
+    loci.send_action = function(slot, dx, dy)
+        table.insert(recorded_actions, { slot = slot, dx = dx, dy = dy })
+    end
+
+    -- 20a: Cone auto-aim reach (healing_light / aegis_barrier): ignores ally at 36.8u, hits ally at 35.0u
+    local cleric = entity_mod.new_entity(920, "Cleric_Reach")
+    cleric.x, cleric.y = 0, 0
+    cleric.vx, cleric.vy = 0, 0
+    cleric.properties = {
+        entity_type = "player",
+        character_name = "cleric",
+        skills_list = "smite,healing_light,sacred_ground,divine_resurgence",
+        team = "1",
+        hp = "100", max_hp = "100",
+        mana = "300", max_mana = "300",
+        is_dead = false,
+    }
+    local ally_too_far = entity_mod.new_entity(921, "Ally_36_8")
+    ally_too_far.x, ally_too_far.y = 36.8, 0
+    ally_too_far.properties = { entity_type = "player", team = "1", hp = "10", max_hp = "100", is_dead = false }
+
+    local ally_in_cone = entity_mod.new_entity(922, "Ally_35_0")
+    ally_in_cone.x, ally_in_cone.y = 0, 35.0
+    ally_in_cone.properties = { entity_type = "player", team = "1", hp = "50", max_hp = "100", is_dead = false }
+
+    loci.get_my_entity = function() return cleric end
+    loci.get_entities = function() return { cleric, ally_too_far, ally_in_cone } end
+    love.keyboard.isDown = function(k) return k == "d" end -- fallback dir (1, 0)
+
+    virtual_joystick.reset()
+    virtual_joystick.update(1280, 720)
+    _G.love.timer._time = _G.love.timer._time + 20.0
+    love.update(0.016)
+    cleric.x, cleric.y = 0, 0
+    love.keypressed("j"); love.keyreleased("j")
+    assert(#recorded_actions == 1 and recorded_actions[1].slot == 2,
+        "expected 1 action on slot 2, got " .. tostring(#recorded_actions))
+    assert(math.abs(recorded_actions[1].dx) < 1e-4 and recorded_actions[1].dy > 0.99,
+        "healing_light must ignore ally at 36.8u (beyond cone range 36.0) and aim at ally at 35.0u")
+
+    -- aegis_barrier (enchanter, slot 2, ally_nearest): ignores ally at 36.8u, falls back to (1, 0)
+    local enchanter = entity_mod.new_entity(927, "Enchanter_Reach")
+    enchanter.x, enchanter.y = 0, 0
+    enchanter.vx, enchanter.vy = 0, 0
+    enchanter.properties = {
+        entity_type = "player",
+        character_name = "enchanter",
+        skills_list = "kinetic_pulse,aegis_barrier,gravity_surge,bastion_overload",
+        team = "1",
+        hp = "100", max_hp = "100",
+        mana = "300", max_mana = "300",
+        is_dead = false,
+    }
+    loci.get_my_entity = function() return enchanter end
+    loci.get_entities = function() return { enchanter, ally_too_far } end
+    _G.love.timer._time = _G.love.timer._time + 20.0
+    love.update(0.016)
+    enchanter.x, enchanter.y = 0, 0
+    love.keypressed("j"); love.keyreleased("j")
+    assert(#recorded_actions == 2 and recorded_actions[2].slot == 2,
+        "expected 2 actions after aegis_barrier, got " .. tostring(#recorded_actions))
+    assert(recorded_actions[2].dx > 0.99 and math.abs(recorded_actions[2].dy) < 1e-4,
+        "aegis_barrier must ignore ally at 36.8u (beyond cone range 36.0) and fall back to (1, 0)")
+
+    -- 20b: Fury cone auto-aim: reaches a target at 23u
+    local arya = entity_mod.new_entity(923, "Arya_Reach")
+    arya.x, arya.y = 0, 0
+    arya.vx, arya.vy = 0, 0
+    arya.properties = {
+        entity_type = "player",
+        character_name = "arya",
+        skills_list = "slash,fury_reward,whirlwind_dash,blade_throw",
+        team = "1",
+        hp = "100", max_hp = "100",
+        mana = "300", max_mana = "300",
+        is_dead = false,
+    }
+    local enemy_too_far = entity_mod.new_entity(924, "Enemy_30")
+    enemy_too_far.x, enemy_too_far.y = 30, 0
+    enemy_too_far.properties = { entity_type = "player", team = "2", hp = "100", max_hp = "100", is_dead = false }
+
+    local enemy_in_cone = entity_mod.new_entity(925, "Enemy_23")
+    enemy_in_cone.x, enemy_in_cone.y = 0, -23
+    enemy_in_cone.properties = { entity_type = "player", team = "2", hp = "100", max_hp = "100", is_dead = false }
+
+    loci.get_my_entity = function() return arya end
+    loci.get_entities = function() return { arya, enemy_too_far, enemy_in_cone } end
+    _G.love.timer._time = _G.love.timer._time + 20.0
+    love.update(0.016)
+    arya.x, arya.y = 0, 0
+    love.keypressed("j"); love.keyreleased("j")
+    assert(#recorded_actions == 3 and recorded_actions[3].slot == 2)
+    assert(math.abs(recorded_actions[3].dx) < 1e-4 and recorded_actions[3].dy < -0.99,
+        "fury_reward must ignore enemy at 30u and aim at enemy at 23u")
+
+    -- 20c: love.draw() aim indicator origin at entity feet (my_entity.y * VISUAL_SCALE) and shapes
+    local captured = { circles = {}, arcs = {}, polygons = {}, lines = {} }
+    love.graphics.circle = function(mode, x, y, r)
+        table.insert(captured.circles, { mode = mode, x = x, y = y, r = r })
+    end
+    love.graphics.arc = function(mode, arctype, x, y, r, a1, a2)
+        table.insert(captured.arcs, { mode = mode, arctype = arctype, x = x, y = y, r = r, a1 = a1, a2 = a2 })
+    end
+    love.graphics.polygon = function(mode, ...)
+        table.insert(captured.polygons, { mode = mode, args = { ... } })
+    end
+    love.graphics.line = function(x1, y1, x2, y2)
+        table.insert(captured.lines, { x1 = x1, y1 = y1, x2 = x2, y2 = y2 })
+    end
+
+    local function draw_while_holding(entity, key, x, y)
+        captured.circles, captured.arcs, captured.polygons, captured.lines = {}, {}, {}, {}
+        loci.get_my_entity = function() return entity end
+        loci.get_entities = function() return { entity } end
+        love.keyboard.isDown = function(k) return k == "d" end
+        _G.love.timer._time = _G.love.timer._time + 20.0
+        love.update(0.016)
+        entity.x, entity.y = x, y
+        love.keypressed(key)
+        love.draw()
+        love.keyreleased(key)
+    end
+
+    -- Fury uses the published angle, anchored at the caster's feet.
+    arya.properties.skill_ranges = "fury_reward=24:9:60"
+    draw_while_holding(arya, "j", 0, 20)
+    local fury_arcs = 0
+    for _, a in ipairs(captured.arcs) do
+        if a.arctype == "pie" and a.y == 160 and a.x == 0 and a.r == 192 then
+            assert(math.abs(a.a2 - a.a1 - math.rad(120)) < 1e-4)
+            fury_arcs = fury_arcs + 1
+        end
+    end
+    assert(fury_arcs == 2, "fury aim preview must fill and outline the 120-degree sector")
+
+    -- Corridor (whirlwind_dash, slot 3 / "k", aoe = 10 * 8 = 80px) -> 4 semicircles closing both ends
+    draw_while_holding(arya, "k", 0, 20)
+    local corridor_arcs = 0
+    for _, a in ipairs(captured.arcs) do
+        if math.abs(a.y - 160) < 1e-4 and math.abs(a.r - 80) < 1e-4 then
+            corridor_arcs = corridor_arcs + 1
+        end
+    end
+    assert(#captured.polygons >= 2 and corridor_arcs == 4,
+        "corridor aim preview must render closed capsule with 4 semicircles (r=80) at entity feet y=160")
+
+    -- Cone (healing_light, slot 2 / "j", range = 36 * 8 = 288px) -> 2 pie arcs (fill + outline) at feet, no tip circle (r=12)
+    draw_while_holding(cleric, "j", 0, 20)
+    local cone_pies = 0
+    for _, a in ipairs(captured.arcs) do
+        if a.arctype == "pie" and math.abs(a.y - 160) < 1e-4 and math.abs(a.r - 288) < 1e-4 then
+            cone_pies = cone_pies + 1
+        end
+    end
+    assert(cone_pies == 2, "cone aim preview must render 2 pie arcs (fill+line, r=288) at entity feet y=160")
+    for _, c in ipairs(captured.circles) do
+        assert(not (math.abs(c.y - 160) < 1e-4 and math.abs(c.r - 12) < 1e-4),
+            "cone aim preview must not draw protruding visual aoe=1.5 circle (r=12)")
+    end
+
+    -- Point with aoe == 0 (piercing_arrow, slot 2 / "j") -> no zero-radius circle, centerline at y=160
+    local archer = entity_mod.new_entity(926, "Archer_Point0")
+    archer.x, archer.y = 0, 20
+    archer.vx, archer.vy = 0, 0
+    archer.properties = {
+        entity_type = "player",
+        character_name = "archer",
+        skills_list = "quick_shot,piercing_arrow,tactical_roll,arrow_rain",
+        team = "1",
+        hp = "100", max_hp = "100",
+        mana = "300", max_mana = "300",
+        is_dead = false,
+    }
+    draw_while_holding(archer, "j", 0, 20)
+    for _, c in ipairs(captured.circles) do
+        assert(c.r > 0.5, "point skill with aoe == 0 must not draw degenerate zero-radius circle")
+    end
+    local has_point_centerline = false
+    for _, l in ipairs(captured.lines) do
+        if math.abs(l.y1 - 160) < 1e-4 and math.abs(l.y2 - 160) < 1e-4 then
+            has_point_centerline = true
+        end
+    end
+    assert(has_point_centerline, "point skill with aoe == 0 must still draw aim centerline at y=160")
+
+    loci.send_action = orig_send_action
+    loci.get_my_entity = orig_get_my
+    loci.get_entities = orig_get_entities
+    love.keyboard.isDown = orig_isDown
+    love.graphics.circle = orig_circle
+    love.graphics.arc = orig_arc
+    love.graphics.polygon = orig_polygon
+    love.graphics.line = orig_line
+    print("  -> Passed: Auto-aim real reach (cone/strike) and love.draw() aim indicator shapes verified.")
+end
+
+-- 21. Arya Fury HUD countdown pill (PC + mobile), invulnerability/Fury visuals, and trigger_ally_death dedup
+do
+    local sprite_anim = require("src.sprite_anim")
+    local orig_get_my = loci.get_my_entity
+    local orig_get_entities = loci.get_entities
+    local orig_ellipse = love.graphics.ellipse
+    local orig_trigger = sprite_anim.trigger_ally_death
+
+    local arya = entity_mod.new_entity(930, "Arya_Fury_UI")
+    arya.x, arya.y = 0, 0
+    arya.vx, arya.vy = 0, 0
+    arya.properties = {
+        entity_type = "player",
+        character_name = "arya",
+        skills_list = "slash,fury_reward,whirlwind_dash,blade_throw",
+        team = "1",
+        hp = "100", max_hp = "100",
+        mana = "300", max_mana = "300",
+        is_dead = false,
+        fury_active = "true",
+        fury_until = 280,
+        paralyzed_until = 160,
+        invulnerable_until = 160,
+    }
+
+    local captured_ellipses = {}
+    love.graphics.ellipse = function(mode, x, y, rx, ry)
+        table.insert(captured_ellipses, { mode = mode, x = x, y = y, rx = rx, ry = ry })
+    end
+
+    loci.get_my_entity = function() return arya end
+    loci.get_entities = function() return { arya } end
+    loci._last_state_tick = 100 -- 180 ticks remaining = 6.0s Fury; paralyzed & invuln active (160 > 100)
+    virtual_joystick.reset()
+    virtual_joystick.update(1280, 720)
+    _G.love.timer._time = _G.love.timer._time + 20.0
+    love.update(0.016)
+    reset_draw_captures()
+    love.draw()
+
+    -- 21a: PC hotbar mostra "6.0s" e mobile virtual_joystick recebe buff_remaining=6.0
+    assert(contains_text(captured_printf, "6.0s"), "PC hotbar must show Fury countdown pill '6.0s'")
+    assert(math.abs((virtual_joystick.get_skill_state(2).buff_remaining or 0) - 6.0) < 0.05,
+        "Mobile virtual_joystick must sync buff_remaining=6.0 for fury_reward")
+
+    -- 21b: Luto com invulnerabilidade mostra "* PARALISIA • IMUNE *" e halos no plano do chão
+    assert(contains_text(captured_prints, "PARALISIA • IMUNE"),
+        "Paralyzed + invulnerable Arya must render PARALISIA • IMUNE pill")
+    assert(#captured_ellipses >= 4, "Invulnerable + paralyzed Arya must render team shadow + ground halos")
+
+    -- 21c: Mesmo se fury_reward entrar em cooldown (ex.: 2a baixa aliada), pílula "6.0s" continua visível
+    love.keypressed("j"); love.keyreleased("j")
+    reset_draw_captures()
+    love.draw()
+    assert(contains_text(captured_printf, "6.0s"),
+        "Fury countdown pill '6.0s' must remain visible even when fury_reward is on cooldown")
+
+    -- 21d: Pós-luto (tick 180 >= 160): invulnerabilidade/paralisia encerram e Fúria mantém aura no chão
+    loci._last_state_tick = 180 -- 100 ticks remaining (~3.3s)
+    arya.properties.paralyzed_until = 0
+    arya.properties.invulnerable_until = 0
+    captured_ellipses = {}
+    love.update(0.016)
+    reset_draw_captures()
+    love.draw()
+    assert(contains_text(captured_printf, "3.3s") and contains_text(captured_prints, "3.3s"),
+        "Fury countdown must update to 3.3s on both PC hotbar and mobile button")
+    assert(not contains_text(captured_prints, "PARALISIA"), "PARALISIA must clear after grief ends")
+    assert(#captured_ellipses >= 3, "Post-grief active Fury must render Fury ground aura alongside shadow")
+
+    -- 21e: Expiração de fury_until (tick 280) limpa timer e buff_remaining
+    loci._last_state_tick = 280
+    love.update(0.016)
+    reset_draw_captures()
+    love.draw()
+    assert(not contains_text(captured_prints, "3.3s") and not contains_text(captured_prints, "0.0s"),
+        "Expired Fury must clear countdown pill")
+    assert((virtual_joystick.get_skill_state(2).buff_remaining or 0) == 0,
+        "Expired Fury must clear virtual_joystick buff_remaining")
+
+    -- 21f: trigger_ally_death dispara apenas 1x na 1a morte aliada (paralyzed_until + fury_active) e 1x na 2a morte
+    local grief_calls = 0
+    sprite_anim.trigger_ally_death = function(...)
+        grief_calls = grief_calls + 1
+        return orig_trigger(...)
+    end
+    local a2 = entity_mod.new_entity(931, "Arya_Dedup")
+    a2.properties = { entity_type = "player", character_name = "arya", dashing_until = 0, paralyzed_until = 0, fury_active = false }
+    loci._last_state_tick = 400
+    a2.properties.paralyzed_until = 490
+    loci.on_property_changed(a2, "paralyzed_until", 0, 490)
+    a2.properties.fury_active = true
+    loci.on_property_changed(a2, "fury_active", false, true)
+    assert(grief_calls == 1, "1st ally death updating paralyzed_until + fury_active must trigger grief animation once, got " .. tostring(grief_calls))
+
+    loci._last_state_tick = 450
+    a2.properties.paralyzed_until = 540
+    loci.on_property_changed(a2, "paralyzed_until", 490, 540)
+    assert(grief_calls == 2, "2nd ally death increasing paralyzed_until must re-trigger grief animation, got " .. tostring(grief_calls))
+
+    sprite_anim.trigger_ally_death = orig_trigger
+    love.graphics.ellipse = orig_ellipse
+    loci.get_my_entity = orig_get_my
+    loci.get_entities = orig_get_entities
+    print("  -> Passed: Fury HUD countdown pill, invulnerability/Fury visuals, and grief dedup verified.")
 end
 
 print("\n>>> ALL CLIENT INTEGRATION TESTS PASSED SUCCESSFULLY! <<<")
