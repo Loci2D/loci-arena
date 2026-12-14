@@ -30,6 +30,7 @@ UNIT_SUITES=(
     "tests/test_crates.lua"
     "tests/test_bush_stealth.lua"
     "tests/test_map_quake.lua"
+    "tests/test_collider_debug.lua"
 )
 
 SDK_SUITES=(

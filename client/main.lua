@@ -40,6 +40,7 @@ local BushStealth = require("src.bush_stealth")
 local MapView = require("src.map.view")
 local MapFx = require("src.map_fx")
 local MapQuake = require("src.map_quake")
+local ColliderDebug = require("src.collider_debug")
 local BASE_GAME_WIDTH, BASE_GAME_HEIGHT = 1280, 720
 local GAME_WIDTH, GAME_HEIGHT = BASE_GAME_WIDTH, BASE_GAME_HEIGHT
 local safe_insets = { left = 0, top = 0, right = 0, bottom = 0 }
@@ -67,6 +68,8 @@ local movement_sync = MovementSync.new()
 local rejection_msg = ""
 local rejection_timer = 0
 local show_debug_overlay = false
+-- LOCI_DEBUG_COLLIDERS=1 liga o overlay de colisores (F7) já na partida
+local show_collider_overlay = os.getenv("LOCI_DEBUG_COLLIDERS") == "1"
 local show_character_sheet = false
 local show_touch_controls = true
 
@@ -1687,6 +1690,11 @@ function love.keypressed(key)
         -- Alternar perda de pacotes simulada (0% -> 10% -> 25% -> 0%)
         local next_loss = cycle_netcode_preset("simulate_packet_loss", PACKET_LOSS_PRESETS)
         print(string.format("[Client] Perda simulada ajustada para: %d%%", math.floor(next_loss * 100 + 0.5)))
+    elseif key == "f7" then
+        -- Alternar overlay de diagnóstico de colisores (muros/caixas, raios e
+        -- divergência predito vs. snapshot), desenhado por cima da arte do mapa
+        show_collider_overlay = not show_collider_overlay
+        print("[Client] Overlay de colisores: " .. (show_collider_overlay and "ON" or "OFF"))
     elseif key == "c" then
         show_character_sheet = not show_character_sheet
     elseif key == "t" or key == "f1" then
@@ -2352,6 +2360,12 @@ function love.draw()
     -- Draw floating damage numbers (renderizado sobre os personagens)
     VfxSystem.draw_floating_damage()
 
+    -- Overlay de diagnóstico de colisores (F7): por cima da arte do cenário,
+    -- dentro da mesma transformação de câmera do mundo
+    if show_collider_overlay then
+        draw_collider_debug(entities, my_entity)
+    end
+
     love.graphics.pop()
 
     -- 2. HUD & UI Layer
@@ -2518,6 +2532,20 @@ function draw_arena_obstacles()
         end
     end
     love.graphics.setLineWidth(1)
+end
+
+-- Overlay de colisores do F7 (src/collider_debug.lua): obstáculos replicados,
+-- colisor físico e distância de bloqueio dos jogadores e divergência local.
+function draw_collider_debug(entities, my_entity)
+    ColliderDebug.draw({
+        obstacles = (loci.get_obstacles and loci.get_obstacles()) or nil,
+        entities = entities,
+        my_entity = my_entity,
+        scale = VISUAL_SCALE,
+        font = font_hud_small,
+        is_player = is_alive_player,
+        is_projectile = VfxSystem.is_projectile_entity,
+    })
 end
 
 local TEAM_SHADOW_COLORS = {
