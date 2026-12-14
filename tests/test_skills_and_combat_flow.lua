@@ -664,6 +664,60 @@ run_test("fury_reward enforces ally lock in team games, unlocks in 1v1, and forc
     end)
 end)
 
+run_test("fury_reward cone hitbox: frontal sector hits, behind/beyond/edge misses", function()
+    local env = make_server_env(false)
+    local CF = env.CharacterFactory
+
+    -- Sem aliados no time -> habilidade desbloqueada mesmo sem fury_active
+    env.spawn_entity(1, "arya", "1", 0, 0)
+
+    local expected_crit_dmg = 750 * (100 / 180) * 2.25
+
+    -- Um único cast com mira +X (1,0) cobre todos os casos angulares/espaciais
+    local no_regen = function(e) e.props.hp_regen = "0" end
+    local e_front   = env.spawn_entity(10, "default", "2", 20, 0)    -- dentro do cone
+    local e_edge_in = env.spawn_entity(11, "default", "2", 15, 20)   -- ~53°: dentro (folga do corpo)
+    local e_edge_out= env.spawn_entity(12, "default", "2", 8, 20)    -- ~68°: fora do semi-ângulo+folga
+    local e_behind  = env.spawn_entity(13, "default", "2", -20, 0)   -- atrás: fora
+    local e_beyond  = env.spawn_entity(14, "default", "2", 30, 0)    -- além do alcance: fora
+    local e_side    = env.spawn_entity(15, "default", "2", 0, 3)     -- colado na lateral: dentro
+    local e_back    = env.spawn_entity(16, "default", "2", -3, 0)    -- colado atrás: fora
+    for _, e in ipairs({ e_front, e_edge_in, e_edge_out, e_behind, e_beyond, e_side, e_back }) do
+        no_regen(e)
+    end
+
+    local a = math.rad(64)
+    no_regen(env.spawn_entity(18, "default", "2", 25.9 * math.cos(a), 25.9 * math.sin(a)))
+    no_regen(env.spawn_entity(19, "default", "2", 26, 0))
+
+    CF.update_tick(1000)
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "fury_reward", 1, 0) == true)
+    end)
+
+    local function hp(id) return tonumber(env.entities[id].props.hp) end
+    assert_near(hp(10), 5000 - expected_crit_dmg, 1e-4, "inimigo frontal dentro do alcance deve apanhar")
+    assert_near(hp(11), 5000 - expected_crit_dmg, 1e-4, "inimigo na borda interna do cone deve apanhar")
+    assert_near(hp(15), 5000 - expected_crit_dmg, 1e-4, "inimigo colado na lateral deve apanhar (contato)")
+    assert_near(hp(12), 5000, 1e-4, "inimigo fora do semi-ângulo não deve apanhar")
+    assert_near(hp(13), 5000, 1e-4, "inimigo atrás não deve apanhar")
+    assert_near(hp(14), 5000, 1e-4, "inimigo além do alcance não deve apanhar")
+    assert_near(hp(18), 5000, 1e-4, "corpo fora da ponta deve escapar")
+    assert_near(hp(19), 5000 - expected_crit_dmg, 1e-4, "contato tangente ao arco deve acertar")
+    assert_near(hp(16), 5000, 1e-4, "inimigo colado atrás não deve apanhar")
+
+    -- Cast seguinte mirado em +Y (0,1): o inimigo ao norte apanha e o a leste (90°) erra
+    local e_north = env.spawn_entity(17, "default", "2", 0, 20)
+    no_regen(e_north)
+    local east_hp_before = hp(10)
+    CF.update_tick(1200) -- passa o cooldown de 150 ticks
+    with_fixed_random(0.99, function()
+        assert(CF.execute_skill(1, "fury_reward", 0, 1) == true)
+    end)
+    assert_near(hp(17), 5000 - expected_crit_dmg, 1e-4, "inimigo na nova direção da mira deve apanhar")
+    assert_near(hp(10), east_hp_before, 1e-4, "inimigo a 90° da mira não deve apanhar")
+end)
+
 run_test("shield and whirlwind_dash apply defensive shield and AoE physical damage", function()
     local env = make_server_env(false)
     local CF = env.CharacterFactory
@@ -860,6 +914,10 @@ run_test("server publishes skill_ranges from data/skills and the client defaults
                 assert(published[skill_name], char_name .. " must publish skill_ranges for " .. skill_name)
                 assert_near(published[skill_name].range, data.range, 1e-3, skill_name .. " published range")
                 assert_near(published[skill_name].aoe, data.aoe_radius, 1e-3, skill_name .. " published aoe")
+                if data.cone_half_angle_deg then
+                    assert_near(published[skill_name].half_angle_deg, data.cone_half_angle_deg, 1e-3,
+                        skill_name .. " published cone half-angle")
+                end
             end
         end
     end
@@ -888,7 +946,7 @@ run_test("server publishes skill_ranges from data/skills and the client defaults
     -- no cliente precisam refletir a hitbox real implementada em data/skills/*.lua.
     assert(SkillRanges.aim_shape("slash") == "strike", "slash must be a strike (hit test só em frações do range)")
     assert(SkillRanges.aim_shape("heavy_strike") == "strike", "heavy_strike must be a strike (hit test só em frações do range)")
-    assert(SkillRanges.aim_shape("fury_reward") == "strike", "fury_reward must be a strike (hit test só em frações do range)")
+    assert(SkillRanges.aim_shape("fury_reward") == "cone", "fury_reward must use its full sector")
     assert(SkillRanges.aim_shape("whirlwind_dash") == "corridor", "whirlwind_dash must be a corridor (dano ao longo do percurso)")
     assert(SkillRanges.aim_shape("shield_bash") == "corridor", "shield_bash must be a corridor (dano ao longo do percurso)")
     assert(SkillRanges.aim_shape("healing_light") == "cone", "healing_light must be a cone (hit test em setor angular)")
@@ -899,7 +957,7 @@ run_test("server publishes skill_ranges from data/skills and the client defaults
     -- aim_reach: alcance real de acerto usado pelo auto-aim
     assert_near(SkillRanges.aim_reach("slash"), 16.0 * 0.5 + 7.0, 1e-6, "slash real reach = 0.5*range + aoe")
     assert_near(SkillRanges.aim_reach("heavy_strike"), 16.0 * 0.5 + 7.0, 1e-6, "heavy_strike real reach = 0.5*range + aoe")
-    assert_near(SkillRanges.aim_reach("fury_reward"), 24.0 * 0.5 + 9.0, 1e-6, "fury_reward real reach = 0.5*range + aoe")
+    assert_near(SkillRanges.aim_reach("fury_reward"), 24.0, 1e-6, "fury_reward cone reaches the full range")
     assert_near(SkillRanges.aim_reach("whirlwind_dash"), 40.0 + 10.0, 1e-6, "corridor reach = range + aoe")
     assert_near(SkillRanges.aim_reach("healing_light"), 36.0, 1e-6, "cone reach = range (sem somar aoe visual)")
     assert_near(SkillRanges.aim_reach("aegis_barrier"), 36.0, 1e-6, "cone reach = range (sem somar aoe visual)")

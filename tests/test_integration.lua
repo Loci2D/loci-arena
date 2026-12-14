@@ -1670,7 +1670,7 @@ do
     assert(recorded_actions[2].dx > 0.99 and math.abs(recorded_actions[2].dy) < 1e-4,
         "aegis_barrier must ignore ally at 36.8u (beyond cone range 36.0) and fall back to (1, 0)")
 
-    -- 20b: Strike auto-aim reach (fury_reward): ignores enemy at 22.5u, hits enemy at 20.0u
+    -- 20b: Fury cone auto-aim: reaches a target at 23u
     local arya = entity_mod.new_entity(923, "Arya_Reach")
     arya.x, arya.y = 0, 0
     arya.vx, arya.vy = 0, 0
@@ -1683,23 +1683,23 @@ do
         mana = "300", max_mana = "300",
         is_dead = false,
     }
-    local enemy_too_far = entity_mod.new_entity(924, "Enemy_22_5")
-    enemy_too_far.x, enemy_too_far.y = 22.5, 0
+    local enemy_too_far = entity_mod.new_entity(924, "Enemy_30")
+    enemy_too_far.x, enemy_too_far.y = 30, 0
     enemy_too_far.properties = { entity_type = "player", team = "2", hp = "100", max_hp = "100", is_dead = false }
 
-    local enemy_in_strike = entity_mod.new_entity(925, "Enemy_20_0")
-    enemy_in_strike.x, enemy_in_strike.y = 0, -20.0
-    enemy_in_strike.properties = { entity_type = "player", team = "2", hp = "100", max_hp = "100", is_dead = false }
+    local enemy_in_cone = entity_mod.new_entity(925, "Enemy_23")
+    enemy_in_cone.x, enemy_in_cone.y = 0, -23
+    enemy_in_cone.properties = { entity_type = "player", team = "2", hp = "100", max_hp = "100", is_dead = false }
 
     loci.get_my_entity = function() return arya end
-    loci.get_entities = function() return { arya, enemy_too_far, enemy_in_strike } end
+    loci.get_entities = function() return { arya, enemy_too_far, enemy_in_cone } end
     _G.love.timer._time = _G.love.timer._time + 20.0
     love.update(0.016)
     arya.x, arya.y = 0, 0
     love.keypressed("j"); love.keyreleased("j")
     assert(#recorded_actions == 3 and recorded_actions[3].slot == 2)
     assert(math.abs(recorded_actions[3].dx) < 1e-4 and recorded_actions[3].dy < -0.99,
-        "fury_reward must ignore enemy at 22.5u (beyond strike reach 21.0) and aim at enemy at 20.0u")
+        "fury_reward must ignore enemy at 30u and aim at enemy at 23u")
 
     -- 20c: love.draw() aim indicator origin at entity feet (my_entity.y * VISUAL_SCALE) and shapes
     local captured = { circles = {}, arcs = {}, polygons = {}, lines = {} }
@@ -1729,16 +1729,17 @@ do
         love.keyreleased(key)
     end
 
-    -- Strike (fury_reward, slot 2 / "j", aoe = 9 * VISUAL_SCALE(8) = 72px) at feet (0, 20 * 8 = 160) -> 4 semicircles closing both ends
+    -- Fury uses the published angle, anchored at the caster's feet.
+    arya.properties.skill_ranges = "fury_reward=24:9:60"
     draw_while_holding(arya, "j", 0, 20)
-    local strike_arcs = 0
+    local fury_arcs = 0
     for _, a in ipairs(captured.arcs) do
-        if math.abs(a.y - 160) < 1e-4 and math.abs(a.r - 72) < 1e-4 then
-            strike_arcs = strike_arcs + 1
+        if a.arctype == "pie" and a.y == 160 and a.x == 0 and a.r == 192 then
+            assert(math.abs(a.a2 - a.a1 - math.rad(120)) < 1e-4)
+            fury_arcs = fury_arcs + 1
         end
     end
-    assert(#captured.polygons >= 2 and strike_arcs == 4,
-        "strike aim preview must render closed capsule with 4 semicircles (r=72) at entity feet y=160")
+    assert(fury_arcs == 2, "fury aim preview must fill and outline the 120-degree sector")
 
     -- Corridor (whirlwind_dash, slot 3 / "k", aoe = 10 * 8 = 80px) -> 4 semicircles closing both ends
     draw_while_holding(arya, "k", 0, 20)

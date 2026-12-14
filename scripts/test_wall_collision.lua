@@ -674,7 +674,9 @@ local function create_client_harness()
             end,
             ellipse = function() end,
             polygon = function() end,
-            arc = function() end,
+            arc = function(mode, arctype, x, y, r, a1, a2)
+                table.insert(drawn_ops, { kind = "arc", mode = mode, arctype = arctype, x = x, y = y, r = r, a1 = a1, a2 = a2 })
+            end,
             print = function() end,
             printf = function() end,
             push = function() end,
@@ -963,30 +965,57 @@ do
     })
     local me = c.loci.get_my_entity()
 
-    local function circle_ops(mode)
-        local found = {}
-        for _, op in ipairs(c.drawn_ops) do
-            if op.kind == "circle" and op.mode == mode then table.insert(found, op) end
-        end
-        return found
-    end
-
-    -- Fury Reward (habilidade 2, lifetime 0.35s): em inv_prog = 0.8 a onda de choque fica em
-    -- 0.5 * range a frente (ponto focal do servidor) com raio aoe * (0.5 + 0.5 * 0.8)
+    -- Fury Reward (habilidade 2, lifetime 0.35s): hitbox em leque — o VFX é um setor
+    -- cônico que já alcançou o raio total em inv_prog = 0.8.
     c.loci.on_action_cast(me, 2, 1, 0)
     c.advance_time(0.28)
     love.update(0.28)
     for i = #c.drawn_ops, 1, -1 do c.drawn_ops[i] = nil end
     love.draw()
-    local fury_r = FURY_DATA.aoe_radius * 8.0 * (0.5 + 0.5 * 0.8)
+    local fury_r = FURY_DATA.range * 8.0
+    local fury_half = math.rad(FURY_DATA.cone_half_angle_deg or 60)
     local fury_found = false
-    for _, op in ipairs(circle_ops("line")) do
-        if math.abs(op.r - fury_r) < 0.05 then
+    for _, op in ipairs(c.drawn_ops) do
+        if op.kind == "arc" and op.arctype == "pie" and math.abs(op.r - fury_r) < 0.05 then
             fury_found = true
-            assert_near(op.x, FURY_DATA.range * 0.5 * 8.0, 1e-2, "Fury VFX focal point is 0.5 * server range ahead")
+            assert_near(op.x, 0.0, 1e-2, "Fury VFX cone starts at the caster")
+            assert_near(op.y, 0.0, 1e-2, "Fury VFX cone starts at the caster ground plane")
+            assert_near(op.a1, -fury_half, 1e-2, "Fury VFX cone lower bound matches server half-angle")
+            assert_near(op.a2, fury_half, 1e-2, "Fury VFX cone upper bound matches server half-angle")
         end
     end
-    assert(fury_found, "Expected fury_reward shockwave circle sized by the server aoe_radius")
+    assert(fury_found, "Expected fury_reward cone sector VFX sized by the server range and half-angle")
+
+    local asset_catalog = require("src.asset_catalog")
+    local original_vfx = asset_catalog.vfx
+    local texture, mesh, vertices = {}, {}, nil
+    asset_catalog.vfx = function(category, id)
+        assert(category == "impacts" and id == "fury_reward_burst")
+        return texture
+    end
+    love.graphics.newMesh = function(points, mode)
+        assert(mode == "fan")
+        vertices = points
+        return mesh
+    end
+    mesh.setTexture = function(_, image) assert(image == texture) end
+    local drew_wave = false
+    love.graphics.draw = function(obj, x, y, angle, sx, sy)
+        assert(obj == mesh and x == 16 and y == 32)
+        assert_near(angle, math.pi / 2, 1e-6, "texture rotates with aim")
+        assert_near(sx, fury_r, 1e-6, "textured wave reaches full range before fading")
+        assert(sx == sy and vertices[1][1] == 0 and vertices[1][2] == 0)
+        local tip = vertices[2 + (#vertices - 2) / 2]
+        assert_near(tip[1], 1, 1e-6, "mesh front reaches the sector tip")
+        assert_near(tip[3], 107 / 128, 1e-6, "tip samples the visible front of the texture")
+        drew_wave = true
+    end
+    require("src.vfx_system").draw_procedural_skill_fx({
+        x = 2, y = 4, dir_x = 0, dir_y = 1, skill_name = "fury_reward",
+        lifetime = 0.07, max_lifetime = 0.35,
+    })
+    assert(drew_wave, "expected textured fury wave")
+    asset_catalog.vfx = original_vfx
 
     -- Blade Throw (habilidade 4, lifetime 0.60s): em inv_prog = 0.8 a lamina chegou ao alcance maximo
     -- e o choque do Stun tem raio aoe * (0.8 - 0.45) / 0.55
@@ -1009,7 +1038,7 @@ do
         end
     end
     assert(blade_found, "Expected blade_throw stun shockwave sized by the server aoe_radius")
-    print("  OK fury_reward and blade_throw VFX follow the server range and aoe_radius")
+    print("  OK fury_reward cone VFX and blade_throw VFX follow the server range/aoe/half-angle")
 end
 
 -- Client Test F5: Inward reconciliation error preserved while pushing against wall (review item 1)

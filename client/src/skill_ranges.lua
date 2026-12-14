@@ -2,8 +2,10 @@
 --
 -- O servidor é a fonte da verdade: ele publica a propriedade de entidade `skill_ranges`
 -- (formato "slash=16:7,fireball=64:9", ou seja, "<skill>=<alcance>:<raio da AoE>") junto de
--- `skills_list`. Este módulo interpreta essa propriedade para o indicador de mira e o VFX
--- acompanharem exatamente o que o servidor calcula.
+-- `skills_list`. Habilidades com hitbox em leque publicam um terceiro campo opcional com o
+-- semi-ângulo do cone em graus ("fury_reward=24:9:60"). Este módulo interpreta essa
+-- propriedade para o indicador de mira e o VFX acompanharem exatamente o que o servidor
+-- calcula.
 --
 -- Enquanto a propriedade não chegou (ou se o servidor for mais antigo), valem os DEFAULTS
 -- abaixo. Um teste (tests/test_skills_and_combat_flow.lua) garante que eles nunca divergem
@@ -16,7 +18,7 @@ local SkillRanges = {}
 SkillRanges.DEFAULTS = {
     slash          = { range = 16.0, aoe = 7.0 },
     heavy_strike   = { range = 16.0, aoe = 7.0 },
-    fury_reward    = { range = 24.0, aoe = 9.0 },
+    fury_reward    = { range = 24.0, aoe = 9.0, half_angle_deg = 60 },
     whirlwind_dash = { range = 40.0, aoe = 10.0 },
     blade_throw    = { range = 56.0, aoe = 8.0 },
     fireball       = { range = 64.0, aoe = 9.0 },
@@ -114,13 +116,13 @@ SkillRanges.AIM_MODES = {
 --                (dash/avanço que amostra inimigos no caminho: whirlwind_dash,
 --                shield_bash — ver os loops `while d < skill_data.range` no servidor)
 --   "strike"   : golpe corpo a corpo que só faz hit test em frações do `range`
---                declarado (ver STRIKE_OFFSETS; ex.: fury_reward testa 0.2 e 0.5)
+--                declarado (ver STRIKE_OFFSETS)
 --   "cone"     : setor cônico originado no jogador até `range`, com abertura
---                definida pelo dot-product mínimo em CONE_DOTS (ex.: healing_light, aegis_barrier)
+--                definida pelo ângulo publicado ou pelo dot-product mínimo em CONE_DOTS (ex.: healing_light, aegis_barrier)
 SkillRanges.AIM_SHAPES = {
     slash            = "strike",
     heavy_strike     = "strike",
-    fury_reward      = "strike",
+    fury_reward      = "cone",
     whirlwind_dash   = "corridor",
     shield_bash      = "corridor",
     healing_light    = "cone",
@@ -130,10 +132,10 @@ SkillRanges.AIM_SHAPES = {
 -- Frações do `range` em que as skills "strike" fazem hit test no servidor
 -- (espelha os test_points de server/scripts/default_arena/data/skills/*.lua;
 -- o teste anti-deriva garante que não divergem de `strike_offsets` no data file).
+local LEGACY_FURY_OFFSETS = { 0.2, 0.5 }
 SkillRanges.STRIKE_OFFSETS = {
     slash        = { 0.25, 0.5 },
     heavy_strike = { 0.25, 0.5 },
-    fury_reward  = { 0.2, 0.5 },
 }
 
 -- Produto escalar mínimo (cos do semi-ângulo) para skills em cone no servidor
@@ -258,6 +260,8 @@ end
 function SkillRanges.aim_shape(skill_name)
     if not skill_name then return "point" end
     local key = string.lower(tostring(skill_name))
+    -- Servidores anteriores ao cone publicam fury_reward com dois campos.
+    if key == "fury_reward" and not SkillRanges.half_angle(key) then return "strike" end
     return SkillRanges.AIM_SHAPES[key] or "point"
 end
 
@@ -266,6 +270,7 @@ end
 function SkillRanges.strike_offsets(skill_name)
     if not skill_name then return nil end
     local key = string.lower(tostring(skill_name))
+    if key == "fury_reward" and not SkillRanges.half_angle(key) then return LEGACY_FURY_OFFSETS end
     return SkillRanges.STRIKE_OFFSETS[key]
 end
 
@@ -288,18 +293,28 @@ local published = {}
 local last_raw = nil
 
 --- Interpreta "slash=16:7,fireball=64:9" em { slash = {range=16, aoe=7}, ... }.
---- Entradas malformadas (sem "=", sem ":", não numéricas ou negativas) são descartadas.
+--- Um terceiro campo numérico opcional é o semi-ângulo do cone em graus
+--- ("fury_reward=24:9:60" -> half_angle_deg = 60). Entradas malformadas (sem "=",
+--- sem ":", campos não numéricos ou negativos) são descartadas.
 function SkillRanges.parse(raw)
     local result = {}
     if type(raw) ~= "string" or raw == "" then
         return result
     end
     for entry in string.gmatch(raw, "[^,]+") do
-        local name, range_str, aoe_str = string.match(entry, "^%s*([%w_]+)%s*=%s*([%d%.]+)%s*:%s*([%d%.]+)%s*$")
-        local range = tonumber(range_str)
-        local aoe = tonumber(aoe_str)
-        if name and range and aoe then
-            result[string.lower(name)] = { range = range, aoe = aoe }
+        local name, rest = string.match(entry, "^%s*([%w_]+)%s*=%s*(.-)%s*$")
+        if name and rest then
+            local fields = {}
+            for field in string.gmatch(rest .. ":", "([^:]*):") do
+                fields[#fields + 1] = field
+            end
+            local range = tonumber(fields[1])
+            local aoe = tonumber(fields[2])
+            local half_angle = tonumber(fields[3])
+            if #fields <= 3 and range and aoe and range >= 0 and aoe >= 0
+                and (fields[3] == nil or (half_angle and half_angle > 0 and half_angle < 180)) then
+                result[string.lower(name)] = { range = range, aoe = aoe, half_angle_deg = half_angle }
+            end
         end
     end
     return result
@@ -340,6 +355,13 @@ end
 function SkillRanges.aoe(skill_name, fallback)
     local entry = lookup(skill_name)
     return entry and entry.aoe or fallback
+end
+
+--- Semi-ângulo do cone de corte em radianos (ou `nil` se a habilidade não é em leque).
+function SkillRanges.half_angle(skill_name)
+    local entry = lookup(skill_name)
+    local deg = entry and entry.half_angle_deg
+    return deg and math.rad(deg) or nil
 end
 
 --- Alcance máximo em que a habilidade pode efetivamente acertar (unidades do mundo):

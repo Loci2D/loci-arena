@@ -477,6 +477,27 @@ local function draw_vfx_sprite(subcat, id, x, y, target_w, target_h, angle, alph
     return ok
 end
 
+-- A textura de 128px tem a frente da onda em (107, 64) e o centro do arco
+-- perto de (44, 64). O leque limita os texels à mesma abertura usada na mira.
+local fury_mesh, fury_mesh_image, fury_mesh_half
+local function draw_fury_wave(image, x, y, angle, half, radius, alpha)
+    if image ~= fury_mesh_image or half ~= fury_mesh_half then
+        local pivot_u, tip_u = 44 / 128, 107 / 128
+        local vertices = { { 0, 0, pivot_u, 0.5 } }
+        for i = 0, 32 do
+            local a = -half + 2 * half * i / 32
+            local dx, dy = math.cos(a), math.sin(a)
+            vertices[#vertices + 1] = { dx, dy, pivot_u + dx * (tip_u - pivot_u), 0.5 + dy * 0.48 }
+        end
+        fury_mesh = love.graphics.newMesh(vertices, "fan", "static")
+        fury_mesh:setTexture(image)
+        fury_mesh_image, fury_mesh_half = image, half
+    end
+    love.graphics.setColor(1, 1, 1, alpha)
+    love.graphics.draw(fury_mesh, x, y, angle, radius, radius)
+    love.graphics.setColor(1, 1, 1, 1)
+end
+
 local function draw_vfx_ellipse(subcat, id, x, y, width_px, alpha, r, g, b)
     if not AssetCatalog then return false end
     local img = AssetCatalog.vfx(subcat, id)
@@ -629,20 +650,35 @@ function VfxSystem.draw_procedural_skill_fx(fx)
         love.graphics.setLineWidth(8)
         love.graphics.arc("line", "open", fx_start_x, fx_start_y, radius * 0.85, angle - 0.6, angle + 0.6)
     elseif skill_name == "fury_reward" then
-        local hit_dist = range_px * 0.5
-        local hit_x = fx_start_x + fx.dir_x * hit_dist
-        local hit_y = fx_start_y + fx.dir_y * hit_dist
+        -- Arco de corte em leque: a onda parte do conjurador e cobre o setor
+        -- cônico real da hitbox (mesmo semi-ângulo do indicador de mira).
         local angle = math.atan2(fx.dir_y or 0, fx.dir_x or 1)
-        local sprite_sz = math.max(64, math.max(aoe_px * 2.1, range_px * 1.1) * (0.75 + 0.4 * inv_prog))
-        if draw_vfx_sprite("impacts", "fury_reward_burst", hit_x, hit_y, sprite_sz, sprite_sz, angle, progress) then
+        local ground_y = (fx.y or 0) * scale
+        local half = SkillRanges.half_angle(skill_name)
+        if not half then
+            -- Servidor legado com impacto em dois pontos de amostragem.
+            local dist = range_px * 0.5
+            local hit_x = fx_start_x + math.cos(angle) * dist
+            local hit_y = ground_y + math.sin(angle) * dist
+            local size = aoe_px * 2
+            if not draw_vfx_sprite("impacts", "fury_reward_burst", hit_x, hit_y, size, size, angle, progress) then
+                love.graphics.setColor(1, 0.25, 0.25, progress)
+                love.graphics.circle("line", hit_x, hit_y, aoe_px)
+            end
             return
         end
-        local r = aoe_px * (0.5 + 0.5 * inv_prog)
-        love.graphics.setColor(1.0, 0.2, 0.2, progress * 0.85)
+        -- Chega à borda antes do fade terminar, inclusive com a textura carregada.
+        local burst_r = range_px * (0.55 + 0.45 * math.min(1, inv_prog / 0.65))
+        local image = AssetCatalog and AssetCatalog.vfx("impacts", "fury_reward_burst")
+        if image then
+            draw_fury_wave(image, fx_start_x, ground_y, angle, half, burst_r, progress)
+            return
+        end
+        love.graphics.setColor(1.0, 0.25, 0.25, progress * 0.5)
+        love.graphics.arc("fill", "pie", fx_start_x, ground_y, burst_r, angle - half, angle + half)
+        love.graphics.setColor(1.0, 0.45, 0.1, progress * 0.85)
         love.graphics.setLineWidth(3)
-        love.graphics.circle("line", hit_x, hit_y, r)
-        love.graphics.setColor(1.0, 0.5, 0.1, progress * 0.4)
-        love.graphics.circle("fill", hit_x, hit_y, r * 0.6)
+        love.graphics.arc("line", "open", fx_start_x, ground_y, burst_r, angle - half * 0.7, angle + half * 0.7)
     elseif skill_name == "whirlwind_dash" then
         local dash_world_dist = SkillRanges.range("whirlwind_dash", 0) * inv_prog
         local raw_wx = (fx.x or 0) + (fx.dir_x or 0) * dash_world_dist

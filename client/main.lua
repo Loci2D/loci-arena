@@ -2270,8 +2270,7 @@ function love.draw()
                     local tip_y = player_y + aim_dy * seg_far
 
                     if aim_shape == "cone" and aim_length > 0 then
-                        local cone_dot = SkillRanges.cone_dot(aim_skill) or 0.2
-                        local half_angle = math.acos(math.max(-1, math.min(1, cone_dot)))
+                        local half_angle = SkillRanges.half_angle(aim_skill) or math.acos(SkillRanges.cone_dot(aim_skill))
                         local angle = math.atan2(aim_dy, aim_dx)
                         love.graphics.setColor(cr, cg, cb, is_cancelled and 0.16 or 0.24)
                         love.graphics.arc("fill", "pie", player_x, player_y, aim_length, angle - half_angle, angle + half_angle)
