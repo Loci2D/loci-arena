@@ -1687,4 +1687,42 @@ run_test("SkillRanges aim geometry (aim_shape, strike_offsets, cone_dot, aim_rea
     SkillRanges.reset()
 end)
 
+run_test("MovementSync blocks dead input via ent:get('is_dead') and resyncs on respawn", function()
+    local MovementSync = require("src.movement_sync")
+    local sync = MovementSync.new()
+    local sent = {}
+    local loci_api = {
+        send_move = function(dx, dy)
+            table.insert(sent, { dx = dx, dy = dy })
+        end
+    }
+
+    local props = { is_dead = "true" }
+    local ent = {
+        id = 1,
+        get = function(_, k) return props[k] end,
+    }
+
+    assert(MovementSync.is_entity_incapacitated(ent, 10) == true, "ent:get('is_dead') == 'true' must incapacitate")
+    assert(sync:step(ent, 1, 0, 10, 1.0, loci_api) == false, "dead player must not send move intent")
+    assert(#sent == 0, "no move intent should be emitted while dead")
+
+    -- Respawn: is_dead volta para "false" e movimento volta a ser enviado via resync
+    props.is_dead = "false"
+    assert(MovementSync.is_entity_incapacitated(ent, 11) == false, "revived entity must not be incapacitated")
+    assert(sync:step(ent, 1, 0, 11, 1.1, loci_api) == true, "respawn must resync held move intent")
+    assert(#sent == 1 and sent[1].dx == 1 and sent[1].dy == 0)
+end)
+
+run_test("ProceduralAnim.update_walk preserves facing when is_moving is false (dead body)", function()
+    local ProceduralAnim = require("src.procedural_anim")
+    ProceduralAnim.clear_state("dead_test")
+
+    ProceduralAnim.set_facing_vector("dead_test", 1, 0)
+    local st = ProceduralAnim.update_walk(0.016, "dead_test", false, -5, 0)
+    assert(st.direction == "east", "dead entity must keep east facing despite residual negative vx")
+    assert(st.facing == 1, "dead entity facing sign must remain unchanged")
+    ProceduralAnim.clear_state("dead_test")
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

@@ -821,9 +821,17 @@ local function return_to_connect_screen(status_msg, is_error)
     ConnectScreen.set_status(status_msg or "", is_error == true, false)
 end
 
+local function is_entity_dead(ent)
+    if not ent then return false end
+    local raw = (ent.get and ent:get("is_dead"))
+        or ent.is_dead
+        or (ent.properties and ent.properties["is_dead"])
+    return raw == true or raw == "true" or raw == 1 or raw == "1"
+end
+
 local function request_swap_hero()
     local me = loci.get_my_entity()
-    local is_dead = me and (me.is_dead or (me.properties and me.properties["is_dead"] == "true"))
+    local is_dead = is_entity_dead(me)
     if is_dead then
         print("[Client] Não é possível trocar de personagem enquanto estiver morto")
         return
@@ -1241,12 +1249,19 @@ end
 
 local function update_movement(my_entity)
     local dx, dy = read_move_input()
-    update_last_move_dir(dx, dy)
-    if my_entity and (math.abs(dx) >= 0.1 or math.abs(dy) >= 0.1) then
-        procedural_anim.set_facing_vector(my_entity.id, dx, dy)
-    end
     local cur_tick = tonumber(loci._last_state_tick) or 0
     local now = (love.timer and love.timer.getTime and love.timer.getTime()) or os.clock()
+    -- Morto (tela de morte até o respawn): ignora o input de movimento — não vira
+    -- o sprite, não atualiza a direção de mira e não envia intenção ao servidor.
+    if is_entity_dead(my_entity) then
+        dx, dy = 0, 0
+    else
+        update_last_move_dir(dx, dy)
+        if my_entity and (math.abs(dx) >= 0.1 or math.abs(dy) >= 0.1) then
+            procedural_anim.set_facing_vector(my_entity.id, dx, dy)
+        end
+    end
+
     local vx, vy = my_entity and my_entity.vx, my_entity and my_entity.vy
     if movement_sync:step(my_entity, dx, dy, cur_tick, now, loci) and my_entity then
         -- Mantém paridade imediata de velocidade local com cast lock e slow no frame de envio
@@ -1489,7 +1504,7 @@ function love.update(dt)
         sync_virtual_joystick_slots(my_entity, now)
 
         -- Processar habilidades dos botões virtuais (slots 1 a 4)
-        local is_dead = my_entity.is_dead or (my_entity.properties and my_entity.properties["is_dead"] == "true")
+        local is_dead = is_entity_dead(my_entity)
         if is_dead then
             clear_keyboard_aim()
         end
@@ -1587,9 +1602,9 @@ function love.update(dt)
         if speed > 0.05 then
             is_moving = true
         end
-        local p_state = procedural_anim.update_walk(dt, ent.id, is_moving, vx, vy)
         local char_name = ent.character_name or (ent.properties and ent.properties["character_name"]) or ""
-        local is_dead = ent.is_dead or (ent.properties and ent.properties["is_dead"] == "true")
+        local is_dead = is_entity_dead(ent)
+        local p_state = procedural_anim.update_walk(dt, ent.id, is_moving and not is_dead, vx, vy)
         sprite_anim.update(dt, ent.id, {
             character_name = char_name,
             direction = p_state and p_state.direction or "south",
@@ -1649,7 +1664,7 @@ end
 
 local function cast_ability_in_facing_direction(slot)
     local me = loci.get_my_entity()
-    local is_dead = me and (me.is_dead or (me.properties and me.properties["is_dead"] == "true"))
+    local is_dead = is_entity_dead(me)
     if is_dead then
         print("[Client] Cannot cast - you are dead!")
         return
@@ -1730,7 +1745,7 @@ function love.keypressed(key)
     elseif KEYBOARD_SKILL_KEYS[key] then
         local slot = KEYBOARD_SKILL_KEYS[key]
         local me = loci.get_my_entity()
-        local is_dead = me and (me.is_dead or (me.properties and me.properties["is_dead"] == "true"))
+        local is_dead = is_entity_dead(me)
         if me and not is_dead and (SkillRanges.resolve_entity_skill(me, slot) or get_entity_skill_by_slot(me, slot)) then
             keyboard_aim_slots[slot] = true
         end
@@ -2241,11 +2256,11 @@ function love.draw()
 
     -- Draw aim indicator (touch drag-to-aim OU teclado J/K/L segurado na direção de facing)
     if my_entity then
-        local my_is_dead = my_entity.is_dead or (my_entity.properties and my_entity.properties["is_dead"] == "true")
+        local my_is_dead = is_entity_dead(my_entity)
         for slot = 1, 4 do
             local aim_skill = SkillRanges.resolve_entity_skill(my_entity, slot)
             local skill_range_world = aim_skill and SkillRanges.range(aim_skill) or nil
-            local touch_aiming = show_touch_controls and (virtual_joystick.is_aiming(slot) or virtual_joystick.is_skill_cancelled(slot))
+            local touch_aiming = (not my_is_dead) and show_touch_controls and (virtual_joystick.is_aiming(slot) or virtual_joystick.is_skill_cancelled(slot))
             local kb_aiming = (not my_is_dead) and (keyboard_aim_slots[slot] == true)
 
             if aim_skill and skill_range_world and (touch_aiming or kb_aiming) then
@@ -2600,7 +2615,7 @@ function draw_entity(ent, is_me)
     local py = ent.y * VISUAL_SCALE
 
     -- Verificar se está morto
-    local is_dead = ent.is_dead or (ent.properties and ent.properties["is_dead"] == "true")
+    local is_dead = is_entity_dead(ent)
 
     -- Verificar escudo (precisa ser antes da barra de HP)
     local shield_active = (ent.shield_active == "1" or ent.shield_active == 1) or 
