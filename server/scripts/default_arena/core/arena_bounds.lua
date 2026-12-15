@@ -64,13 +64,11 @@ function ArenaBounds.project_velocity(x, y, vx, vy)
 end
 
 --- Se (x, y) estiver dentro de muro/abismo, devolve a posição livre mais próxima.
-function ArenaBounds.resolve_walkable(x, y)
+function ArenaBounds.resolve_walkable(x, y, previous)
     local cx, cy = ArenaBounds.clamp_xy(x, y)
-    if ArenaMap.circle_free(cx, cy, ArenaBounds.PLAYER_COLLIDER_RADIUS) then
-        return cx, cy, false
-    end
-    local nx, ny = ArenaMap.nearest_free(cx, cy, ArenaBounds.PLAYER_COLLIDER_RADIUS)
-    return nx, ny, true
+    local nx, ny = ArenaMap.recover_position(cx, cy, previous and previous.x, previous and previous.y,
+        ArenaBounds.PLAYER_COLLIDER_RADIUS)
+    return nx, ny, nx ~= x or ny ~= y
 end
 
 --- Obtém a velocidade atual da entidade no estado autoritativo do servidor (ou 0, 0 se indisponível).

@@ -109,8 +109,17 @@ end
 --- Habilidade lançada com sucesso: golpeia as caixas na área dela. Retorna quantas.
 function Crates.on_skill_cast(skill_name, skill, x, y, aim_x, aim_y, current_tick)
     local seen, count = {}, 0
-    for _, c in ipairs(SkillAreas.circles(skill_name, skill, x, y, aim_x, aim_y)) do
-        count = count + Crates.hit_circle(c.x, c.y, c.r, current_tick, skill_name, seen)
+    for _, area in ipairs(SkillAreas.for_cast(skill_name, skill, x, y, aim_x, aim_y)) do
+        if area.sector then
+            for id, crate in ipairs(ArenaMap.crates) do
+                if is_intact(id) and area.sector:touches_rect(crate) then
+                    Crates.hit(id, current_tick, skill_name)
+                    count = count + 1
+                end
+            end
+        else
+            count = count + Crates.hit_circle(area.x, area.y, area.r, current_tick, skill_name, seen)
+        end
     end
     return count
 end

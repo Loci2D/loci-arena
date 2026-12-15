@@ -41,7 +41,7 @@ local original_path = package.path
 dofile("tests/open_arena_map.lua") -- arena aberta [-500, +500] para estes cenários
 local original_cpath = package.cpath
 
-local function reset_lua_env()
+local function reset_lua_env(map_name)
     for k in pairs(package.loaded) do
         if base_loaded[k] == nil then
             package.loaded[k] = nil
@@ -49,14 +49,20 @@ local function reset_lua_env()
     end
     package.path = original_path
     package.cpath = original_cpath
-    dofile("tests/open_arena_map.lua") -- reinstala a arena aberta após o reset de módulos
+    if map_name then
+        package.path = "./server/scripts/default_arena/?.lua;" .. original_path
+        local map = require("core.arena_map")
+        assert(map.use(map_name))
+    else
+        dofile("tests/open_arena_map.lua")
+    end
 end
 
 -- ============================================================================
 -- SERVER SIMULATION HARNESS (mirrors loci2d simulation.rs & intent_handler.rs)
 -- ============================================================================
-local function create_server_harness()
-    reset_lua_env()
+local function create_server_harness(map_name)
+    reset_lua_env(map_name)
     package.path = "./server/scripts/default_arena/?.lua;" .. original_path
 
     local state = {
@@ -250,6 +256,63 @@ local function create_server_harness()
 end
 
 print("=== [2/4] Server Wall Collision & Dash Projection Tests ===")
+
+-- Centro livre junto às duas faces da ponte; o guarda-corpo fica 2u além.
+local bridges = {
+    { map = "mata_mata", x = 20, south_x = -22, north = -16, south = 14, dash_x = -22 },
+    { map = "mata_mata_grande", x = 29, north = -26, south = 23, dash_x = -29 },
+}
+
+for _, bridge in ipairs(bridges) do
+    for _, outward in ipairs({ -1, 1 }) do
+        local y = outward < 0 and bridge.north or bridge.south
+        local x = outward > 0 and bridge.south_x or bridge.x
+        local h = create_server_harness(bridge.map)
+        local map = require("core.arena_map")
+        local a = h.spawn_player(1, x, y, 2.2)
+        local b = h.spawn_player(2, x, y - 2 * outward, 2.2)
+        assert(h.move_intent(1, 0, outward))
+        for tick = 1, 6 do
+            h.step_tick()
+            for _, p in ipairs({ a, b }) do
+                assert(map.circle_free(p.x, p.y) and (p.y - y) * outward <= 1e-6,
+                    bridge.map .. ": bodyblock crossed the rail at tick " .. tick)
+            end
+        end
+        assert(math.abs(a.y - b.y) >= 6.5 - 1e-4, "blocked separation must move the free player")
+        assert(h.move_intent(2, 0, -outward))
+        local before = b.y
+        h.step_tick()
+        assert((b.y - before) * outward < 0, "players must be able to disengage")
+
+        -- A aproximação diagonal desliza pela lateral. Inverter a direção deve
+        -- liberar também o jogador que estava pressionando o guarda-corpo.
+        assert(h.move_intent(1, 1, outward))
+        h.step_tick()
+        assert(a.x > x and math.abs(a.y - y) < 1e-6, "diagonal input must slide along the rail")
+        assert(h.move_intent(1, 0, -outward))
+        h.step_tick()
+        assert((a.y - y) * outward < 0 and map.circle_free(a.x, a.y), "player must leave the rail")
+    end
+
+    for _, dash in ipairs({ false, true }) do
+        local h = create_server_harness(bridge.map)
+        local p = h.spawn_player(1, bridge.dash_x, bridge.north - 1, 2.2)
+        if dash then
+            assert(h.action_intent(1, 3, 1, 0))
+        else
+            assert(h.move_intent(1, 1, 0))
+        end
+        assert_near(p.vy, 0, 1e-6, "recovery must not enter requested velocity")
+        for tick = 1, 6 do
+            h.step_tick()
+            assert_near(p.y, bridge.north, 1e-6, "one-time correction at tick " .. tick)
+            assert_near(p.vy, 0, 1e-6, "horizontal movement must stay horizontal")
+        end
+        local expected_dx = dash and 40 or 6 * 2.2
+        assert_near(p.x, bridge.dash_x + expected_dx, 1e-5, "full tangential travel")
+    end
+end
 
 -- Test A: Walk at speed = 3.0 & speed = 3.2 (Arya) across all 4 walls with zero CommandBuffer lag
 do
@@ -610,8 +673,8 @@ end
 -- ============================================================================
 print("=== [3/4] Client Prediction, Reconciliation, Remote Clamping & VFX Tests ===")
 
-local function create_client_harness()
-    reset_lua_env()
+local function create_client_harness(map_name)
+    reset_lua_env(map_name)
 
     local sent_packets = {}
     local recv_queue = {}
@@ -674,7 +737,9 @@ local function create_client_harness()
             end,
             ellipse = function() end,
             polygon = function() end,
-            arc = function() end,
+            arc = function(mode, arctype, x, y, r, a1, a2)
+                table.insert(drawn_ops, { kind = "arc", mode = mode, arctype = arctype, x = x, y = y, r = r, a1 = a1, a2 = a2 })
+            end,
             print = function() end,
             printf = function() end,
             push = function() end,
@@ -795,6 +860,30 @@ local function create_client_harness()
         enqueue_udp_snapshot = enqueue_udp_snapshot,
         advance_time = advance_time
     }
+end
+
+-- Mesmo ponto de partida bloqueado no SDK: caminhada usa o handler e o dash
+-- é integrado pelo próprio SDK. Nenhum recebe velocidade lateral da reposição.
+for _, bridge in ipairs(bridges) do
+    for _, dash in ipairs({ false, true }) do
+        local c = create_client_harness(bridge.map)
+        local speed = dash and 40 / 6 or 2.2
+        c.push_snapshot(20, 2000, {
+            { id = 1, name = "LocalHero", x = bridge.dash_x, y = bridge.north - 1,
+              vx = speed, vy = 0, props = { move_speed = "2.2", map_name = bridge.map,
+                  dashing_until = dash and "26" or "0" } }
+        })
+        local me = c.loci.get_my_entity()
+        c.keys_down.d = true
+        c.loci.send_move(1, 0)
+        for frame = 1, 6 do
+            c.advance_time(1 / 30)
+            love.update(1 / 30)
+            assert_near(me.y, bridge.north, 1e-4, "client stays on the bridge after recovery")
+            assert_near(me.vy, 0, 1e-4, "client recovery must not affect velocity")
+            assert_near(me.x, bridge.dash_x + speed * frame, 1e-3, "prediction follows server trajectory")
+        end
+    end
 end
 
 -- Client Test F1: Local walk prediction at wall + no reconciliation bounce-back
@@ -963,30 +1052,57 @@ do
     })
     local me = c.loci.get_my_entity()
 
-    local function circle_ops(mode)
-        local found = {}
-        for _, op in ipairs(c.drawn_ops) do
-            if op.kind == "circle" and op.mode == mode then table.insert(found, op) end
-        end
-        return found
-    end
-
-    -- Fury Reward (habilidade 2, lifetime 0.35s): em inv_prog = 0.8 a onda de choque fica em
-    -- 0.5 * range a frente (ponto focal do servidor) com raio aoe * (0.5 + 0.5 * 0.8)
+    -- Fury Reward (habilidade 2, lifetime 0.35s): hitbox em leque — o VFX é um setor
+    -- cônico que já alcançou o raio total em inv_prog = 0.8.
     c.loci.on_action_cast(me, 2, 1, 0)
     c.advance_time(0.28)
     love.update(0.28)
     for i = #c.drawn_ops, 1, -1 do c.drawn_ops[i] = nil end
     love.draw()
-    local fury_r = FURY_DATA.aoe_radius * 8.0 * (0.5 + 0.5 * 0.8)
+    local fury_r = FURY_DATA.range * 8.0
+    local fury_half = math.rad(FURY_DATA.cone_half_angle_deg or 60)
     local fury_found = false
-    for _, op in ipairs(circle_ops("line")) do
-        if math.abs(op.r - fury_r) < 0.05 then
+    for _, op in ipairs(c.drawn_ops) do
+        if op.kind == "arc" and op.arctype == "pie" and math.abs(op.r - fury_r) < 0.05 then
             fury_found = true
-            assert_near(op.x, FURY_DATA.range * 0.5 * 8.0, 1e-2, "Fury VFX focal point is 0.5 * server range ahead")
+            assert_near(op.x, 0.0, 1e-2, "Fury VFX cone starts at the caster")
+            assert_near(op.y, 0.0, 1e-2, "Fury VFX cone starts at the caster ground plane")
+            assert_near(op.a1, -fury_half, 1e-2, "Fury VFX cone lower bound matches server half-angle")
+            assert_near(op.a2, fury_half, 1e-2, "Fury VFX cone upper bound matches server half-angle")
         end
     end
-    assert(fury_found, "Expected fury_reward shockwave circle sized by the server aoe_radius")
+    assert(fury_found, "Expected fury_reward cone sector VFX sized by the server range and half-angle")
+
+    local asset_catalog = require("src.asset_catalog")
+    local original_vfx = asset_catalog.vfx
+    local texture, mesh, vertices = {}, {}, nil
+    asset_catalog.vfx = function(category, id)
+        assert(category == "impacts" and id == "fury_reward_burst")
+        return texture
+    end
+    love.graphics.newMesh = function(points, mode)
+        assert(mode == "fan")
+        vertices = points
+        return mesh
+    end
+    mesh.setTexture = function(_, image) assert(image == texture) end
+    local drew_wave = false
+    love.graphics.draw = function(obj, x, y, angle, sx, sy)
+        assert(obj == mesh and x == 16 and y == 32)
+        assert_near(angle, math.pi / 2, 1e-6, "texture rotates with aim")
+        assert_near(sx, fury_r, 1e-6, "textured wave reaches full range before fading")
+        assert(sx == sy and vertices[1][1] == 0 and vertices[1][2] == 0)
+        local tip = vertices[2 + (#vertices - 2) / 2]
+        assert_near(tip[1], 1, 1e-6, "mesh front reaches the sector tip")
+        assert_near(tip[3], 107 / 128, 1e-6, "tip samples the visible front of the texture")
+        drew_wave = true
+    end
+    require("src.vfx_system").draw_procedural_skill_fx({
+        x = 2, y = 4, dir_x = 0, dir_y = 1, skill_name = "fury_reward",
+        lifetime = 0.07, max_lifetime = 0.35,
+    })
+    assert(drew_wave, "expected textured fury wave")
+    asset_catalog.vfx = original_vfx
 
     -- Blade Throw (habilidade 4, lifetime 0.60s): em inv_prog = 0.8 a lamina chegou ao alcance maximo
     -- e o choque do Stun tem raio aoe * (0.8 - 0.45) / 0.55
@@ -1009,7 +1125,7 @@ do
         end
     end
     assert(blade_found, "Expected blade_throw stun shockwave sized by the server aoe_radius")
-    print("  OK fury_reward and blade_throw VFX follow the server range and aoe_radius")
+    print("  OK fury_reward cone VFX and blade_throw VFX follow the server range/aoe/half-angle")
 end
 
 -- Client Test F5: Inward reconciliation error preserved while pushing against wall (review item 1)

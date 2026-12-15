@@ -161,15 +161,28 @@ function M.circle_free(x, y, r)
     return true
 end
 
---- Projeta um deslocamento (sx, sy) a partir de (x, y) contra muros e abismo, com deslize
---- nos eixos. Se o ponto de partida já estiver bloqueado, devolve o passo sem alterar
---- (o servidor reposiciona o jogador).
+--- Preserva o lado da barreira quando há uma posição válida conhecida.
+--- A busca por proximidade serve para posições antigas sem histórico utilizável.
+function M.recover_position(x, y, previous_x, previous_y, r)
+    if M.circle_free(x, y, r) then return x, y end
+    if previous_x and previous_y and M.circle_free(previous_x, previous_y, r) then
+        return previous_x, previous_y
+    end
+    return M.nearest_free(x, y, r)
+end
+
+--- Retorna só o deslocamento permitido a partir da origem livre.
+--- Uma reposição inicial nunca deve compor a velocidade de caminhada ou dash.
 function M.project_step(x, y, sx, sy, r)
     r = r or M.PLAYER_RADIUS
     sx, sy = sx or 0, sy or 0
     local len = sqrt(sx * sx + sy * sy)
     if len < 1e-9 then return 0, 0 end
-    if not M.circle_free(x, y, r) then return sx, sy end
+    if not M.circle_free(x, y, r) then
+        local nx, ny = M.nearest_free(x, y, r)
+        if nx == x and ny == y then return 0, 0 end
+        x, y = nx, ny
+    end
     local n = max(1, math.ceil(len / STEP_LEN))
     local dx, dy = sx / n, sy / n
     local ax, ay = 0, 0
