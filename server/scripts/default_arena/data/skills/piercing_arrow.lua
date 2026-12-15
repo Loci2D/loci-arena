@@ -50,7 +50,8 @@ return {
             on_impact = function(proj, impact_x, impact_y, target_id)
                 if not target_id then return end
                 local hit_result = CombatSystem.process_hit(proj.caster_id, target_id, proj.damage, proj.damage_type)
-                if hit_result and not hit_result.lethal and not TeamUtils.is_entity_dead(target_id) then
+                if hit_result and hit_result.success and not hit_result.lethal and not TeamUtils.is_entity_dead(target_id)
+                    and not CombatSystem.is_invulnerable(target_id, CharacterFactory.get_current_tick()) then
                     local cur_tick = CharacterFactory.get_current_tick()
                     Loci.Commands.set_property(target_id, "fragile", "1")
                     Loci.Commands.set_property(target_id, "fragile_until", tostring(cur_tick + fragile_ticks))

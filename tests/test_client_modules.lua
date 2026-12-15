@@ -261,6 +261,13 @@ run_test("VirtualJoystick cooldowns and push coordinate transform", function()
     assert(VJ.is_aiming(2) == false, "locked slot must not enter drag-to-aim")
     VJ.handle_touchrelease("t_lock_drag")
     VJ.pop_release_events()
+
+    -- buff_remaining (timer regressivo da Fúria) é sincronizado por slot e zerado
+    VJ.sync_skill_slot(2, { enabled = true, skill_name = "fury_reward", buff_remaining = 7.3 })
+    local st_buff = VJ.get_skill_state(2)
+    assert(st_buff.buff_remaining == 7.3, "buff_remaining must be preserved in state")
+    VJ.sync_skill_slot(2, { enabled = true, skill_name = "fury_reward", buff_remaining = 0 })
+    assert(VJ.get_skill_state(2).buff_remaining == 0, "buff_remaining must reset to 0")
 end)
 
 -- ----------------------------------------------------------------------------
@@ -279,10 +286,23 @@ run_test("SkillRanges parses the server property, ignores malformed entries and 
 
     -- parse(): vazio/nil/lixo nunca quebra e entradas inválidas são descartadas
     assert(next(SkillRanges.parse("")) == nil and next(SkillRanges.parse(nil)) == nil, "empty -> {}")
-    local bad = SkillRanges.parse("bad,x=1,y=a:b,z=-1:2,w=1:2:3,ok=5:2")
+    local bad = SkillRanges.parse("bad,x=1,y=a:b,z=-1:2,w=1:2:3:4,ok=5:2")
     assert(bad.bad == nil and bad.x == nil and bad.y == nil and bad.z == nil and bad.w == nil, "malformed entries dropped")
     assert(bad.ok and bad.ok.range == 5 and bad.ok.aoe == 2, "valid entry kept next to malformed ones")
 
+    -- parse(): terceiro campo opcional = semi-ângulo do cone em graus (hitbox em leque)
+    local cone = SkillRanges.parse("fury_reward=24:9:60")
+    assert_near(cone.fury_reward.range, 24, 1e-9, "cone range")
+    assert_near(cone.fury_reward.aoe, 9, 1e-9, "cone aoe")
+    assert_near(cone.fury_reward.half_angle_deg, 60, 1e-9, "cone half_angle_deg")
+    assert(SkillRanges.parse("fury_reward=24:9:200").fury_reward == nil, "half-angle >= 180 dropped")
+    assert(SkillRanges.parse("fury_reward=24:9:0").fury_reward == nil, "half-angle 0 dropped")
+
+    for _, bad_entry in ipairs({ "24::60", ":9:60", "24:9:", "24::9:60" }) do
+        assert(not SkillRanges.parse("fury_reward=" .. bad_entry).fury_reward, "empty fields rejected")
+    end
+    SkillRanges.update("slash=16:7,fury_reward=24::60")
+    assert_near(SkillRanges.half_angle("fury_reward"), math.rad(60), 1e-9, "invalid entry uses default cone")
     -- Sem nada publicado: usa os padrões embutidos (todas as skills com alcance)
     SkillRanges.reset()
     for _, name in ipairs({ "slash", "fury_reward", "whirlwind_dash", "blade_throw", "fireball" }) do
@@ -291,6 +311,13 @@ run_test("SkillRanges parses the server property, ignores malformed entries and 
     end
     assert(SkillRanges.range("unknown_skill") == nil, "unknown skill has no default")
     assert(SkillRanges.range("unknown_skill", 12) == 12, "explicit fallback is returned for unknown skill")
+
+    -- half_angle(): só habilidades em leque retornam semi-ângulo (em radianos)
+    assert_near(SkillRanges.half_angle("fury_reward"), math.rad(60), 1e-9, "default cone half-angle for fury_reward")
+    assert(SkillRanges.half_angle("slash") == nil, "non-cone skill has no half-angle")
+    SkillRanges.update("fury_reward=30:8:45")
+    assert_near(SkillRanges.half_angle("fury_reward"), math.rad(45), 1e-9, "published cone half-angle overrides default")
+    SkillRanges.reset()
 
     -- update(): o valor publicado pelo servidor vence o padrão; lixo posterior não apaga o que já valia
     local default_slash = SkillRanges.range("slash")
@@ -612,6 +639,25 @@ run_test("LocalPrediction normal kinematics: diagonal normalization, idle stop a
     LocalPrediction.predict_local_movement(slowed_ent, 1, 0, 0.1, { cur_tick = 50, tick_rate = 30, default_speed = 2 })
     assert_near(slowed_ent.vx, 2.0, 1e-5, "expired slow restores full predicted vx")
     assert_near(slowed_ent.x, 2.0 * 30 * 0.1, 1e-4, "expired slow restores full predicted displacement")
+end)
+
+run_test("LocalPrediction applies +20% fury speed multiplier only inside the fury_until window", function()
+    package.loaded["local_prediction"] = nil
+    local LocalPrediction = require("local_prediction")
+
+    local ent = {
+        id = 20, x = 0, y = 0,
+        properties = { move_speed = "2.0", fury_active = "true", fury_until = "100" },
+    }
+    assert_near(LocalPrediction.get_fury_multiplier(ent, 50), 1.2, 1e-6, "active fury must grant +20% speed")
+    assert_near(LocalPrediction.get_fury_multiplier(ent, 100), 1.0, 1e-6, "expired fury_until must not buff")
+    ent.properties.fury_active = "false"
+    assert_near(LocalPrediction.get_fury_multiplier(ent, 50), 1.0, 1e-6, "fury_active=false must not buff")
+
+    -- Predicted displacement includes the fury multiplier (2.0 * 1.2 = 2.4 u/tick)
+    ent.properties.fury_active = "true"
+    LocalPrediction.predict_local_movement(ent, 1, 0, 0.1, { cur_tick = 50, tick_rate = 30, default_speed = 2 })
+    assert_near(ent.vx, 2.4, 1e-5, "predicted vx must include fury +20%")
 end)
 
 run_test("LocalPrediction stops displacement and zeroes velocity when is_dead is active", function()
@@ -1274,13 +1320,13 @@ end)
 -- ----------------------------------------------------------------------------
 -- AssetCatalog V2 file integrity, caching, and 9-slice tests
 -- ----------------------------------------------------------------------------
-run_test("AssetCatalog verifies all 72 V2 PNG files, nearest filter caching, and 9-slice rendering", function()
+run_test("AssetCatalog verifies all 73 V2 PNG files, nearest filter caching, and 9-slice rendering", function()
     package.loaded["src.asset_catalog"] = nil
     package.loaded["asset_catalog"] = nil
     local AssetCatalog = require("src.asset_catalog")
     AssetCatalog.reset()
 
-    assert(#AssetCatalog.ALL_ASSET_PATHS == 72, "ALL_ASSET_PATHS must list 72 assets, got " .. tostring(#AssetCatalog.ALL_ASSET_PATHS))
+    assert(#AssetCatalog.ALL_ASSET_PATHS == 73, "ALL_ASSET_PATHS must list 73 assets, got " .. tostring(#AssetCatalog.ALL_ASSET_PATHS))
     for _, rel_path in ipairs(AssetCatalog.ALL_ASSET_PATHS) do
         local f = assert(io.open("client/" .. rel_path, "rb"), "missing curated V2 asset: client/" .. rel_path)
         local data = f:read("*a")
@@ -1356,6 +1402,7 @@ run_test("VfxSystem renders V2 sprites for projectiles, casts, AoEs, despawn imp
     _G.love = {
         timer = { getTime = function() return 1.5 end },
         graphics = {
+            newMesh = function() return { setTexture = function() end } end,
             newImage = function(p)
                 return {
                     path = p,
@@ -1607,6 +1654,37 @@ run_test("RuntimePaths.should_show_connect_screen enforces mobile/fused/CLI/env 
     assert(RuntimePaths.should_show_connect_screen({ is_mobile = true, is_fused = true, arg = { "--quick-connect" } }) == false, "--quick-connect overrides mobile/fused")
     assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, env_connect_ui = "0" }) == false, "LOCI_CONNECT_UI=0 overrides fused")
     assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, arg = { "--connect-ui", "--quick-connect" } }) == true, "--connect-ui beats --quick-connect")
+end)
+
+run_test("SkillRanges aim geometry (aim_shape, strike_offsets, cone_dot, aim_reach, case-insensitivity, update)", function()
+    package.loaded["skill_ranges"] = nil
+    local SkillRanges = require("skill_ranges")
+    SkillRanges.reset()
+
+    assert(SkillRanges.aim_shape("SLASH") == "strike")
+    assert(SkillRanges.aim_shape("Heavy_Strike") == "strike")
+    assert(SkillRanges.aim_shape("fury_reward") == "cone")
+    assert(SkillRanges.aim_shape("whirlwind_dash") == "corridor")
+    assert(SkillRanges.aim_shape("shield_bash") == "corridor")
+    assert(SkillRanges.aim_shape("healing_light") == "cone")
+    assert(SkillRanges.aim_shape("aegis_barrier") == "cone")
+    assert(SkillRanges.aim_shape("fireball") == "point")
+
+    local slash_offsets = SkillRanges.strike_offsets("SLASH")
+    assert(slash_offsets and #slash_offsets == 2 and slash_offsets[1] == 0.25 and slash_offsets[2] == 0.5)
+    assert_near(SkillRanges.cone_dot("HEALING_LIGHT"), 0.2, 1e-9)
+    assert(SkillRanges.cone_dot("fireball") == nil)
+
+    assert_near(SkillRanges.aim_reach("FURY_REWARD"), 24.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("HEALING_LIGHT"), 36.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("aegis_barrier"), 36.0, 1e-6)
+
+    -- Dynamic update normalizes case and updates aim_reach
+    SkillRanges.update("FURY_REWARD=30:10,Healing_Light=40:2")
+    assert_near(SkillRanges.range("fury_reward"), 30.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("fury_reward"), 30.0 * 0.5 + 10.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("healing_light"), 40.0, 1e-6)
+    SkillRanges.reset()
 end)
 
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))
