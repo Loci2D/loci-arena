@@ -4,6 +4,8 @@
 local CombatSystem = require("core.combat_system")
 local ArenaBounds = require("core.arena_bounds")
 local CharacterFactory = require("systems.character_factory")
+local DashSystem = require("systems.dash_system")
+local TeamUtils = require("core.team_utils")
 
 local function get_coords(pos)
     if not pos then return 0, 0 end
@@ -46,61 +48,48 @@ return {
         -- Impulso de avanço (dash físico sincronizado com o alcance da habilidade)
         local current_tick = CharacterFactory.get_current_tick()
         local dash_duration_ticks = skill_data.dash_duration_ticks or 4
-        Loci.Commands.set_property(entity_id, "dashing_until", tostring(current_tick + dash_duration_ticks))
-        -- O avanço é mobilidade: cancela o cast lock de uma conjuração anterior.
-        Loci.Commands.set_property(entity_id, "casting_until", "0")
-
+        -- O avanço é mobilidade: dash sem colisão com jogadores e cast lock zerado
         local dash_speed = skill_data.dash_speed or (skill_data.range / dash_duration_ticks)
         local proj_vx, proj_vy = ArenaBounds.project_velocity(caster_x, caster_y, aim_x * dash_speed, aim_y * dash_speed)
-        Loci.Commands.set_velocity(entity_id, {
-            x = proj_vx,
-            y = proj_vy
-        })
+        DashSystem.begin_dash(entity_id, current_tick, dash_duration_ticks, proj_vx, proj_vy)
 
-        local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
         local hit_ids = {}
         local hit_set = {}
-
-        -- Amostra o cone frontal ao longo de todo o percurso do avanço
-        local step = math.max(1.0, skill_data.aoe_radius * 0.6)
-        local d = 0
-        while d < skill_data.range do
-            local sample_x, sample_y = ArenaBounds.clamp_xy(caster_x + aim_x * d, caster_y + aim_y * d)
-            local nearby = Loci.get_entities_in_radius({ x = sample_x, y = sample_y }, skill_data.aoe_radius)
-            if nearby then
-                for _, target_id in ipairs(nearby) do
-                    if target_id ~= entity_id and not hit_set[target_id] then
-                        hit_set[target_id] = true
-                        table.insert(hit_ids, target_id)
-                    end
-                end
-            end
-            d = d + step
-        end
-
-        -- Ponto final do avanço
-        local final_x, final_y = ArenaBounds.clamp_xy(caster_x + aim_x * skill_data.range, caster_y + aim_y * skill_data.range)
-        local final_nearby = Loci.get_entities_in_radius({ x = final_x, y = final_y }, skill_data.aoe_radius)
-        if final_nearby then
-            for _, target_id in ipairs(final_nearby) do
-                if target_id ~= entity_id and not hit_set[target_id] then
+        local function add_enemies_at(x, y)
+            local enemies = TeamUtils.get_enemies(entity_id, x, y, skill_data.aoe_radius)
+            for _, target_id in ipairs(enemies) do
+                if not hit_set[target_id] then
                     hit_set[target_id] = true
                     table.insert(hit_ids, target_id)
                 end
             end
         end
 
+        -- Amostra o cone frontal ao longo de todo o percurso do avanço
+        local step = math.max(1.0, skill_data.aoe_radius * 0.6)
+        local d = 0
+        while d < skill_data.range do
+            local sample_x, sample_y = ArenaBounds.clamp_xy(caster_x + aim_x * d, caster_y + aim_y * d)
+            add_enemies_at(sample_x, sample_y)
+            d = d + step
+        end
+
+        -- Ponto final do avanço
+        local final_x, final_y = ArenaBounds.clamp_xy(caster_x + aim_x * skill_data.range, caster_y + aim_y * skill_data.range)
+        add_enemies_at(final_x, final_y)
+
         local hit_count = 0
         local stun_until = current_tick + skill_data.stun_duration_ticks
         for _, target_id in ipairs(hit_ids) do
-            local target_team = Loci.get_entity_property(target_id, "team") or "2"
-            if target_team ~= caster_team then
-                local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
+            local hit_result = CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
+            if hit_result and hit_result.success then
                 -- Stun frontal: imobiliza e cancela conjurações ativas do alvo (apenas se sobreviveu ao golpe)
-                if hit_result and hit_result.success and not hit_result.lethal and Loci.get_entity_property(target_id, "is_dead") ~= "true" then
+                if not hit_result.lethal and not TeamUtils.is_entity_dead(target_id)
+                    and not CombatSystem.is_invulnerable(target_id, current_tick) then
                     Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
                     Loci.Commands.set_property(target_id, "casting_until", "0")
-                    Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                    -- Stun é hard CC: interrompe dash/puxão ativo do alvo
+                    DashSystem.cancel_dash(target_id)
                 end
                 hit_count = hit_count + 1
             end

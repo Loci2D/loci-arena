@@ -365,6 +365,64 @@ run_test("apply_slow reduces moving velocity immediately, avoids compounding on 
     assert(CS.apply_slow(1, 0.5, 60, 30) == false, "dead entity cannot be slowed")
 end)
 
+run_test("process_hit blocks invulnerable targets entirely and apply_slow rejects them", function()
+    local env = make_env()
+    local CS = env.CombatSystem
+    local CF = env.CharacterFactory
+
+    CS.init_entity(1, 5000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+
+    -- Alvo invulnerável até o tick 100: nenhum dano (nem TRUE) e nenhum slow
+    env.props[2].invulnerable_until = "100"
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 500, CS.DamageType.TRUE, true)
+        assert(r.success == false and r.reason == "invulnerable")
+    end)
+    assert(env.props[2].hp == "5000", "invulnerable target must not lose hp")
+    assert(CS.apply_slow(2, 0.5, 60, 0) == false, "invulnerable target cannot be slowed")
+    assert(env.props[2].slowed_until == nil or env.props[2].slowed_until == "0")
+
+    -- No tick 100 a invulnerabilidade expira: dano e slow voltam a funcionar
+    CF.update_tick(100)
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 100, CS.DamageType.TRUE, false)
+        assert(r.success == true and r.damage_dealt == 100)
+    end)
+    assert(CS.apply_slow(2, 0.5, 60, 100) == true)
+end)
+
+run_test("process_hit applies +20% fury damage buff only inside fury_until window", function()
+    local env = make_env()
+    local CS = env.CombatSystem
+    local CF = env.CharacterFactory
+
+    CS.init_entity(1, 5000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+
+    -- Atacante com Fúria ativa e janela válida (fury_until=200, tick atual 0)
+    env.props[1].fury_active = "true"
+    env.props[1].fury_until = "200"
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 100, CS.DamageType.TRUE, false)
+        assert_near(r.damage_dealt, 120, 1e-6, "fury must add +20% damage")
+    end)
+
+    -- Fora da janela (tick 200) o buff não se aplica
+    CF.update_tick(200)
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 100, CS.DamageType.TRUE, false)
+        assert_near(r.damage_dealt, 100, 1e-6, "expired fury must not buff damage")
+    end)
+
+    -- Flag sem janela (fury_until=0, ex.: estado inconsistente) também não buffa
+    env.props[1].fury_until = "0"
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 100, CS.DamageType.TRUE, false)
+        assert_near(r.damage_dealt, 100, 1e-6, "fury without fury_until must not buff")
+    end)
+end)
+
 run_test("apply_shield handles fractional shield amounts under strict Lua 5.4 %d formatting", function()
     local env = make_env()
     local CS = env.CombatSystem
@@ -564,6 +622,162 @@ run_test("Deferred CommandBuffer: lethal hit blocks apply_shield, apply_slow, an
     assert(env.props[2].slowed_until == "0")
 end)
 
+run_test("Deferred CommandBuffer: shield break + second hit same tick does not absorb phantom shield", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(500)
+    CS.init_entity(1, 10000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+    env.flush()
+
+    -- Escudo de 400 aplicado e descarregado antes do tick de teste
+    assert(CS.apply_shield(2, 400, 300, 499) == true)
+    env.flush()
+    assert(env.props[2].shield == "400")
+
+    with_fixed_random(0.99, function()
+        -- Hit 1 de 500 (true): quebra o escudo (400 absorvidos, 100 no HP)
+        local r1 = CS.process_hit(1, 2, 500, CS.DamageType.TRUE, false)
+        assert(r1.success == true and r1.lethal == false)
+        assert_near(r1.shield_absorbed, 400)
+        assert_near(r1.damage_dealt, 100)
+        -- Hit 2 de 300 no MESMO tick: nao pode absorver os 400 antigos;
+        -- deve ir integralmente para o HP (400 efetivos restantes -> 100)
+        local r2 = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert(r2.success == true and r2.lethal == false)
+        assert_near(r2.shield_absorbed, 0)
+        assert_near(r2.damage_dealt, 300)
+    end)
+    env.flush()
+
+    assert(env.props[2].shield == "0", "shield must stay 0 after break, got " .. tostring(env.props[2].shield))
+    assert(env.props[2].shield_active == "0")
+    assert(env.props[2].shield_end_tick == "0")
+    assert_near(tonumber(env.props[2].hp), 4600, 1e-6, "HP must be 5000 - 100 - 300")
+end)
+
+run_test("Deferred CommandBuffer: multiple partial absorptions compose on effective shield", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(600)
+    CS.init_entity(1, 10000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+    env.flush()
+
+    assert(CS.apply_shield(2, 400, 300, 599) == true)
+    env.flush()
+
+    with_fixed_random(0.99, function()
+        -- 300 absorvidos -> escudo efetivo 100
+        local r1 = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert_near(r1.shield_absorbed, 300)
+        assert_near(r1.damage_dealt, 0)
+        -- +50 absorvidos -> escudo efetivo 50
+        local r2 = CS.process_hit(1, 2, 50, CS.DamageType.TRUE, false)
+        assert_near(r2.shield_absorbed, 50)
+        assert_near(r2.damage_dealt, 0)
+        -- +200: absorve os 50 restantes, 150 vão para o HP
+        local r3 = CS.process_hit(1, 2, 200, CS.DamageType.TRUE, false)
+        assert_near(r3.shield_absorbed, 50)
+        assert_near(r3.damage_dealt, 150)
+    end)
+    env.flush()
+
+    assert(env.props[2].shield == "0")
+    assert(env.props[2].shield_active == "0")
+    assert_near(tonumber(env.props[2].hp), 4850, 1e-6)
+end)
+
+run_test("Deferred CommandBuffer: apply_shield + hit same tick composes (no stale shield)", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(700)
+    CS.init_entity(1, 10000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+    env.flush()
+
+    with_fixed_random(0.99, function()
+        assert(CS.apply_shield(2, 400, 90, 700) == true)
+        -- get_effective_shield deve ver o escudo pendente antes do flush
+        assert_near(CS.get_effective_shield(2, 700), 400)
+        local r = CS.process_hit(1, 2, 500, CS.DamageType.TRUE, false)
+        assert_near(r.shield_absorbed, 400)
+        assert_near(r.damage_dealt, 100)
+        -- Reaplicar escudo no mesmo tick usa o valor efetivo (0), nao o antigo
+        assert(CS.apply_shield(2, 250, 90, 700) == true)
+        assert_near(CS.get_effective_shield(2, 700), 250)
+    end)
+    env.flush()
+
+    assert(env.props[2].shield == "250")
+    assert(env.props[2].shield_active == "1")
+    assert_near(tonumber(env.props[2].hp), 4900, 1e-6)
+end)
+
+run_test("Deferred CommandBuffer: shield expiry + hit same tick does not absorb stale shield", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(800)
+    -- create_character registra a entidade em active_entities (necessario para a expiracao)
+    CF.create_character(1, "default")
+    CF.create_character(2, "default")
+    env.flush()
+    -- Neutraliza regen para o assert de HP ser deterministico
+    env.props[1].hp_regen = "0"
+    env.props[2].hp_regen = "0"
+    env.props[1].mana_regen = "0"
+    env.props[2].mana_regen = "0"
+    local hp_before = tonumber(env.props[2].hp)
+
+    -- Escudo que expira no tick 810
+    assert(CS.apply_shield(2, 400, 10, 800) == true)
+    env.flush()
+    assert(env.props[2].shield == "400")
+    assert(env.props[2].shield_end_tick == "810")
+
+    CF.update_tick(810) -- expiracao no inicio do tick
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert_near(r.shield_absorbed, 0, 1e-6, "expired shield must not absorb same-tick damage")
+        assert_near(r.damage_dealt, 300)
+    end)
+    env.flush()
+
+    assert(env.props[2].shield == "0")
+    assert(env.props[2].shield_active == "0")
+    assert(env.props[2].shield_end_tick == "0")
+    assert_near(tonumber(env.props[2].hp), hp_before - 300, 1e-6)
+end)
+
+run_test("Deferred CommandBuffer: clear_shield + hit same tick sees zero effective shield", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(900)
+    CS.init_entity(1, 10000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+    env.flush()
+
+    assert(CS.apply_shield(2, 400, 300, 899) == true)
+    env.flush()
+
+    with_fixed_random(0.99, function()
+        CS.clear_shield(2, 900)
+        assert_near(CS.get_effective_shield(2, 900), 0)
+        local r = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert_near(r.shield_absorbed, 0)
+        assert_near(r.damage_dealt, 300)
+    end)
+    env.flush()
+
+    assert(env.props[2].shield == "0")
+    assert_near(tonumber(env.props[2].hp), 4700, 1e-6)
+end)
+
 run_test("Deferred CommandBuffer: init_entity (character swap) updates effective HP for same-tick hits", function()
     local env = make_deferred_env()
     local CS, CF = env.CombatSystem, env.CharacterFactory
@@ -582,6 +796,38 @@ run_test("Deferred CommandBuffer: init_entity (character swap) updates effective
     env.flush()
 
     assert(env.props[2].hp == "4800", "hit after init_entity must apply on new 5000 HP, got " .. tostring(env.props[2].hp))
+end)
+
+run_test("Deferred CommandBuffer: set_invulnerable and set_fury_state take effect immediately in same tick", function()
+    local env = make_deferred_env()
+    local CS, CF = env.CombatSystem, env.CharacterFactory
+
+    CF.update_tick(500)
+    CS.init_entity(1, 5000, 0, 0)
+    CS.init_entity(2, 5000, 0, 0)
+    env.flush()
+
+    -- Ativa invulnerabilidade no tick 500 antes do flush -> process_hit e apply_slow ja devem bloquear
+    CS.set_invulnerable(2, 590, 500)
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 2, 300, CS.DamageType.TRUE, false)
+        assert(r.success == false and r.reason == "invulnerable", "same-tick set_invulnerable must block process_hit before flush")
+    end)
+    assert(CS.apply_slow(2, 0.5, 60, 500) == false, "same-tick set_invulnerable must block apply_slow before flush")
+
+    -- Ativa Furia e depois consome no mesmo tick antes do flush
+    CS.set_fury_state(1, true, 800, 500)
+    assert(CS.is_fury_active(1, 500) == true, "same-tick set_fury_state(true) must be visible before flush")
+    env.flush()
+
+    CS.init_entity(3, 5000, 0, 0)
+    env.flush()
+    CS.set_fury_state(1, false, 0, 500)
+    assert(CS.is_fury_active(1, 500) == false, "same-tick set_fury_state(false) must clear fury before flush")
+    with_fixed_random(0.99, function()
+        local r = CS.process_hit(1, 3, 100, CS.DamageType.TRUE, false)
+        assert_near(r.damage_dealt, 100, 1e-6, "consumed fury in same tick must not grant +20% damage")
+    end)
 end)
 
 print(string.format("\n>>> Phase 1: All %d CombatSystem unit tests passed! <<<", passed))

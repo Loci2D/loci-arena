@@ -22,6 +22,31 @@ for _, id in ipairs({ "mata_mata", "mata_mata_grande" }) do
         "dados do mapa " .. id .. " idênticos no cliente e no servidor")
 end
 
+-- Face sul visível entre o guarda-corpo e o pé do arco. Aproximação pela margem
+-- esquerda/direita, no trecho que antes permitia caminhar sobre a alvenaria.
+do
+    local map = dofile("server/scripts/default_arena/core/arena_map.lua")
+    for _, case in ipairs({
+        { id = "mata_mata_grande", edge = 31, y = 32 },
+        { id = "mata_mata", edge = 23, y = 23 },
+    }) do
+        assert(map.use(case.id))
+        for _, side in ipairs({ -1, 1 }) do
+            local x = side * (case.edge + 4)
+            assert(map.circle_free(x, case.y), "a margem deve continuar acessível")
+            for _, dy in ipairs({ -1, 0, 1 }) do
+                local dx, slide = map.project_step(x, case.y, -side * 16, dy)
+                assert(side * (x + dx) >= case.edge + map.PLAYER_RADIUS,
+                    case.id .. ": entrou pela lateral da face sul")
+                assert(math.abs(slide - dy) < 1e-6, "deve deslizar pela lateral")
+            end
+        end
+        local x = case.edge + 4
+        local dx = map.project_step(-x, 2, 2 * x, 0)
+        check(dx == 2 * x, case.id .. ": as duas cabeceiras permitem cruzar o tabuleiro")
+    end
+end
+
 local M = dofile("server/scripts/default_arena/core/arena_map.lua")
 assert(M.use("mata_mata")) -- o padrão do servidor é o mapa grande; aqui testamos o original primeiro
 check(M.MIN_X == -150 and M.MAX_X == 150 and M.MIN_Y == -100 and M.MAX_Y == 100, "limites 300x200u centrados na origem")
@@ -68,6 +93,25 @@ end
 do
     local sx, sy = M.project_step(-20, -45, 40, 0)
     check(M.circle_free(-20 + sx, -45 + sy), "dash de 40u não termina dentro do abismo")
+end
+
+-- Partida bloqueada na ponte (célula livre, mas o colisor de raio 2 encosta no
+-- guarda-corpo/abismo): o passo deve reposicionar na célula livre mais próxima
+-- em vez de sair sem projeção e atravessar muros, abismo e o limite do mapa.
+do
+    local bx, by = -22, -17
+    assert(M.cell_at(math.floor(bx - M.MIN_X), math.floor(by - M.MIN_Y)) == M.FREE,
+        "cenário precisa de célula livre sob o centro")
+    assert(not M.circle_free(bx, by), "cenário precisa de colisor bloqueado na ponte")
+    local origin_x, origin_y = M.recover_position(bx, by)
+    for k = 0, 7 do
+        local a = k * math.pi / 4
+        local sx, sy = M.project_step(bx, by, math.cos(a) * 2, math.sin(a) * 2)
+        local lx, ly = origin_x + sx, origin_y + sy
+        check(M.circle_free(lx, ly), string.format("passo bloqueado (dir %d) termina livre", k))
+        check(math.abs(lx) <= M.MAX_X and math.abs(ly) <= M.MAX_Y,
+            string.format("passo bloqueado (dir %d) não sai do mapa", k))
+    end
 end
 
 -- Ponte liga as duas bases (busca em largura na grade com raio do jogador)
@@ -191,8 +235,8 @@ do
             if G.cell_at(cx, cy) == G.SOLID then solid_g = solid_g + 1 end
         end
     end
-    check(area_g == solid_g and #obs_g == 81,
-        string.format("81 obstáculos do mapa grande cobrem exatamente as %d células sólidas", solid_g))
+    check(area_g == solid_g and #obs_g == 83,
+        string.format("%d obstáculos do mapa grande cobrem exatamente as %d células sólidas", #obs_g, solid_g))
 end
 
 -- ArenaBounds acompanha ArenaMap.use(...) dinamicamente + ArenaMap.reset_crates()

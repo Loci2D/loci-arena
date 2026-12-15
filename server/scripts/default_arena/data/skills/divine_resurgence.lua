@@ -30,7 +30,7 @@ return {
             local healed = TeamUtils.heal(id, skill_data.heal_amount)
             if healed > 0 then healed_count = healed_count + 1 end
             -- Não reduz um escudo existente maior: renova a duração com o valor atual
-            local existing_shield = tonumber(Loci.get_entity_property(id, "shield")) or 0
+            local existing_shield = CombatSystem.get_effective_shield(id, current_tick)
             local shield_amount = math.max(existing_shield, skill_data.shield_amount)
             CombatSystem.apply_shield(id, shield_amount, skill_data.shield_duration_ticks, current_tick)
         end

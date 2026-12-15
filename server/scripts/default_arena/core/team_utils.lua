@@ -83,6 +83,7 @@ end
 local TEAM_SCAN_RADIUS = 2000.0
 
 local function is_same_team(entity_id, reference_team)
+    if reference_team == nil then return false end
     if not (Loci and Loci.get_entity_property) then return false end
     local team = Loci.get_entity_property(entity_id, "team")
     if team == nil then return false end
@@ -105,10 +106,18 @@ local function is_projectile_entity(entity_id)
     return false
 end
 
+TeamUtils.is_projectile = is_projectile_entity
+
 --- Retorna ids de entidades aliadas vivas (mesmo `team` do caster) dentro de
 -- `radius` unidades de (cx, cy). `include_self` controla se o próprio caster entra.
-function TeamUtils.get_allies(caster_id, cx, cy, radius, include_self)
-    local caster_team = Loci.get_entity_property(caster_id, "team")
+function TeamUtils.get_allies(caster_id, cx, cy, radius, include_self, caster_team_override)
+    local caster_team = caster_team_override
+    if caster_team == nil then
+        caster_team = Loci.get_entity_property(caster_id, "team")
+    end
+    if caster_team == nil then
+        return {}
+    end
     local ids = {}
     local nearby = (Loci.get_entities_in_radius and Loci.get_entities_in_radius({ x = cx, y = cy }, radius or TEAM_SCAN_RADIUS)) or {}
     for _, id in ipairs(nearby) do
@@ -124,8 +133,14 @@ function TeamUtils.get_allies(caster_id, cx, cy, radius, include_self)
 end
 
 --- Retorna ids de inimigos vivos dentro de `radius` unidades de (cx, cy).
-function TeamUtils.get_enemies(caster_id, cx, cy, radius)
-    local caster_team = Loci.get_entity_property(caster_id, "team")
+function TeamUtils.get_enemies(caster_id, cx, cy, radius, caster_team_override)
+    local caster_team = caster_team_override
+    if caster_team == nil then
+        caster_team = Loci.get_entity_property(caster_id, "team")
+    end
+    if caster_team == nil then
+        return {}
+    end
     local ids = {}
     local nearby = (Loci.get_entities_in_radius and Loci.get_entities_in_radius({ x = cx, y = cy }, radius or TEAM_SCAN_RADIUS)) or {}
     for _, id in ipairs(nearby) do

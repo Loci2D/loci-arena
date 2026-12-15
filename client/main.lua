@@ -630,8 +630,16 @@ local function sync_virtual_joystick_slots(my_entity, current_time)
     local now = current_time or get_client_time()
     local mana = tonumber((my_entity.get and my_entity:get("mana", 0)) or my_entity.mana or 0) or 0
     local fury_val = (my_entity.get and my_entity:get("fury_active")) or my_entity.fury_active
-    local fury_active = (fury_val == true or fury_val == "true")
     local has_allies = nil
+    local cur_tick = tonumber(loci._last_state_tick) or 0
+    local tick_rate = (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30.0
+    if tick_rate <= 0 then tick_rate = 30.0 end
+    local fury_until = tonumber((my_entity.get and my_entity:get("fury_until"))
+        or my_entity.fury_until
+        or (my_entity.properties and my_entity.properties["fury_until"])) or 0
+    local fury_active = (fury_val == true or fury_val == "true") and (fury_until == 0 or fury_until > cur_tick)
+    local fury_remaining = (fury_active and fury_until > cur_tick)
+        and ((fury_until - cur_tick) / tick_rate) or 0
 
     for slot = 1, 4 do
         local skill_name = SkillRanges.resolve_entity_skill(my_entity, slot)
@@ -664,6 +672,7 @@ local function sync_virtual_joystick_slots(my_entity, current_time)
             cooldown_remaining = cd_remaining,
             cooldown_duration = (cooldown_slots[slot].duration > 0 and cooldown_slots[slot].duration) or cd_total,
             locked_reason = locked_reason,
+            buff_remaining = (skill_name == "fury_reward") and fury_remaining or 0,
         })
     end
 end
@@ -812,9 +821,17 @@ local function return_to_connect_screen(status_msg, is_error)
     ConnectScreen.set_status(status_msg or "", is_error == true, false)
 end
 
+local function is_entity_dead(ent)
+    if not ent then return false end
+    local raw = (ent.get and ent:get("is_dead"))
+        or ent.is_dead
+        or (ent.properties and ent.properties["is_dead"])
+    return raw == true or raw == "true" or raw == 1 or raw == "1"
+end
+
 local function request_swap_hero()
     local me = loci.get_my_entity()
-    local is_dead = me and (me.is_dead or (me.properties and me.properties["is_dead"] == "true"))
+    local is_dead = is_entity_dead(me)
     if is_dead then
         print("[Client] Não é possível trocar de personagem enquanto estiver morto")
         return
@@ -1073,6 +1090,22 @@ function love.load(arg)
                     entity.vx = 0
                     entity.vy = 0
                 end
+                -- Nova baixa aliada renova o luto da Arya: reinicia a animação de
+                -- luto mesmo quando fury_active já era "true", deduplicando no mesmo tick.
+                local old_paralyzed = tonumber(old_val) or 0
+                if paralyzed_until > old_paralyzed and paralyzed_until > cur_tick then
+                    local anim_key = paralyzed_until
+                    local already_triggered = (entity._last_grief_anim_key == anim_key)
+                        or (cur_tick > 0 and entity._last_grief_anim_tick == cur_tick)
+                    if not already_triggered then
+                        entity._last_grief_anim_key = anim_key
+                        entity._last_grief_anim_tick = cur_tick
+                        local cname = (entity.get and entity:get("character_name"))
+                            or entity.character_name
+                            or (entity.properties and entity.properties["character_name"])
+                        sprite_anim.trigger_ally_death(entity.id, cname)
+                    end
+                end
             end
         elseif key == "fury_active" then
             if (new_val == true or new_val == "true") and entity then
@@ -1082,10 +1115,18 @@ function love.load(arg)
                     entity.vx = 0
                     entity.vy = 0
                 end
-                local cname = (entity.get and entity:get("character_name"))
-                    or entity.character_name
-                    or (entity.properties and entity.properties["character_name"])
-                sprite_anim.trigger_ally_death(entity.id, cname)
+                local paralyzed_until = get_entity_prop_number(entity, "paralyzed_until")
+                local anim_key = (paralyzed_until > 0) and paralyzed_until or cur_tick
+                local already_triggered = (entity._last_grief_anim_key == anim_key)
+                    or (cur_tick > 0 and entity._last_grief_anim_tick == cur_tick)
+                if not already_triggered then
+                    entity._last_grief_anim_key = anim_key
+                    entity._last_grief_anim_tick = cur_tick
+                    local cname = (entity.get and entity:get("character_name"))
+                        or entity.character_name
+                        or (entity.properties and entity.properties["character_name"])
+                    sprite_anim.trigger_ally_death(entity.id, cname)
+                end
             end
         elseif key == "character_name" then
             if entity then
@@ -1208,20 +1249,32 @@ end
 
 local function update_movement(my_entity)
     local dx, dy = read_move_input()
-    update_last_move_dir(dx, dy)
-    if my_entity and (math.abs(dx) >= 0.1 or math.abs(dy) >= 0.1) then
-        procedural_anim.set_facing_vector(my_entity.id, dx, dy)
-    end
     local cur_tick = tonumber(loci._last_state_tick) or 0
     local now = (love.timer and love.timer.getTime and love.timer.getTime()) or os.clock()
+    -- Morto (tela de morte até o respawn): ignora o input de movimento — não vira
+    -- o sprite, não atualiza a direção de mira e não envia intenção ao servidor.
+    if is_entity_dead(my_entity) then
+        dx, dy = 0, 0
+    else
+        update_last_move_dir(dx, dy)
+        if my_entity and (math.abs(dx) >= 0.1 or math.abs(dy) >= 0.1) then
+            procedural_anim.set_facing_vector(my_entity.id, dx, dy)
+        end
+    end
+
+    local vx, vy = my_entity and my_entity.vx, my_entity and my_entity.vy
     if movement_sync:step(my_entity, dx, dy, cur_tick, now, loci) and my_entity then
         -- Mantém paridade imediata de velocidade local com cast lock e slow no frame de envio
         if LocalPrediction.is_casting(my_entity, cur_tick) then
             my_entity.vx = 0
             my_entity.vy = 0
-        elseif not MovementSync.is_entity_dashing(my_entity, cur_tick) then
+        elseif MovementSync.is_entity_dashing(my_entity, cur_tick) then
+            -- send_move atualiza a velocidade local de imediato, mesmo durante o impulso.
+            my_entity.vx, my_entity.vy = vx, vy
+        else
             local speed_mult = LocalPrediction.get_slow_multiplier(my_entity, cur_tick)
                 * LocalPrediction.get_speed_boost_multiplier(my_entity, cur_tick)
+                * LocalPrediction.get_fury_multiplier(my_entity, cur_tick)
             if math.abs(speed_mult - 1.0) > 1e-6 then
                 my_entity.vx = (my_entity.vx or 0) * speed_mult
                 my_entity.vy = (my_entity.vy or 0) * speed_mult
@@ -1352,13 +1405,32 @@ local function cast_basic_attack(my_entity, now, use_button_gate)
     loci.send_action(1, action_dx, action_dy)
 end
 
+-- O SDK integra o dash diretamente, sem chamar o handler de caminhada.
+-- Corrigimos a origem como posição e projetamos apenas o impulso deste frame.
+local function prepare_local_prediction(me, dt)
+    if not me or not me.x or not me.y then return end
+    follow_server_map(me)
+    me.x, me.y = ArenaMap.recover_position(me.x, me.y, me.server_x, me.server_y)
+    if MovementSync.is_entity_dashing(me, loci._last_state_tick) and dt > 0 then
+        local ticks = dt * loci.get_server_tick_rate()
+        local vx, vy = me.server_vx or me.vx or 0, me.server_vy or me.vy or 0
+        if ticks > 0 then
+            local sx, sy = ArenaMap.project_step(me.x, me.y, vx * ticks, vy * ticks)
+            me.vx, me.vy = sx / ticks, sy / ticks
+        end
+    end
+end
+
 function love.update(dt)
     if client_state == "connect_screen" then
         ConnectScreen.update(dt)
         return
     end
 
-    -- Process incoming network packets and smooth entity interpolation
+    local before = loci.get_my_entity()
+    prepare_local_prediction(before, dt)
+    local start_x, start_y = before and before.x, before and before.y
+    local previous_map = ArenaMap.NAME
     loci.update(dt)
 
     if loci.get_session_token then
@@ -1392,6 +1464,13 @@ function love.update(dt)
 
     -- Sincroniza o mapa do servidor antes de input, clamp de entidades e câmera
     follow_server_map(my_entity)
+    if my_entity and my_entity.x and my_entity.y then
+        -- A reconciliação também pode deixar o colisor sobre o guarda-corpo.
+        if my_entity ~= before or ArenaMap.NAME ~= previous_map then
+            start_x, start_y = my_entity.server_x, my_entity.server_y
+        end
+        my_entity.x, my_entity.y = ArenaMap.recover_position(my_entity.x, my_entity.y, start_x, start_y)
+    end
 
     if show_touch_controls then
         virtual_joystick.set_hud_state({
@@ -1425,7 +1504,7 @@ function love.update(dt)
         sync_virtual_joystick_slots(my_entity, now)
 
         -- Processar habilidades dos botões virtuais (slots 1 a 4)
-        local is_dead = my_entity.is_dead or (my_entity.properties and my_entity.properties["is_dead"] == "true")
+        local is_dead = is_entity_dead(my_entity)
         if is_dead then
             clear_keyboard_aim()
         end
@@ -1523,9 +1602,9 @@ function love.update(dt)
         if speed > 0.05 then
             is_moving = true
         end
-        local p_state = procedural_anim.update_walk(dt, ent.id, is_moving, vx, vy)
         local char_name = ent.character_name or (ent.properties and ent.properties["character_name"]) or ""
-        local is_dead = ent.is_dead or (ent.properties and ent.properties["is_dead"] == "true")
+        local is_dead = is_entity_dead(ent)
+        local p_state = procedural_anim.update_walk(dt, ent.id, is_moving and not is_dead, vx, vy)
         sprite_anim.update(dt, ent.id, {
             character_name = char_name,
             direction = p_state and p_state.direction or "south",
@@ -1585,7 +1664,7 @@ end
 
 local function cast_ability_in_facing_direction(slot)
     local me = loci.get_my_entity()
-    local is_dead = me and (me.is_dead or (me.properties and me.properties["is_dead"] == "true"))
+    local is_dead = is_entity_dead(me)
     if is_dead then
         print("[Client] Cannot cast - you are dead!")
         return
@@ -1666,7 +1745,7 @@ function love.keypressed(key)
     elseif KEYBOARD_SKILL_KEYS[key] then
         local slot = KEYBOARD_SKILL_KEYS[key]
         local me = loci.get_my_entity()
-        local is_dead = me and (me.is_dead or (me.properties and me.properties["is_dead"] == "true"))
+        local is_dead = is_entity_dead(me)
         if me and not is_dead and (SkillRanges.resolve_entity_skill(me, slot) or get_entity_skill_by_slot(me, slot)) then
             keyboard_aim_slots[slot] = true
         end
@@ -1882,19 +1961,34 @@ local function draw_hotbar(my_entity)
 
     if cc_label then
         love.graphics.setFont(font_hud_small)
-        local cc_badge_name = (cc_label == "STUN" and "stun") or (cc_label == "DESARME" and "disarm") or "slow"
+        local cc_badge_name = (cc_label == "STUN" and "stun")
+            or (cc_label == "PARALISIA" and "paralyzed")
+            or (cc_label == "DESARME" and "disarm")
+            or "slow"
         local cc_badge = AssetCatalog.status_badge(cc_badge_name)
         local text_x = start_x
         if cc_badge then
-            AssetCatalog.draw_centered(cc_badge, start_x + 9, start_y - 11, 18, 18, 0, 1, 1, 1, 1)
-            text_x = start_x + 22
+            AssetCatalog.draw_centered(cc_badge, start_x + 11, start_y - 11, 22, 22, 0, 1, 1, 1, 1)
+            text_x = start_x + 26
         end
-        love.graphics.setColor(0.95, 0.3, 0.3, 0.95)
+        if cc_label == "PARALISIA" then
+            love.graphics.setColor(0.88, 0.68, 1.0, 1.0)
+        else
+            love.graphics.setColor(0.95, 0.3, 0.3, 0.95)
+        end
         love.graphics.print(string.format("CC ATIVO: %s (%.1fs)", cc_label, cc_remaining), text_x, start_y - 18)
     end
 
     local fury_value = my_entity:get("fury_active")
-    local fury_active = fury_value == true or fury_value == "true"
+
+    -- Tempo restante da janela de Fúria (fury_until em ticks do servidor -> segundos)
+    local fury_cur_tick = tonumber(loci._last_state_tick) or 0
+    local fury_tick_rate = (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30.0
+    if fury_tick_rate <= 0 then fury_tick_rate = 30.0 end
+    local fury_until_val = tonumber(my_entity:get("fury_until")) or 0
+    local fury_active = (fury_value == true or fury_value == "true") and (fury_until_val == 0 or fury_until_val > fury_cur_tick)
+    local fury_remaining = (fury_active and fury_until_val > fury_cur_tick)
+        and ((fury_until_val - fury_cur_tick) / fury_tick_rate) or 0
 
     -- Verificar se há aliados no time (espelha server/scripts/default_arena/data/skills/fury_reward.lua)
     local has_allies = false
@@ -2051,6 +2145,23 @@ local function draw_hotbar(my_entity)
                 end
             end
 
+            -- Pílula regressiva da janela de Fúria no topo do slot (sempre visível, mesmo em cooldown)
+            if fury_active and skill_name == "fury_reward" and fury_remaining > 0 then
+                local ftxt = string.format("%.1fs", fury_remaining)
+                local fw = font_hud_small:getWidth(ftxt) + 12
+                local fh = font_hud_small:getHeight() + 4
+                local fx = x + (slot_width - fw) / 2
+                local fy = y - fh + 4
+                love.graphics.setColor(0.14, 0.08, 0.02, 0.92)
+                love.graphics.rectangle("fill", fx, fy, fw, fh, 5, 5)
+                love.graphics.setColor(1.0, 0.78, 0.25, 0.98)
+                love.graphics.setLineWidth(1.5)
+                love.graphics.rectangle("line", fx, fy, fw, fh, 5, 5)
+                love.graphics.setLineWidth(1)
+                love.graphics.setColor(1.0, 0.90, 0.45, 1.0)
+                love.graphics.printf(ftxt, fx, fy + 2, fw, "center")
+            end
+
             -- Tecla
             love.graphics.setColor(0, 0, 0, 0.80)
             love.graphics.print(entry.key, x + 6, y + slot_height - 16)
@@ -2145,11 +2256,11 @@ function love.draw()
 
     -- Draw aim indicator (touch drag-to-aim OU teclado J/K/L segurado na direção de facing)
     if my_entity then
-        local my_is_dead = my_entity.is_dead or (my_entity.properties and my_entity.properties["is_dead"] == "true")
+        local my_is_dead = is_entity_dead(my_entity)
         for slot = 1, 4 do
             local aim_skill = SkillRanges.resolve_entity_skill(my_entity, slot)
             local skill_range_world = aim_skill and SkillRanges.range(aim_skill) or nil
-            local touch_aiming = show_touch_controls and (virtual_joystick.is_aiming(slot) or virtual_joystick.is_skill_cancelled(slot))
+            local touch_aiming = (not my_is_dead) and show_touch_controls and (virtual_joystick.is_aiming(slot) or virtual_joystick.is_skill_cancelled(slot))
             local kb_aiming = (not my_is_dead) and (keyboard_aim_slots[slot] == true)
 
             if aim_skill and skill_range_world and (touch_aiming or kb_aiming) then
@@ -2204,8 +2315,7 @@ function love.draw()
                     local tip_y = player_y + aim_dy * seg_far
 
                     if aim_shape == "cone" and aim_length > 0 then
-                        local cone_dot = SkillRanges.cone_dot(aim_skill) or 0.2
-                        local half_angle = math.acos(math.max(-1, math.min(1, cone_dot)))
+                        local half_angle = SkillRanges.half_angle(aim_skill) or math.acos(SkillRanges.cone_dot(aim_skill))
                         local angle = math.atan2(aim_dy, aim_dx)
                         love.graphics.setColor(cr, cg, cb, is_cancelled and 0.16 or 0.24)
                         love.graphics.arc("fill", "pie", player_x, player_y, aim_length, angle - half_angle, angle + half_angle)
@@ -2505,7 +2615,7 @@ function draw_entity(ent, is_me)
     local py = ent.y * VISUAL_SCALE
 
     -- Verificar se está morto
-    local is_dead = ent.is_dead or (ent.properties and ent.properties["is_dead"] == "true")
+    local is_dead = is_entity_dead(ent)
 
     -- Verificar escudo (precisa ser antes da barra de HP)
     local shield_active = (ent.shield_active == "1" or ent.shield_active == 1) or 
@@ -2540,6 +2650,54 @@ function draw_entity(ent, is_me)
     local raw_team = ent.team or (ent.properties and ent.properties["team"])
     local team = raw_team ~= nil and tostring(raw_team) or nil
     draw_team_shadow(px, py, shadow_radius_x, shadow_radius_y, team, is_dead)
+
+    local cur_tick = tonumber(loci._last_state_tick) or 0
+    local function is_tick_active(val)
+        return val > 0 and (cur_tick == 0 or val > cur_tick)
+    end
+    local paralyzed_until = get_entity_prop_number(ent, "paralyzed_until")
+    local invulnerable_until = get_entity_prop_number(ent, "invulnerable_until")
+    local fury_until = get_entity_prop_number(ent, "fury_until")
+    local fury_val = ent.fury_active or (ent.properties and ent.properties["fury_active"])
+    local is_paralyzed = (not is_dead) and is_tick_active(paralyzed_until)
+    local is_invulnerable = (not is_dead) and is_tick_active(invulnerable_until)
+    local is_fury_active = (not is_dead)
+        and (fury_val == true or fury_val == "true")
+        and (fury_until == 0 or is_tick_active(fury_until))
+
+    -- Auras no chão (antes do sprite): invulnerabilidade dourada, paralisia roxa e Fúria
+    if is_invulnerable or is_paralyzed or is_fury_active then
+        local pulse = 0.5 + 0.5 * math.sin(get_client_time() * 8)
+        if is_invulnerable then
+            local inv_rx = (21 + pulse * 3) * scale
+            local inv_ry = (8.0 + pulse * 1.3) * scale
+            love.graphics.setColor(1.0, 0.82, 0.25, 0.16 + pulse * 0.10)
+            love.graphics.ellipse("fill", px, py, inv_rx, inv_ry)
+            love.graphics.setLineWidth(2.5)
+            love.graphics.setColor(1.0, 0.88, 0.35, 0.78 + pulse * 0.20)
+            love.graphics.ellipse("line", px, py, inv_rx, inv_ry)
+            love.graphics.setLineWidth(1)
+        end
+        if is_paralyzed then
+            local halo_rx = (17 + pulse * 3) * scale
+            local halo_ry = (6.5 + pulse * 1.2) * scale
+            love.graphics.setColor(0.55, 0.25, 0.90, 0.22 + pulse * 0.12)
+            love.graphics.ellipse("fill", px, py, halo_rx, halo_ry)
+            love.graphics.setLineWidth(2.5)
+            love.graphics.setColor(0.82, 0.55, 1.0, 0.70 + pulse * 0.25)
+            love.graphics.ellipse("line", px, py, halo_rx, halo_ry)
+            love.graphics.setLineWidth(1)
+        elseif is_fury_active then
+            local fury_rx = (16 + pulse * 2.5) * scale
+            local fury_ry = (6.0 + pulse * 1.0) * scale
+            love.graphics.setColor(1.0, 0.45, 0.10, 0.18 + pulse * 0.12)
+            love.graphics.ellipse("fill", px, py, fury_rx, fury_ry)
+            love.graphics.setLineWidth(2)
+            love.graphics.setColor(1.0, 0.68, 0.18, 0.72 + pulse * 0.22)
+            love.graphics.ellipse("line", px, py, fury_rx, fury_ry)
+            love.graphics.setLineWidth(1)
+        end
+    end
 
     -- Aura persistente de escudo ao redor do personagem protegido (plano do chão 3/4)
     if not is_dead and shield_active and shield_value > 0 then
@@ -2638,17 +2796,12 @@ function draw_entity(ent, is_me)
     local label_y = bar_y - 14
     love.graphics.print(label, px - tw / 2, label_y)
 
-    -- Status effects (Badges V2: Stun / Desarme / Slow / Frágil / Escudo / Velocidade / Fúria / Morto)
-    local cur_tick = tonumber(loci._last_state_tick) or 0
-    local function is_tick_active(val)
-        return val > 0 and (cur_tick == 0 or val > cur_tick)
-    end
+    -- Status effects (Badges V2: Stun / Paralisia / Desarme / Slow / Frágil / Escudo / Velocidade / Fúria / Morto)
     local stunned_until = tonumber(ent.stunned_until or (ent.properties and ent.properties["stunned_until"])) or 0
     local disarmed_until = tonumber(ent.disarmed_until or (ent.properties and ent.properties["disarmed_until"])) or 0
     local slowed_until = tonumber(ent.slowed_until or (ent.properties and ent.properties["slowed_until"])) or 0
     local speed_boost_until = tonumber(ent.speed_boost_until or (ent.properties and ent.properties["speed_boost_until"])) or 0
     local fragile_val = tostring(ent.fragile or (ent.properties and ent.properties["fragile"]) or "0")
-    local fury_val = ent.fury_active or (ent.properties and ent.properties["fury_active"])
 
     if is_dead then
         local skull = AssetCatalog.status_badge("dead_skull")
@@ -2663,9 +2816,9 @@ function draw_entity(ent, is_me)
         if fragile_val == "1" then active_badges[#active_badges + 1] = "fragile" end
         if shield_active and shield_value > 0 then active_badges[#active_badges + 1] = "shield_buff" end
         if is_tick_active(speed_boost_until) then active_badges[#active_badges + 1] = "speed_boost" end
-        if fury_val == true or fury_val == "true" then active_badges[#active_badges + 1] = "fury_passive" end
+        if is_fury_active then active_badges[#active_badges + 1] = "fury_passive" end
 
-        local status_y = label_y - 13
+        local status_y = label_y - 16
         local drew_any_badge = false
         if #active_badges > 0 and AssetCatalog.is_available() then
             local badge_imgs = {}
@@ -2676,8 +2829,8 @@ function draw_entity(ent, is_me)
                 end
             end
             if #badge_imgs > 0 then
-                local badge_size = 18
-                local gap = 4
+                local badge_size = 24
+                local gap = 5
                 local total_w = (#badge_imgs * badge_size) + ((#badge_imgs - 1) * gap)
                 local start_bx = px - (total_w / 2) + (badge_size / 2)
                 for idx, bimg in ipairs(badge_imgs) do
@@ -2687,24 +2840,68 @@ function draw_entity(ent, is_me)
                 end
             end
         end
+        local text_y = label_y - 14
+        local drew_primary_cc = false
         if not drew_any_badge then
-            local text_y = label_y - 14
             if is_tick_active(stunned_until) then
                 love.graphics.setColor(1.0, 0.9, 0.2, 0.95)
                 local txt = "* STUNNED *"
                 local tw_s = font:getWidth(txt)
                 love.graphics.print(txt, px - tw_s / 2, text_y)
+                drew_primary_cc = true
             elseif is_tick_active(disarmed_until) then
                 love.graphics.setColor(1.0, 0.4, 0.4, 0.95)
                 local txt = "[DESARMADA]"
                 local tw_d = font:getWidth(txt)
                 love.graphics.print(txt, px - tw_d / 2, text_y)
+                drew_primary_cc = true
             elseif is_tick_active(slowed_until) then
                 love.graphics.setColor(0.35, 0.85, 1.0, 0.95)
                 local txt = "* SLOW *"
                 local tw_sl = font:getWidth(txt)
                 love.graphics.print(txt, px - tw_sl / 2, text_y)
+                drew_primary_cc = true
             end
+        end
+        if is_paralyzed then
+            local pill_font = font_hud_small or font
+            love.graphics.setFont(pill_font)
+            local para_badge = AssetCatalog.is_available() and AssetCatalog.status_badge("paralyzed") or nil
+            local label_core = is_invulnerable and "PARALISIA • IMUNE" or "PARALISIA"
+            local txt = para_badge and label_core or ("* " .. label_core .. " *")
+            local icon_size = para_badge and 22 or 0
+            local icon_gap = para_badge and 6 or 0
+            local tw_p = pill_font:getWidth(txt)
+            local th_p = pill_font:getHeight()
+            local pad_x = 9
+            local pill_h = math.max(26, th_p + 10)
+            local pill_w = icon_size + icon_gap + tw_p + pad_x * 2
+            local pill_cy
+            if drew_any_badge then
+                pill_cy = status_y - 12 - (pill_h / 2) - 4
+            elseif drew_primary_cc then
+                pill_cy = text_y - (pill_h / 2) - 6
+            else
+                pill_cy = label_y - (pill_h / 2) - 6
+            end
+            local pill_x = px - pill_w / 2
+            local pill_y = pill_cy - pill_h / 2
+            love.graphics.setColor(0.12, 0.05, 0.22, 0.90)
+            love.graphics.rectangle("fill", pill_x, pill_y, pill_w, pill_h, 6, 6)
+            love.graphics.setLineWidth(2)
+            if is_invulnerable then
+                love.graphics.setColor(1.0, 0.86, 0.35, 0.98)
+            else
+                love.graphics.setColor(0.84, 0.60, 1.0, 0.95)
+            end
+            love.graphics.rectangle("line", pill_x, pill_y, pill_w, pill_h, 6, 6)
+            love.graphics.setLineWidth(1)
+            if para_badge then
+                AssetCatalog.draw_centered(para_badge, pill_x + pad_x + icon_size / 2, pill_cy, icon_size, icon_size, 0, 1, 1, 1, 1.0)
+            end
+            love.graphics.setColor(0.95, 0.85, 1.0, 1.0)
+            love.graphics.print(txt, pill_x + pad_x + icon_size + icon_gap, pill_cy - th_p / 2)
+            love.graphics.setFont(font)
         end
     end
     love.graphics.setColor(1, 1, 1, 1)
