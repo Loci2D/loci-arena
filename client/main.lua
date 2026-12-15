@@ -1247,12 +1247,16 @@ local function update_movement(my_entity)
     end
     local cur_tick = tonumber(loci._last_state_tick) or 0
     local now = (love.timer and love.timer.getTime and love.timer.getTime()) or os.clock()
+    local vx, vy = my_entity and my_entity.vx, my_entity and my_entity.vy
     if movement_sync:step(my_entity, dx, dy, cur_tick, now, loci) and my_entity then
         -- Mantém paridade imediata de velocidade local com cast lock e slow no frame de envio
         if LocalPrediction.is_casting(my_entity, cur_tick) then
             my_entity.vx = 0
             my_entity.vy = 0
-        elseif not MovementSync.is_entity_dashing(my_entity, cur_tick) then
+        elseif MovementSync.is_entity_dashing(my_entity, cur_tick) then
+            -- send_move atualiza a velocidade local de imediato, mesmo durante o impulso.
+            my_entity.vx, my_entity.vy = vx, vy
+        else
             local speed_mult = LocalPrediction.get_slow_multiplier(my_entity, cur_tick)
                 * LocalPrediction.get_speed_boost_multiplier(my_entity, cur_tick)
                 * LocalPrediction.get_fury_multiplier(my_entity, cur_tick)
@@ -1386,13 +1390,32 @@ local function cast_basic_attack(my_entity, now, use_button_gate)
     loci.send_action(1, action_dx, action_dy)
 end
 
+-- O SDK integra o dash diretamente, sem chamar o handler de caminhada.
+-- Corrigimos a origem como posição e projetamos apenas o impulso deste frame.
+local function prepare_local_prediction(me, dt)
+    if not me or not me.x or not me.y then return end
+    follow_server_map(me)
+    me.x, me.y = ArenaMap.recover_position(me.x, me.y, me.server_x, me.server_y)
+    if MovementSync.is_entity_dashing(me, loci._last_state_tick) and dt > 0 then
+        local ticks = dt * loci.get_server_tick_rate()
+        local vx, vy = me.server_vx or me.vx or 0, me.server_vy or me.vy or 0
+        if ticks > 0 then
+            local sx, sy = ArenaMap.project_step(me.x, me.y, vx * ticks, vy * ticks)
+            me.vx, me.vy = sx / ticks, sy / ticks
+        end
+    end
+end
+
 function love.update(dt)
     if client_state == "connect_screen" then
         ConnectScreen.update(dt)
         return
     end
 
-    -- Process incoming network packets and smooth entity interpolation
+    local before = loci.get_my_entity()
+    prepare_local_prediction(before, dt)
+    local start_x, start_y = before and before.x, before and before.y
+    local previous_map = ArenaMap.NAME
     loci.update(dt)
 
     if loci.get_session_token then
@@ -1426,6 +1449,13 @@ function love.update(dt)
 
     -- Sincroniza o mapa do servidor antes de input, clamp de entidades e câmera
     follow_server_map(my_entity)
+    if my_entity and my_entity.x and my_entity.y then
+        -- A reconciliação também pode deixar o colisor sobre o guarda-corpo.
+        if my_entity ~= before or ArenaMap.NAME ~= previous_map then
+            start_x, start_y = my_entity.server_x, my_entity.server_y
+        end
+        my_entity.x, my_entity.y = ArenaMap.recover_position(my_entity.x, my_entity.y, start_x, start_y)
+    end
 
     if show_touch_controls then
         virtual_joystick.set_hud_state({

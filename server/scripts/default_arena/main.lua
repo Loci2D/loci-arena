@@ -50,9 +50,20 @@ local function get_current_xy(entity_id)
     return get_coords(pos)
 end
 
-local function set_position_clamped(entity_id, x, y)
-    local cx, cy = ArenaBounds.clamp_xy(x, y)
-    Loci.Commands.set_position(entity_id, { x = cx, y = cy })
+-- Projeta todo o percurso da separação, mesmo quando o destino já é livre
+-- do outro lado do guarda-corpo.
+local function project_position(x, y, target_x, target_y)
+    local dx, dy = ArenaBounds.project_velocity(x, y, target_x - x, target_y - y)
+    return x + dx, y + dy
+end
+
+local function set_collision_position(id, previous, x, y, only_if_blocked)
+    local origin_x, origin_y = ArenaBounds.resolve_walkable(previous.x, previous.y)
+    local px, py = project_position(origin_x, origin_y, x, y)
+    if not only_if_blocked or math.abs(px - x) > 1e-6 or math.abs(py - y) > 1e-6 then
+        Loci.Commands.set_position(id, { x = px, y = py })
+    end
+    return px, py
 end
 
 -- Importa os sistemas modulares da arena (via VFS nativo do Loci2D)
@@ -377,29 +388,29 @@ local function resolve_bodyblock_overlaps(post_positions)
                     local old_bx, old_by = pb.x, pb.y
 
                     if moving_a and not moving_b then
-                        local nax, nay = ArenaBounds.clamp_xy(pa.x - nx * overlap, pa.y - ny * overlap)
+                        local nax, nay = project_position(pa.x, pa.y, pa.x - nx * overlap, pa.y - ny * overlap)
                         local moved_a = math.sqrt((nax - old_ax) ^ 2 + (nay - old_ay) ^ 2)
                         pa.x, pa.y = nax, nay
                         local rem = math.max(0.0, overlap - moved_a)
                         if rem > 1e-4 then
-                            pb.x, pb.y = ArenaBounds.clamp_xy(pb.x + nx * rem, pb.y + ny * rem)
+                            pb.x, pb.y = project_position(pb.x, pb.y, pb.x + nx * rem, pb.y + ny * rem)
                             modified[id_b] = true
                         end
                         modified[id_a] = true
                     elseif moving_b and not moving_a then
-                        local nbx, nby = ArenaBounds.clamp_xy(pb.x + nx * overlap, pb.y + ny * overlap)
+                        local nbx, nby = project_position(pb.x, pb.y, pb.x + nx * overlap, pb.y + ny * overlap)
                         local moved_b = math.sqrt((nbx - old_bx) ^ 2 + (nby - old_by) ^ 2)
                         pb.x, pb.y = nbx, nby
                         local rem = math.max(0.0, overlap - moved_b)
                         if rem > 1e-4 then
-                            pa.x, pa.y = ArenaBounds.clamp_xy(pa.x - nx * rem, pa.y - ny * rem)
+                            pa.x, pa.y = project_position(pa.x, pa.y, pa.x - nx * rem, pa.y - ny * rem)
                             modified[id_a] = true
                         end
                         modified[id_b] = true
                     else
                         local half = overlap * 0.5
-                        local nax, nay = ArenaBounds.clamp_xy(pa.x - nx * half, pa.y - ny * half)
-                        local nbx, nby = ArenaBounds.clamp_xy(pb.x + nx * half, pb.y + ny * half)
+                        local nax, nay = project_position(pa.x, pa.y, pa.x - nx * half, pa.y - ny * half)
+                        local nbx, nby = project_position(pb.x, pb.y, pb.x + nx * half, pb.y + ny * half)
                         local sep_dx = nbx - nax
                         local sep_dy = nby - nay
                         local sep_dist = math.sqrt(sep_dx * sep_dx + sep_dy * sep_dy)
@@ -409,9 +420,9 @@ local function resolve_bodyblock_overlaps(post_positions)
                             local ax_clamped = (math.abs(nax - (pa.x - nx * half)) > 1e-4) or (math.abs(nay - (pa.y - ny * half)) > 1e-4)
                             local bx_clamped = (math.abs(nbx - (pb.x + nx * half)) > 1e-4) or (math.abs(nby - (pb.y + ny * half)) > 1e-4)
                             if bx_clamped and not ax_clamped then
-                                nax, nay = ArenaBounds.clamp_xy(nax - nx * rem, nay - ny * rem)
+                                nax, nay = project_position(nax, nay, nax - nx * rem, nay - ny * rem)
                             elseif ax_clamped and not bx_clamped then
-                                nbx, nby = ArenaBounds.clamp_xy(nbx + nx * rem, nby + ny * rem)
+                                nbx, nby = project_position(nbx, nby, nbx + nx * rem, nby + ny * rem)
                             end
                         end
                         pa.x, pa.y = nax, nay
@@ -428,7 +439,7 @@ local function resolve_bodyblock_overlaps(post_positions)
     for entity_id, _ in safe_pairs(modified) do
         local p = post_positions[entity_id]
         if p then
-            set_position_clamped(entity_id, p.x, p.y)
+            Loci.Commands.set_position(entity_id, { x = p.x, y = p.y })
         end
     end
 end
@@ -452,7 +463,8 @@ function on_tick(current_tick)
             local pos = Loci.get_entity_position(entity_id)
             if pos then
                 local px, py = get_coords(pos)
-                last_tick_positions[entity_id] = { x = px, y = py }
+                local start_x, start_y, recovered = ArenaBounds.resolve_walkable(px, py, last_tick_positions[entity_id])
+                last_tick_positions[entity_id] = { x = start_x, y = start_y }
 
                 local cur_vx, cur_vy = ArenaBounds.get_current_velocity(entity_id)
 
@@ -471,16 +483,19 @@ function on_tick(current_tick)
                     end
                 end
 
-                local post_x, post_y = ArenaBounds.predict_post_step_xy(entity_id, px, py, cur_vx, cur_vy)
-
-                -- Segurança do mapa: se o passo deste tick terminar dentro de muro ou abismo
-                -- (knockback, overlap de bodyblock, spawn antigo), devolve à posição livre mais próxima.
-                local safe_x, safe_y, moved = ArenaBounds.resolve_walkable(post_x, post_y)
-                if moved then
-                    Loci.Commands.set_position(entity_id, { x = safe_x, y = safe_y })
-                    Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
-                    post_x, post_y = safe_x, safe_y
-                    cur_vx, cur_vy = 0, 0
+                -- A física integra a velocidade antiga antes de aplicar o buffer.
+                -- Se a origem ou o percurso precisou de correção, grava o destino
+                -- seguro desse tick e mantém só o deslocamento permitido na velocidade.
+                local step_x, step_y = ArenaBounds.project_velocity(start_x, start_y, cur_vx, cur_vy)
+                local post_x, post_y = start_x + step_x, start_y + step_y
+                if recovered or math.abs(step_x - cur_vx) > 1e-6 or math.abs(step_y - cur_vy) > 1e-6 then
+                    Loci.Commands.set_position(entity_id, { x = post_x, y = post_y })
+                    if step_x ~= cur_vx or step_y ~= cur_vy then
+                        -- Um impulso já expirado pode ter uma parada pendente no buffer.
+                        cur_vx, cur_vy = 0, 0
+                        if is_entity_dashing(entity_id) then cur_vx, cur_vy = step_x, step_y end
+                        Loci.Commands.set_velocity(entity_id, { x = cur_vx, y = cur_vy })
+                    end
                 end
 
                 -- Área de teste de Slow CC: retângulo [20, 30] x [20, 30]
@@ -803,21 +818,25 @@ function on_collision(entity_a, entity_b)
     local res_a_x, res_a_y = cur_a_x, cur_a_y
     local res_b_x, res_b_y = cur_b_x, cur_b_y
 
+    -- Ao se afastar, aceita a separação nativa apenas até a superfície do mapa.
+    if rel_dist > 1e-4 and (moving_a or moving_b) and not (moving_a and moving_b) then
+        local intent = moving_a and intent_a or intent_b
+        local sign = moving_a and 1 or -1
+        if sign * (intent.dir_x * nx + intent.dir_y * ny) > 0.1 then
+            set_collision_position(entity_a, prev_a, cur_a_x, cur_a_y, true)
+            set_collision_position(entity_b, prev_b, cur_b_x, cur_b_y, true)
+            return
+        end
+    end
+
     -- Caso 1: Jogador A está se movendo e Jogador B está parado
     if moving_a and not moving_b then
-        if rel_dist > 1e-4 then
-            local dot_away = intent_a.dir_x * nx + intent_a.dir_y * ny
-            if dot_away > 0.1 then
-                return
-            end
-        end
-
         -- Mantém B estritamente parado na posição anterior
         res_b_x, res_b_y = ArenaBounds.clamp_xy(prev_b.x, prev_b.y)
         res_a_x, res_a_y = ArenaBounds.clamp_xy(res_b_x + nx * MIN_DIST, res_b_y + ny * MIN_DIST)
-        set_position_clamped(entity_b, res_b_x, res_b_y)
+        res_b_x, res_b_y = set_collision_position(entity_b, prev_b, res_b_x, res_b_y)
         Loci.Commands.set_velocity(entity_b, { x = 0, y = 0 })
-        set_position_clamped(entity_a, res_a_x, res_a_y)
+        res_a_x, res_a_y = set_collision_position(entity_a, prev_a, res_a_x, res_a_y)
 
         local overrides = { [entity_a] = { x = res_a_x, y = res_a_y }, [entity_b] = { x = res_b_x, y = res_b_y } }
         local vx, vy = compute_walk_velocity(entity_a, intent_a.dir_x, intent_a.dir_y, intent_a.speed, false, overrides)
@@ -826,18 +845,11 @@ function on_collision(entity_a, entity_b)
     -- Caso 2: Jogador B está se movendo e Jogador A está parado
     elseif moving_b and not moving_a then
         local inv_nx, inv_ny = -nx, -ny
-        if rel_dist > 1e-4 then
-            local dot_away = intent_b.dir_x * inv_nx + intent_b.dir_y * inv_ny
-            if dot_away > 0.1 then
-                return
-            end
-        end
-
         res_a_x, res_a_y = ArenaBounds.clamp_xy(prev_a.x, prev_a.y)
         res_b_x, res_b_y = ArenaBounds.clamp_xy(res_a_x + inv_nx * MIN_DIST, res_a_y + inv_ny * MIN_DIST)
-        set_position_clamped(entity_a, res_a_x, res_a_y)
+        res_a_x, res_a_y = set_collision_position(entity_a, prev_a, res_a_x, res_a_y)
         Loci.Commands.set_velocity(entity_a, { x = 0, y = 0 })
-        set_position_clamped(entity_b, res_b_x, res_b_y)
+        res_b_x, res_b_y = set_collision_position(entity_b, prev_b, res_b_x, res_b_y)
 
         local overrides = { [entity_a] = { x = res_a_x, y = res_a_y }, [entity_b] = { x = res_b_x, y = res_b_y } }
         local vx, vy = compute_walk_velocity(entity_b, intent_b.dir_x, intent_b.dir_y, intent_b.speed, false, overrides)
@@ -850,8 +862,8 @@ function on_collision(entity_a, entity_b)
         res_a_x, res_a_y = ArenaBounds.clamp_xy(mid_x + nx * (MIN_DIST * 0.5), mid_y + ny * (MIN_DIST * 0.5))
         res_b_x, res_b_y = ArenaBounds.clamp_xy(mid_x - nx * (MIN_DIST * 0.5), mid_y - ny * (MIN_DIST * 0.5))
 
-        set_position_clamped(entity_a, res_a_x, res_a_y)
-        set_position_clamped(entity_b, res_b_x, res_b_y)
+        res_a_x, res_a_y = set_collision_position(entity_a, prev_a, res_a_x, res_a_y)
+        res_b_x, res_b_y = set_collision_position(entity_b, prev_b, res_b_x, res_b_y)
 
         local overrides = { [entity_a] = { x = res_a_x, y = res_a_y }, [entity_b] = { x = res_b_x, y = res_b_y } }
         local vax, vay = compute_walk_velocity(entity_a, intent_a.dir_x, intent_a.dir_y, intent_a.speed, false, overrides)
@@ -863,8 +875,8 @@ function on_collision(entity_a, entity_b)
     else
         local mid_x = (prev_a.x + prev_b.x) * 0.5
         local mid_y = (prev_a.y + prev_b.y) * 0.5
-        set_position_clamped(entity_a, mid_x + nx * (MIN_DIST * 0.5), mid_y + ny * (MIN_DIST * 0.5))
-        set_position_clamped(entity_b, mid_x - nx * (MIN_DIST * 0.5), mid_y - ny * (MIN_DIST * 0.5))
+        set_collision_position(entity_a, prev_a, mid_x + nx * (MIN_DIST * 0.5), mid_y + ny * (MIN_DIST * 0.5))
+        set_collision_position(entity_b, prev_b, mid_x - nx * (MIN_DIST * 0.5), mid_y - ny * (MIN_DIST * 0.5))
         Loci.Commands.set_velocity(entity_a, { x = 0, y = 0 })
         Loci.Commands.set_velocity(entity_b, { x = 0, y = 0 })
     end
