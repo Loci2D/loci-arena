@@ -41,10 +41,14 @@ function respawn_system.mark_dead(entity_id)
     Loci.Commands.set_property(entity_id, "mag_def_bonus_until", "0")
     Loci.Commands.set_property(entity_id, "fragile", "0")
     Loci.Commands.set_property(entity_id, "fragile_until", "0")
-    Loci.Commands.set_property(entity_id, "shield", "0")
-    Loci.Commands.set_property(entity_id, "shield_active", "0")
-    Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
     local cs = package.loaded["core.combat_system"]
+    if cs and cs.clear_shield then
+        cs.clear_shield(entity_id, current_tick_internal)
+    else
+        Loci.Commands.set_property(entity_id, "shield", "0")
+        Loci.Commands.set_property(entity_id, "shield_active", "0")
+        Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
+    end
     if cs and cs.set_fury_state then
         cs.set_fury_state(entity_id, false, 0, current_tick_internal)
     else
@@ -81,10 +85,14 @@ function respawn_system.mark_alive(entity_id)
     Loci.Commands.set_property(entity_id, "mag_def_bonus_until", "0")
     Loci.Commands.set_property(entity_id, "fragile", "0")
     Loci.Commands.set_property(entity_id, "fragile_until", "0")
-    Loci.Commands.set_property(entity_id, "shield", "0")
-    Loci.Commands.set_property(entity_id, "shield_active", "0")
-    Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
     local cs = package.loaded["core.combat_system"]
+    if cs and cs.clear_shield then
+        cs.clear_shield(entity_id, current_tick_internal)
+    else
+        Loci.Commands.set_property(entity_id, "shield", "0")
+        Loci.Commands.set_property(entity_id, "shield_active", "0")
+        Loci.Commands.set_property(entity_id, "shield_end_tick", "0")
+    end
     if cs and cs.set_fury_state then
         cs.set_fury_state(entity_id, false, 0, current_tick_internal)
     else
