@@ -134,6 +134,9 @@ function respawn_system.revive_player(entity_id)
     if idx then
         local max_hp = tonumber(Loci.get_entity_property(entity_id, "max_hp") or 100) or 100
         
+        -- Limpar CCs/buffs/dash residuais, remover da lista e marcar vivo
+        respawn_system.mark_alive(entity_id)
+
         -- Restaurar HP (write_hp mantém o HP pendente do tick consistente)
         local cs = package.loaded["core.combat_system"]
         if cs and cs.write_hp then
@@ -141,13 +144,9 @@ function respawn_system.revive_player(entity_id)
         else
             Loci.Commands.set_property(entity_id, "hp", tostring(max_hp))
         end
-        Loci.Commands.set_property(entity_id, "is_dead", "false")
 
         -- Renasce na base do próprio time (mapa principal)
         respawn_system.move_to_team_spawn(entity_id)
-
-        -- Remover da lista de mortos
-        table.remove(dead_players, idx)
 
         Loci.Log.info("[Respawn] Entity " .. entity_id .. " has been revived!")
         return true
