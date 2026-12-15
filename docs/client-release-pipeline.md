@@ -12,7 +12,7 @@ Este documento descreve como o cliente **Loci Arena** é empacotado e distribuí
 | **Linux (x86_64)** | `loci-arena-<versao>-linux-x86_64.AppImage` | AppImage autocontido (`love 11.5` + `game.love` + `pb.so` compilado em C99 com glibc <= 2.14) |
 | **Windows (x64)** | `loci-arena-<versao>-win64-setup.exe` | Instalador NSIS (instalação por usuário em `%LOCALAPPDATA%\Loci Arena`, atalhos e desinstalador) |
 | **Windows (x64 portátil)** | `loci-arena-<versao>-win64-portable.zip` | Pasta portátil pronta para extrair e executar `LociArena.exe` |
-| **macOS (Universal)** | `loci-arena-<versao>-macos-universal.zip` | `Loci Arena.app` Universal (`arm64` + `x86_64`) com `pb.dylib`, gerado no `ubuntu-latest` (ou `.dmg` via `--format dmg` no macOS) |
+| **macOS (Universal)** | `loci-arena-<versao>-macos-universal.zip` | `Loci Arena.app` Universal (`arm64` + `x86_64`) com `pb.dylib` e `README-macOS.txt`, gerado no `ubuntu-latest` (ou `.dmg` via `--format dmg` no macOS) |
 | **Multiplataforma** | `loci-arena-<versao>.love` | Pacote Love2D puro para quem já possui `love` 11.5+ instalado |
 | **Integridade** | `SHA256SUMS.txt` | Checksums SHA-256 unificados de todos os artefatos |
 
@@ -53,5 +53,5 @@ Este documento descreve como o cliente **Loci Arena** é empacotado e distribuí
 
 ## 4. Observações de Distribuição (macOS Gatekeeper & Windows SmartScreen)
 
-- **macOS:** O `Loci Arena.app` usa os binários universais (`arm64` + `x86_64`) com assinatura *ad-hoc* linker-signed no `arm64`, sem certificado Apple Developer pago nem notarização. Na primeira execução após extrair o `.zip` (ou montar `.dmg`), o Gatekeeper pode exibir aviso de desenvolvedor não identificado — abra com **Botão direito → Abrir** (ou `xattr -cr "/Applications/Loci Arena.app"`).
+- **macOS:** O `Loci Arena.app` usa os binários universais (`arm64` + `x86_64`) sem certificado Apple Developer pago nem notarização. Na primeira execução após extrair o `.zip` (ou montar `.dmg`), o Gatekeeper bloqueia a abertura automática — o pacote acompanha [`README-macOS.txt`](../packaging/macos/README-macOS.txt) com o passo a passo via **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim** (macOS Sequoia 15+, ou **Botão direito → Abrir** em versões anteriores) ou via Terminal (`xattr -dr com.apple.quarantine "/caminho/para/Loci Arena.app"`).
 - **Windows:** O instalador NSIS (`LociArena.exe` e `setup.exe`) não possui assinatura Authenticode comercial, portanto o Windows SmartScreen pode pedir confirmação ("Mais informações → Executar assim mesmo").
