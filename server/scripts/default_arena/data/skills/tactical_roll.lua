@@ -28,13 +28,8 @@ return {
         local dash_speed = skill_data.dash_speed or (skill_data.range / dash_duration)
 
         -- Ativa o rolamento físico autoritativo (dashing_until + sem bodyblock de jogadores)
-        DashSystem.begin_dash(entity_id, current_tick, dash_duration)
-
         local proj_vx, proj_vy = ArenaBounds.project_velocity(caster_x, caster_y, aim_x * dash_speed, aim_y * dash_speed)
-        Loci.Commands.set_velocity(entity_id, {
-            x = proj_vx,
-            y = proj_vy
-        })
+        DashSystem.begin_dash(entity_id, current_tick, dash_duration, proj_vx, proj_vy)
 
         if Loci and Loci.Log then
             Loci.Log.info(string.format("[Tactical Roll] Executado por %s", tostring(entity_id)))

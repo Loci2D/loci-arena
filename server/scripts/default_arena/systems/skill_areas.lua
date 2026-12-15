@@ -1,23 +1,27 @@
 -- Áreas no chão que uma habilidade lançada acerta, para objetos do mapa que não são entidades
 -- (caixas quebráveis, botão do terremoto). As próprias habilidades continuam calculando o dano
--- nos jogadores; aqui é só uma aproximação em círculos {x, y, r} do alcance do golpe.
+-- nos jogadores; o leque compartilha a geometria com o dano nos jogadores.
 --
 -- Formatos:
 --   projectile  nada no lançamento (o projétil conta quando bate em algo)
 --   self        área em volta do conjurador (range 0, ex.: Nova de Gelo)
 --   ground      área no ponto mirado (conjurador + direção * alcance * força da mira)
 --   dash        rastro de círculos ao longo do avanço
+--   cone        leque frontal (conjurador -> direção * alcance, semi-ângulo do skill)
 --   melee       golpe na frente do personagem (padrão)
 --
 -- O formato vem de SHAPES quando a habilidade está listada; se não estiver, é deduzido dos
 -- dados (projectile_speed = projétil, range 0 = em volta). Habilidade nova só precisa entrar
 -- em SHAPES se for de área mirada ou de avanço.
 
+local Sector = require("core.sector")
+
 local SkillAreas = {}
 
 SkillAreas.SHAPES = {
     arrow_rain = "ground", earthquake_slam = "ground", meteor_strike = "ground",
-    gravity_surge = "ground", fury_reward = "ground",
+    gravity_surge = "ground",
+    fury_reward = "cone",
     whirlwind_dash = "dash", shield_bash = "dash",
 }
 
@@ -44,9 +48,9 @@ local function aim_direction(aim_x, aim_y)
     return ax / len, ay / len, math.min(1, len)
 end
 
---- Círculos {x, y, r} que a habilidade acerta no chão. Habilidades sem dano (cura, escudo,
+--- Círculos {x, y, r} ou um setor {sector} que a habilidade acerta no chão. Habilidades sem dano (cura, escudo,
 --- buff) e projéteis não acertam nada aqui.
-function SkillAreas.circles(skill_name, skill, x, y, aim_x, aim_y)
+function SkillAreas.for_cast(skill_name, skill, x, y, aim_x, aim_y)
     if not (skill and x and y) then return {} end
     if (tonumber(skill.damage) or 0) <= 0 then return {} end
 
@@ -70,6 +74,8 @@ function SkillAreas.circles(skill_name, skill, x, y, aim_x, aim_y)
             out[#out + 1] = { x = x + ux * d, y = y + uy * d, r = trail_r }
         end
         return out
+    elseif shape == "cone" then
+        return { { sector = Sector.new(x, y, ux, uy, range, skill.cone_half_angle_deg) } }
     end
     local reach = math.min(range * 0.5, SkillAreas.MELEE_MAX_REACH)
     return { { x = x + ux * reach, y = y + uy * reach, r = r + SkillAreas.MELEE_EXTRA_RADIUS } }

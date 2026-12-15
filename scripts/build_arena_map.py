@@ -147,6 +147,15 @@ def build_grid(split, meta, stone):
     cells = np.zeros((ROWS, COLS), np.int8)
     cells[(blocks == MASK_VOID).sum(-1) >= half] = VOID
     cells[(blocks == MASK_SOLID).sum(-1) >= half] = SOLID  # sólido vence
+    # As extremidades de alvenaria da face sul avançam sobre a margem.
+    # Limites em células do mundo (exclusivos no fim), medidos em ground.png.
+    # O vão central sob o arco continua sendo abismo.
+    inner_x, outer_x, top, bottom = {
+        (1200, 800): (16, 23, 19, 29),
+        (1800, 1200): (24, 31, 28, 38),
+    }[(W, H)]
+    for x0, x1 in ((-outer_x, -inner_x), (inner_x, outer_x)):
+        cells[ROWS // 2 + top:ROWS // 2 + bottom, COLS // 2 + x0:COLS // 2 + x1] = SOLID
     return Grid(cells)
 
 

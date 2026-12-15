@@ -2,6 +2,7 @@
 -- Responsável por carregar tabelas de dados e instanciar personagens e habilidades.
 local CombatSystem = require("core.combat_system")
 local DashSystem = require("systems.dash_system")
+local RespawnSystem = require("respawn_system")
 local ok_bounds, ArenaBounds = pcall(require, "core.arena_bounds")
 if not ok_bounds then
     ArenaBounds = nil
@@ -29,25 +30,24 @@ function CharacterFactory.update_tick(tick)
             local entity_id = active_entities[i]
             
             local is_dead = Loci.get_entity_property(entity_id, "is_dead") == "true"
+                or (RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id))
             if not is_dead then
                 -- HP Regen
-                local hp = tonumber(Loci.get_entity_property(entity_id, "hp")) or 0
+                local hp = CombatSystem.get_effective_hp(entity_id, current_tick)
                 local max_hp = tonumber(Loci.get_entity_property(entity_id, "max_hp")) or 100
                 local hp_regen = tonumber(Loci.get_entity_property(entity_id, "hp_regen")) or 0
                 
                 if hp > 0 and hp < max_hp and hp_regen > 0 then
-                    hp = math.min(max_hp, hp + hp_regen)
-                    Loci.Commands.set_property(entity_id, "hp", tostring(hp))
+                    CombatSystem.write_hp(entity_id, math.min(max_hp, hp + hp_regen), current_tick)
                 end
                 
                 -- Mana Regen
-                local mana = tonumber(Loci.get_entity_property(entity_id, "mana")) or 0
+                local mana = CombatSystem.get_effective_mana(entity_id, current_tick)
                 local max_mana = tonumber(Loci.get_entity_property(entity_id, "max_mana")) or 100
                 local mana_regen = tonumber(Loci.get_entity_property(entity_id, "mana_regen")) or 0
                 
                 if mana < max_mana and mana_regen > 0 then
-                    mana = math.min(max_mana, mana + mana_regen)
-                    Loci.Commands.set_property(entity_id, "mana", tostring(mana))
+                    CombatSystem.write_mana(entity_id, math.min(max_mana, mana + mana_regen), current_tick)
                 end
             end
         end
@@ -57,6 +57,7 @@ function CharacterFactory.update_tick(tick)
     for i = #active_entities, 1, -1 do
         local entity_id = active_entities[i]
         local is_dead = Loci.get_entity_property(entity_id, "is_dead") == "true"
+            or (RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id))
         if not is_dead then
             local stunned_until = tonumber(Loci.get_entity_property(entity_id, "stunned_until")) or 0
             if stunned_until > 0 and current_tick >= stunned_until then
@@ -141,6 +142,17 @@ function CharacterFactory.update_tick(tick)
                 Loci.Commands.set_property(entity_id, "fragile", "0")
                 Loci.Commands.set_property(entity_id, "fragile_until", "0")
             end
+
+            local invulnerable_until = tonumber(Loci.get_entity_property(entity_id, "invulnerable_until")) or 0
+            if invulnerable_until > 0 and current_tick >= invulnerable_until then
+                CombatSystem.set_invulnerable(entity_id, 0, current_tick)
+            end
+
+            -- Fúria da Arya: expirar fury_until desativa fury_active e os buffs
+            local fury_until = tonumber(Loci.get_entity_property(entity_id, "fury_until")) or 0
+            if fury_until > 0 and current_tick >= fury_until then
+                CombatSystem.set_fury_state(entity_id, false, 0, current_tick)
+            end
         end
     end
 end
@@ -198,15 +210,21 @@ function CharacterFactory.load_skill(skill_name)
 end
 
 -- Monta a propriedade `skill_ranges` ("slash=16:7,fireball=64:9"): alcance e raio da AoE
--- (em unidades do mundo) de cada habilidade que tem alcance. É assim que o cliente conhece os
--- valores autoritativos sem precisar dos arquivos do servidor (indicador de mira e VFX).
+-- (em unidades do mundo) de cada habilidade que tem alcance. Habilidades com hitbox em
+-- leque publicam um terceiro campo opcional com o semi-ângulo do cone em graus
+-- ("fury_reward=24:9:60"). É assim que o cliente conhece os valores autoritativos sem
+-- precisar dos arquivos do servidor (indicador de mira e VFX).
 -- Habilidades sem alcance (ex.: shield) ou inexistentes são omitidas.
 function CharacterFactory.build_skill_ranges(skill_names)
     local parts = {}
     for _, skill_name in ipairs(skill_names or {}) do
         local skill = CharacterFactory.load_skill(skill_name)
         if skill and type(skill.range) == "number" and type(skill.aoe_radius) == "number" then
-            table.insert(parts, string.format("%s=%g:%g", skill_name, skill.range, skill.aoe_radius))
+            local entry = string.format("%s=%g:%g", skill_name, skill.range, skill.aoe_radius)
+            if type(skill.cone_half_angle_deg) == "number" then
+                entry = entry .. string.format(":%g", skill.cone_half_angle_deg)
+            end
+            table.insert(parts, entry)
         end
     end
     return table.concat(parts, ",")
@@ -245,7 +263,7 @@ function CharacterFactory.create_character(entity_id, character_name)
     -- 2. Define propriedades de controle e gameplay
     Loci.Commands.set_property(entity_id, "character_name", string.lower(char_data.name or character_name))
     Loci.Commands.set_property(entity_id, "role", char_data.role or "fighter")
-    Loci.Commands.set_property(entity_id, "mana", tostring(mana))
+    CombatSystem.write_mana(entity_id, mana, current_tick)
     Loci.Commands.set_property(entity_id, "max_mana", tostring(max_mana))
     Loci.Commands.set_property(entity_id, "move_speed", tostring(move_speed))
     Loci.Commands.set_property(entity_id, "hp_regen", tostring(attrs.hp_regen or 10))
@@ -253,7 +271,7 @@ function CharacterFactory.create_character(entity_id, character_name)
     Loci.Commands.set_property(entity_id, "stunned_until", "0")
     Loci.Commands.set_property(entity_id, "disarmed_until", "0")
     Loci.Commands.set_property(entity_id, "paralyzed_until", "0")
-    DashSystem.end_dash(entity_id)
+    DashSystem.cancel_dash(entity_id)
     Loci.Commands.set_property(entity_id, "casting_until", "0")
     CombatSystem.clear_slow(entity_id, current_tick)
     Loci.Commands.set_property(entity_id, "shield", "0")
@@ -265,7 +283,8 @@ function CharacterFactory.create_character(entity_id, character_name)
     Loci.Commands.set_property(entity_id, "mag_def_bonus_until", "0")
     Loci.Commands.set_property(entity_id, "fragile", "0")
     Loci.Commands.set_property(entity_id, "fragile_until", "0")
-    Loci.Commands.set_property(entity_id, "fury_active", "false")
+    CombatSystem.set_fury_state(entity_id, false, 0, current_tick)
+    CombatSystem.set_invulnerable(entity_id, 0, current_tick)
 
     -- 3. Lista de habilidades
     local skills_list = char_data.skills or {}
@@ -293,8 +312,15 @@ end
 
 -- Limpa estado da entidade ao sair
 function CharacterFactory.on_entity_remove(entity_id)
+    DashSystem.interrupt_landing(entity_id)
     entity_cooldowns[entity_id] = nil
     CombatSystem.clear_slow(entity_id)
+    if CombatSystem.clear_pending_hp then
+        CombatSystem.clear_pending_hp(entity_id)
+    end
+    if CombatSystem.clear_pending_mana then
+        CombatSystem.clear_pending_mana(entity_id)
+    end
     
     for i = #active_entities, 1, -1 do
         if active_entities[i] == entity_id then
@@ -312,24 +338,24 @@ function CharacterFactory.on_entity_die(dead_entity_id)
     for i = 1, #active_entities do
         local entity_id = active_entities[i]
         local is_dead = Loci.get_entity_property(entity_id, "is_dead") == "true"
+            or (RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id))
         
         if not is_dead and entity_id ~= dead_entity_id then
             local team = Loci.get_entity_property(entity_id, "team")
             local char_name = Loci.get_entity_property(entity_id, "character_name")
             
             -- Passiva da Arya: Protetora Tática / Adrenalina
-            if string.lower(char_name or "") == "arya" and team and team == dead_team then
-                -- 3 segundos de paralisia = 90 ticks
-                Loci.Commands.set_property(entity_id, "paralyzed_until", tostring(current_tick + 90))
-                -- Paralisia é hard CC: interrompe dash próprio ativo (o puxão do
-                -- gravity_surge também cede aqui). Sem dash, zera a velocidade
-                -- residual para o aliado não deslizar durante a animação de CC.
-                local was_dashing = DashSystem.interrupt_for_cc(entity_id, current_tick)
-                if not was_dashing then
-                    Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
-                end
+            if string.lower(char_name or "") == "arya" and team ~= nil and dead_team ~= nil and tostring(team) == tostring(dead_team) then
+                -- Luto de 3s: paralisia + invulnerabilidade total (90 ticks a 30Hz).
+                -- Uma nova baixa aliada reinicia o luto e renova a janela da Fúria.
+                local grief_end = current_tick + CombatSystem.CONST.FURY_GRIEF_TICKS
+                Loci.Commands.set_property(entity_id, "paralyzed_until", tostring(grief_end))
+                CombatSystem.set_invulnerable(entity_id, grief_end, current_tick)
+                DashSystem.cancel_dash(entity_id)
                 -- Ativa a Fúria
-                Loci.Commands.set_property(entity_id, "fury_active", "true")
+                CombatSystem.set_fury_state(entity_id, true,
+                    current_tick + CombatSystem.CONST.FURY_GRIEF_TICKS + CombatSystem.CONST.FURY_DURATION_TICKS,
+                    current_tick)
                 if Loci and Loci.Log then
                     Loci.Log.info("[Arya] Aliado morreu! " .. tostring(entity_id) .. " em choque térmico/emocional por 3s. Fúria ativada.")
                 end
@@ -366,12 +392,13 @@ end
 
 -- Verifica se pode executar a habilidade (vida, mana, cooldown)
 function CharacterFactory.can_cast(entity_id, skill_data)
-    local hp = tonumber(Loci.get_entity_property(entity_id, "hp") or "0") or 0
-    if hp <= 0 then
+    if (RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id))
+        or Loci.get_entity_property(entity_id, "is_dead") == "true"
+        or CombatSystem.get_effective_hp(entity_id, current_tick) <= 0 then
         return false, "Entity is dead"
     end
 
-    local mana = tonumber(Loci.get_entity_property(entity_id, "mana") or "0") or 0
+    local mana = CombatSystem.get_effective_mana(entity_id, current_tick)
     if skill_data.mana_cost and mana < skill_data.mana_cost then
         return false, "Insufficient mana"
     end
@@ -388,9 +415,9 @@ end
 
 -- Consome mana da entidade
 function CharacterFactory.consume_mana(entity_id, amount)
-    local mana = tonumber(Loci.get_entity_property(entity_id, "mana") or "0") or 0
+    local mana = CombatSystem.get_effective_mana(entity_id, current_tick)
     mana = math.max(0, mana - amount)
-    Loci.Commands.set_property(entity_id, "mana", tostring(mana))
+    CombatSystem.write_mana(entity_id, mana, current_tick)
 end
 
 -- Registra cooldown

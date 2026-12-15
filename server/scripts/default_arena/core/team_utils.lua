@@ -4,6 +4,9 @@
 
 local TeamUtils = {}
 
+local RespawnSystem = require("respawn_system")
+local CombatSystem = require("core.combat_system")
+
 local function get_coords(pos)
     if not pos then return 0, 0 end
     if type(pos.x_float) == "function" then
@@ -55,15 +58,22 @@ function TeamUtils.get_entity_xy(entity_id)
 end
 
 function TeamUtils.is_entity_dead(entity_id)
-    if not (Loci and Loci.get_entity_property and entity_id) then
+    if not entity_id then
+        return false
+    end
+    -- Mortes do mesmo tick já registradas no RespawnSystem, antes do flush do CommandBuffer
+    if RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id) then
+        return true
+    end
+    if not (Loci and Loci.get_entity_property) then
         return false
     end
     local dead_prop = Loci.get_entity_property(entity_id, "is_dead")
     if dead_prop == "true" or dead_prop == true or dead_prop == "1" or dead_prop == 1 then
         return true
     end
-    local hp = tonumber(Loci.get_entity_property(entity_id, "hp"))
-    if hp ~= nil and hp <= 0 then
+    local hp_raw = Loci.get_entity_property(entity_id, "hp")
+    if hp_raw ~= nil and CombatSystem.get_effective_hp(entity_id) <= 0 then
         return true
     end
     return false
@@ -73,6 +83,7 @@ end
 local TEAM_SCAN_RADIUS = 2000.0
 
 local function is_same_team(entity_id, reference_team)
+    if reference_team == nil then return false end
     if not (Loci and Loci.get_entity_property) then return false end
     local team = Loci.get_entity_property(entity_id, "team")
     if team == nil then return false end
@@ -95,10 +106,18 @@ local function is_projectile_entity(entity_id)
     return false
 end
 
+TeamUtils.is_projectile = is_projectile_entity
+
 --- Retorna ids de entidades aliadas vivas (mesmo `team` do caster) dentro de
 -- `radius` unidades de (cx, cy). `include_self` controla se o próprio caster entra.
-function TeamUtils.get_allies(caster_id, cx, cy, radius, include_self)
-    local caster_team = Loci.get_entity_property(caster_id, "team")
+function TeamUtils.get_allies(caster_id, cx, cy, radius, include_self, caster_team_override)
+    local caster_team = caster_team_override
+    if caster_team == nil then
+        caster_team = Loci.get_entity_property(caster_id, "team")
+    end
+    if caster_team == nil then
+        return {}
+    end
     local ids = {}
     local nearby = (Loci.get_entities_in_radius and Loci.get_entities_in_radius({ x = cx, y = cy }, radius or TEAM_SCAN_RADIUS)) or {}
     for _, id in ipairs(nearby) do
@@ -114,8 +133,14 @@ function TeamUtils.get_allies(caster_id, cx, cy, radius, include_self)
 end
 
 --- Retorna ids de inimigos vivos dentro de `radius` unidades de (cx, cy).
-function TeamUtils.get_enemies(caster_id, cx, cy, radius)
-    local caster_team = Loci.get_entity_property(caster_id, "team")
+function TeamUtils.get_enemies(caster_id, cx, cy, radius, caster_team_override)
+    local caster_team = caster_team_override
+    if caster_team == nil then
+        caster_team = Loci.get_entity_property(caster_id, "team")
+    end
+    if caster_team == nil then
+        return {}
+    end
     local ids = {}
     local nearby = (Loci.get_entities_in_radius and Loci.get_entities_in_radius({ x = cx, y = cy }, radius or TEAM_SCAN_RADIUS)) or {}
     for _, id in ipairs(nearby) do
@@ -157,7 +182,7 @@ function TeamUtils.get_allies_in_cone(caster_id, aim_x, aim_y, range, cone_dot, 
                     y = y,
                     dist = dist,
                     dot = dot,
-                    hp = tonumber(Loci.get_entity_property(id, "hp")) or 0,
+                    hp = CombatSystem.get_effective_hp(id),
                     max_hp = tonumber(Loci.get_entity_property(id, "max_hp")) or 1,
                 })
             end
@@ -171,13 +196,30 @@ function TeamUtils.heal(entity_id, amount)
     if not entity_id or (amount or 0) <= 0 then return 0 end
     if TeamUtils.is_entity_dead(entity_id) then return 0 end
 
-    local hp = tonumber(Loci.get_entity_property(entity_id, "hp")) or 0
+    -- Usa o HP efetivo do tick (inclui dano/cura pendentes ainda não descarregados)
+    -- e registra a escrita para que outros sistemas no mesmo tick vejam o novo valor.
+    local hp = CombatSystem.get_effective_hp(entity_id)
     local max_hp = tonumber(Loci.get_entity_property(entity_id, "max_hp")) or hp
     if hp >= max_hp then return 0 end
 
     local healed = math.min(max_hp - hp, amount)
-    Loci.Commands.set_property(entity_id, "hp", tostring(hp + healed))
+    CombatSystem.write_hp(entity_id, hp + healed)
     return healed
+end
+
+--- Restaura mana direta de um aliado (sem custo). Retorna a quantidade
+--- realmente restaurada, já limitada por `max_mana`.
+function TeamUtils.restore_mana(entity_id, amount)
+    if not entity_id or (amount or 0) <= 0 then return 0 end
+    if TeamUtils.is_entity_dead(entity_id) then return 0 end
+
+    local mana = CombatSystem.get_effective_mana(entity_id)
+    local max_mana = tonumber(Loci.get_entity_property(entity_id, "max_mana")) or mana
+    if mana >= max_mana then return 0 end
+
+    local restored = math.min(max_mana - mana, amount)
+    CombatSystem.write_mana(entity_id, mana + restored)
+    return restored
 end
 
 return TeamUtils

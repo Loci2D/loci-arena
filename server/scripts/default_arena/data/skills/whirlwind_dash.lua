@@ -3,6 +3,7 @@
 local CombatSystem = require("core.combat_system")
 local ArenaBounds = require("core.arena_bounds")
 local DashSystem = require("systems.dash_system")
+local TeamUtils = require("core.team_utils")
 
 local function get_coords(pos)
     if not pos then return 0, 0 end
@@ -46,18 +47,21 @@ return {
         local current_tick = CharacterFactory.get_current_tick()
         local dash_duration_ticks = skill_data.dash_duration_ticks or 6
         -- Inicia o dash: dashing_until + sem colisão com jogadores + cast lock zerado
-        DashSystem.begin_dash(entity_id, current_tick, dash_duration_ticks)
-
         local dash_speed = skill_data.dash_speed or (skill_data.range / dash_duration_ticks) -- Desloca exatamente o alcance da habilidade durante a investida
         local proj_vx, proj_vy = ArenaBounds.project_velocity(caster_x, caster_y, aim_x * dash_speed, aim_y * dash_speed)
-        Loci.Commands.set_velocity(entity_id, {
-            x = proj_vx,
-            y = proj_vy
-        })
+        DashSystem.begin_dash(entity_id, current_tick, dash_duration_ticks, proj_vx, proj_vy)
 
-        local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
         local hit_ids = {}
         local hit_set = {}
+        local function add_enemies_at(x, y)
+            local enemies = TeamUtils.get_enemies(entity_id, x, y, skill_data.aoe_radius)
+            for _, target_id in ipairs(enemies) do
+                if not hit_set[target_id] then
+                    hit_set[target_id] = true
+                    table.insert(hit_ids, target_id)
+                end
+            end
+        end
 
         -- Amostra ao longo de todo o percurso da investida dentro da arena, iniciando em d = 0 (corpo a corpo em 360º)
         -- até o alcance final da investida, garantindo coerência com o deslocamento real nas bordas.
@@ -65,37 +69,18 @@ return {
         local d = 0
         while d < skill_data.range do
             local sample_x, sample_y = ArenaBounds.clamp_xy(caster_x + aim_x * d, caster_y + aim_y * d)
-            local nearby = Loci.get_entities_in_radius({ x = sample_x, y = sample_y }, skill_data.aoe_radius)
-            if nearby then
-                for _, target_id in ipairs(nearby) do
-                    if target_id ~= entity_id and not hit_set[target_id] then
-                        hit_set[target_id] = true
-                        table.insert(hit_ids, target_id)
-                    end
-                end
-            end
+            add_enemies_at(sample_x, sample_y)
             d = d + step
         end
 
         -- Ponto final do percurso da investida (clampado aos limites da arena)
         local final_x, final_y = ArenaBounds.clamp_xy(caster_x + aim_x * skill_data.range, caster_y + aim_y * skill_data.range)
-        local final_nearby = Loci.get_entities_in_radius({ x = final_x, y = final_y }, skill_data.aoe_radius)
-        if final_nearby then
-            for _, target_id in ipairs(final_nearby) do
-                if target_id ~= entity_id and not hit_set[target_id] then
-                    hit_set[target_id] = true
-                    table.insert(hit_ids, target_id)
-                end
-            end
-        end
+        add_enemies_at(final_x, final_y)
 
         local hit_count = 0
         for _, target_id in ipairs(hit_ids) do
-            local target_team = Loci.get_entity_property(target_id, "team") or "2"
-            if target_team ~= caster_team then
-                CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
-                hit_count = hit_count + 1
-            end
+            CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
+            hit_count = hit_count + 1
         end
 
         Loci.Log.info(string.format("[Whirlwind Dash] Executado por %s (acertou %d alvos)", tostring(entity_id), hit_count))

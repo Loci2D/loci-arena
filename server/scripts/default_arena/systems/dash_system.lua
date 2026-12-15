@@ -45,51 +45,48 @@ local function set_filter(entity_id, mask)
     end
 end
 
---- Verdadeiro enquanto dashing_until estiver no futuro.
-function DashSystem.is_dashing(entity_id, current_tick)
-    if not (Loci and Loci.get_entity_property and entity_id) then return false end
-    local until_tick = tonumber(Loci.get_entity_property(entity_id, "dashing_until")) or 0
-    return current_tick < until_tick
+-- Só o salto sísmico agenda um impacto. O callback retém este mesmo registro
+-- até a aterrissagem, mesmo se outro dash começar antes disso.
+local landings = {}
+
+function DashSystem.interrupt_landing(entity_id)
+    local landing = landings[entity_id]
+    if landing then
+        landing.cancelled = true
+        landings[entity_id] = nil
+    end
 end
 
---- Inicia um dash: define dashing_until, limpa cast lock residual e remove a
---- colisão com outros jogadores pelo restante do impulso.
-function DashSystem.begin_dash(entity_id, current_tick, duration_ticks)
-    Loci.Commands.set_property(entity_id, "dashing_until", tostring(current_tick + (duration_ticks or 0)))
-    Loci.Commands.set_property(entity_id, "casting_until", "0")
-    set_filter(entity_id, select(2, masks()))
-end
-
---- Encerra o dash sem tocar na velocidade (expiração natural, troca de
---- personagem, respawn): zera dashing_until e restaura a colisão normal.
 function DashSystem.end_dash(entity_id)
+    landings[entity_id] = nil
     Loci.Commands.set_property(entity_id, "dashing_until", "0")
-    set_filter(entity_id, select(1, masks()))
+    local normal = masks()
+    set_filter(entity_id, normal)
 end
 
---- Cancela o dash: encerra e zera a velocidade residual do impulso.
 function DashSystem.cancel_dash(entity_id)
+    DashSystem.interrupt_landing(entity_id)
     DashSystem.end_dash(entity_id)
-    if Loci and Loci.Commands and Loci.Commands.set_velocity then
+    if Loci.Commands.set_velocity then
         Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
     end
 end
 
---- Hard CC (stun/paralisia) interrompe um dash próprio ativo. Retorna true se
---- havia dash em andamento. O puxão do gravity_surge escapa disso porque é
---- aplicado depois do CC dentro da própria habilidade.
-function DashSystem.interrupt_for_cc(entity_id, current_tick)
-    if DashSystem.is_dashing(entity_id, current_tick) then
+-- vx/vy são o passo já projetado contra o terreno. Um passo totalmente
+-- bloqueado não inicia a janela de travessia de jogadores.
+function DashSystem.begin_dash(entity_id, current_tick, duration_ticks, vx, vy, landing)
+    DashSystem.interrupt_landing(entity_id)
+    landings[entity_id] = landing
+    Loci.Commands.set_property(entity_id, "casting_until", "0")
+    if vx == 0 and vy == 0 then
         DashSystem.cancel_dash(entity_id)
-        return true
+        return false
     end
-    return false
-end
-
---- Restaura apenas o collision_filter padrão do jogador (para caminhos que já
---- zeraram dashing_until por conta própria, ex.: respawn/create_character).
-function DashSystem.restore_collision_filter(entity_id)
-    set_filter(entity_id, select(1, masks()))
+    Loci.Commands.set_property(entity_id, "dashing_until", tostring(current_tick + duration_ticks))
+    local _, dash = masks()
+    set_filter(entity_id, dash)
+    Loci.Commands.set_velocity(entity_id, { x = vx, y = vy })
+    return true
 end
 
 return DashSystem
