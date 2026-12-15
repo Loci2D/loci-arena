@@ -419,6 +419,28 @@ run_test("RespawnSystem tracks death, clears status/shields, revives after 300 t
     assert(env.props[1].fury_until == "0")
     assert(env.props[1].invulnerable_until == "0")
 
+    -- Automatic revive_player via process_tick must also clear any residual CC/status
+    RS.process_tick(500)
+    RS.mark_dead(1)
+    env.props[1].hp = "0"
+    env.props[1].stunned_until = "999"
+    env.props[1].disarmed_until = "999"
+    env.props[1].paralyzed_until = "999"
+    env.props[1].dashing_until = "999"
+    env.props[1].casting_until = "999"
+    env.props[1].slowed_until = "999"
+    env.props[1].shield = "250"
+    RS.process_tick(800)
+    assert(RS.is_dead(1) == false)
+    assert(env.props[1].is_dead == "false" and env.props[1].hp == "5500")
+    assert(env.props[1].stunned_until == "0")
+    assert(env.props[1].disarmed_until == "0")
+    assert(env.props[1].paralyzed_until == "0")
+    assert(env.props[1].dashing_until == "0")
+    assert(env.props[1].casting_until == "0")
+    assert(env.props[1].slowed_until == "0")
+    assert(env.props[1].shield == "0")
+
     -- Fallback max_hp=100 when max_hp property is missing
     env.props[4] = { hp = "0" }
     RS.process_tick(500)
