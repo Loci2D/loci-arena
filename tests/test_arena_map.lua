@@ -22,6 +22,31 @@ for _, id in ipairs({ "mata_mata", "mata_mata_grande" }) do
         "dados do mapa " .. id .. " idênticos no cliente e no servidor")
 end
 
+-- Face sul visível entre o guarda-corpo e o pé do arco. Aproximação pela margem
+-- esquerda/direita, no trecho que antes permitia caminhar sobre a alvenaria.
+do
+    local map = dofile("server/scripts/default_arena/core/arena_map.lua")
+    for _, case in ipairs({
+        { id = "mata_mata_grande", edge = 31, y = 32 },
+        { id = "mata_mata", edge = 23, y = 23 },
+    }) do
+        assert(map.use(case.id))
+        for _, side in ipairs({ -1, 1 }) do
+            local x = side * (case.edge + 4)
+            assert(map.circle_free(x, case.y), "a margem deve continuar acessível")
+            for _, dy in ipairs({ -1, 0, 1 }) do
+                local dx, slide = map.project_step(x, case.y, -side * 16, dy)
+                assert(side * (x + dx) >= case.edge + map.PLAYER_RADIUS,
+                    case.id .. ": entrou pela lateral da face sul")
+                assert(math.abs(slide - dy) < 1e-6, "deve deslizar pela lateral")
+            end
+        end
+        local x = case.edge + 4
+        local dx = map.project_step(-x, 2, 2 * x, 0)
+        check(dx == 2 * x, case.id .. ": as duas cabeceiras permitem cruzar o tabuleiro")
+    end
+end
+
 local M = dofile("server/scripts/default_arena/core/arena_map.lua")
 assert(M.use("mata_mata")) -- o padrão do servidor é o mapa grande; aqui testamos o original primeiro
 check(M.MIN_X == -150 and M.MAX_X == 150 and M.MIN_Y == -100 and M.MAX_Y == 100, "limites 300x200u centrados na origem")
@@ -210,8 +235,8 @@ do
             if G.cell_at(cx, cy) == G.SOLID then solid_g = solid_g + 1 end
         end
     end
-    check(area_g == solid_g and #obs_g == 81,
-        string.format("81 obstáculos do mapa grande cobrem exatamente as %d células sólidas", solid_g))
+    check(area_g == solid_g and #obs_g == 83,
+        string.format("%d obstáculos do mapa grande cobrem exatamente as %d células sólidas", #obs_g, solid_g))
 end
 
 -- ArenaBounds acompanha ArenaMap.use(...) dinamicamente + ArenaMap.reset_crates()
