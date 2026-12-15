@@ -3,6 +3,7 @@
 -- causa dano mágico e atordoa brevemente, agrupando-os para os DPSs.
 local CombatSystem = require("core.combat_system")
 local CharacterFactory = require("systems.character_factory")
+local DashSystem = require("systems.dash_system")
 local ArenaBounds = require("core.arena_bounds")
 local TeamUtils = require("core.team_utils")
 
@@ -46,6 +47,8 @@ return {
                     Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
                     Loci.Commands.set_property(target_id, "casting_until", "0")
 
+                    DashSystem.cancel_dash(target_id)
+
                     -- Puxão em direção ao centro do vórtice: dash físico de curta duração
                     -- garante que a velocidade de puxão não seja sobrescrita pelas intents.
                     local tx, ty = TeamUtils.get_entity_xy(target_id)
@@ -59,10 +62,7 @@ return {
                             local step = dist / pull_ticks
                             local pvx, pvy = ArenaBounds.project_velocity(
                                 tx, ty, (dx / dist) * step, (dy / dist) * step)
-                            Loci.Commands.set_property(target_id, "dashing_until", tostring(current_tick + pull_ticks))
-                            Loci.Commands.set_velocity(target_id, { x = pvx, y = pvy })
-                        else
-                            Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                            DashSystem.begin_dash(target_id, current_tick, pull_ticks, pvx, pvy)
                         end
                     end
                 end

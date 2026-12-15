@@ -24,7 +24,23 @@ local function with_fixed_random(value, fn)
     end
 end
 
-local function make_server_env(load_main)
+-- Resposta normal de um contato sólido entre dois jogadores, como na física
+-- autoritativa. Um callback Lua sozinho não freia o impulso do dash.
+local function resolve_player_contact(a, b, dx, dy, radius_sum)
+    local distance = math.sqrt(dx * dx + dy * dy)
+    if distance >= radius_sum then return end
+    local nx, ny = 1, 0
+    if distance > 0 then nx, ny = dx / distance, dy / distance end
+    local push = (radius_sum - distance) * 0.5
+    a.x, a.y = a.x - nx * push, a.y - ny * push
+    b.x, b.y = b.x + nx * push, b.y + ny * push
+    local va = math.max(0, a.vx * nx + a.vy * ny)
+    local vb = math.min(0, b.vx * nx + b.vy * ny)
+    a.vx, a.vy = a.vx - va * nx, a.vy - va * ny
+    b.vx, b.vy = b.vx - vb * nx, b.vy - vb * ny
+end
+
+local function make_server_env(load_main, simulate_player_contact)
     local entities = {}
     local logs = {}
     local next_auto_id = 1000
@@ -285,7 +301,13 @@ local function make_server_env(load_main)
                         local dx = b.x - a.x
                         local dy = b.y - a.y
                         local min_dist = ra + rb
-                        if (dx * dx + dy * dy) <= (min_dist * min_dist) then
+                        local players = simulate_player_contact and a.entity_type == "Player" and b.entity_type == "Player"
+                        local player_contact = math.floor((a.collision_mask or 15) / 2) % 2 == 1
+                            and math.floor((b.collision_mask or 15) / 2) % 2 == 1
+                        if (not players or player_contact) and dx * dx + dy * dy <= min_dist * min_dist then
+                            if players and not a.is_sensor and not b.is_sensor then
+                                resolve_player_contact(a, b, dx, dy, min_dist)
+                            end
                             if load_main and type(on_collision) == "function" then
                                 on_collision(id_a, id_b)
                             elseif ProjectileSystem.is_projectile(id_a) or ProjectileSystem.is_projectile(id_b) then
@@ -1462,7 +1484,7 @@ run_test("Arya passive paralysis zeroes residual velocity and prevents sliding d
     assert_near(arya.x, x_before_death, 1e-6, "Arya must remain stopped after paralysis expires without new input")
 end)
 
-run_test("Arya passive paralysis preserves active dash/pull and stops immediately when dash ends", function()
+run_test("Arya passive paralysis interrupts active dash/pull and restores collision filter", function()
     local env = make_server_env(true)
     local p1 = env.join_player(1, 0, 0)     -- Time 1 (aliado que vai morrer)
     local p2 = env.join_player(2, 50, 0)    -- Time 2 (inimigo)
@@ -1470,12 +1492,14 @@ run_test("Arya passive paralysis preserves active dash/pull and stops immediatel
 
     env.step_ticks(1, 5)
 
-    -- Simula dash/puxão ativo (ex.: gravity_surge) em andamento na Arya
+    -- Dash ativo (ex.: whirlwind_dash ou puxão do gravity_surge) com filtro de dash
     arya.props.dashing_until = "11"
+    arya.collision_layer = 2
+    arya.collision_mask = 13
     arya.vx = 3.0
     arya.vy = 0.0
 
-    -- Aliado morre no tick 5 -> ativa paralisia (5 + 90 = 95) e fúria, preservando o dash
+    -- Aliado morre no tick 5 -> paralisia (5 + 90 = 95) é hard CC e cancela o dash
     p1.props.hp = "10"
     with_fixed_random(0.99, function()
         local res = env.CombatSystem.process_hit(2, 1, 1000, env.CombatSystem.DamageType.TRUE)
@@ -1484,21 +1508,14 @@ run_test("Arya passive paralysis preserves active dash/pull and stops immediatel
 
     assert(tonumber(arya.props.paralyzed_until) == 95, "ally death must set paralyzed_until to tick 95")
     assert(arya.props.fury_active == "true", "fury must activate on ally death")
-    assert_near(arya.vx, 3.0, 1e-6, "active dash velocity must be preserved on paralysis trigger")
+    assert(arya.props.dashing_until == "0", "paralysis must cancel active dash")
+    assert(arya.collision_mask == 15, "paralysis must restore default player collision mask")
+    assert(arya.vx == 0 and arya.vy == 0, "paralysis must zero dash velocity")
 
-    -- Durante os ticks 6..10 (dash ativo), a Arya conclui o deslocamento do dash
-    env.step_ticks(6, 10)
-    assert(arya.x > 10.0, "Arya must complete active dash displacement")
-
-    -- No tick 11 (current_tick >= dashing_until), o dash termina e a velocidade é zerada
-    env.step_ticks(11, 11)
-    assert(arya.props.dashing_until == "0", "dashing_until must expire at tick 11")
-    assert(arya.vx == 0 and arya.vy == 0, "velocity must be zeroed immediately when dash ends under paralysis")
-
-    local x_after_dash = arya.x
-    env.step_ticks(12, 30)
-    assert_near(arya.x, x_after_dash, 1e-6, "Arya must stay stopped for the remainder of paralysis after dash ends")
-    assert(arya.vx == 0 and arya.vy == 0, "velocity must remain zero after dash ends")
+    local x_after_paralysis = arya.x
+    env.step_ticks(6, 30)
+    assert_near(arya.x, x_after_paralysis, 1e-6, "Arya must stay stopped during paralysis after dash cancel")
+    assert(arya.vx == 0 and arya.vy == 0, "velocity must remain zero after dash cancel")
 end)
 
 run_test("slot 1 basic attacks cost zero mana and cast at 0 mana for all characters", function()
@@ -1591,6 +1608,9 @@ run_test("enchanter kit: aegis_barrier, gravity_surge pull+stun (no corpse pull)
     local p3 = env.join_player(3, 20, 0)   -- Time 1 (aliado)
     local p4 = env.join_player(4, 38, 2)   -- Time 2 (inimigo quase morto para testar hit letal)
     env.CharacterFactory.create_character(1, "enchanter")
+    -- p2 vira warrior: a passiva da Arya não pode paralisar o puxão do gravity_surge
+    -- (paralisia é hard CC e, pela regra única, interromperia o dash do puxão)
+    env.CharacterFactory.create_character(2, "warrior")
 
     env.step_ticks(1, 50)
     -- Slot 2: aegis_barrier aplica 850 de escudo ao aliado no cone
@@ -1811,6 +1831,310 @@ run_test("TeamUtils.resolve_aim_and_range and ground_aoe skills support partial 
     with_fixed_random(0.99, function() env.step_ticks(1101, 1110) end)
     assert(tonumber(w_mid.props.hp) < 5000, "earthquake_slam at 0.5x range must hit enemy at 14u")
     assert(w_far.props.hp == "5000", "earthquake_slam at 0.5x range must NOT hit enemy at 32u")
+end)
+
+run_test("dash sets pass-through player collision filter and restores it on natural expiry", function()
+    local env = make_server_env(true)
+    local CF = env.CharacterFactory
+    local DashSystem = require("systems.dash_system")
+
+    local p1 = env.join_player(1, 0, 0)   -- arya, Time 1
+    env.join_player(2, 60, 0)            -- arya, Time 2 (longe do percurso)
+    env.step_ticks(1, 5)
+
+    assert(CF.execute_skill(1, "whirlwind_dash", 1, 0) == true)
+    local e = env.entities[1]
+    assert(e.collision_layer == 2, "dash keeps player layer")
+    assert(e.collision_mask == 13, "dash mask must drop PLAYER bit (SOLID_WALL|TRIGGER_ZONE|PROJECTILE), got " .. tostring(e.collision_mask))
+    assert(e.props.dashing_until == "11", "whirlwind_dash = 6 ticks (5 + 6)")
+    assert(e.props.casting_until == "0", "dash must clear cast lock")
+
+    -- Expiração natural no tick 11: on_tick zera a velocidade do impulso
+    env.step_ticks(6, 11)
+    assert(e.props.dashing_until == "0", "dashing_until must expire")
+    assert(e.collision_mask == 15, "collision filter must be restored after dash expiry, got " .. tostring(e.collision_mask))
+    assert(e.vx == 0 and e.vy == 0, "velocity must be zeroed at dash end")
+end)
+
+run_test("dash distance is identical in open field and while passing through an enemy", function()
+    local function dash_distance(with_enemy, keep_default_filter)
+        local env = make_server_env(true, true)
+        local CF = env.CharacterFactory
+        local p1 = env.join_player(1, 0, 0)
+        if with_enemy then
+            env.join_player(2, 20, 0) -- inimigo parado bem no meio do percurso do dash
+        end
+        env.step_ticks(1, 5)
+        assert(CF.execute_skill(1, "whirlwind_dash", 1, 0) == true)
+        if keep_default_filter then
+            Loci.Commands.set_collision_filter(1, 2, 15)
+        end
+        local x0 = p1.x
+        local enemy = env.entities[2]
+        env.step_ticks(6, 11)
+        return (p1.x - x0), enemy and enemy.x or nil
+    end
+
+    local d_open = dash_distance(false)
+    local d_pass, enemy_x = dash_distance(true)
+
+    local d_blocked = dash_distance(true, true)
+    assert(d_blocked < d_open - 5, "control with PLAYER collision must shorten the dash")
+    assert_near(d_pass, d_open, 1e-6, "enemy in dash path must not shorten the dash")
+    assert(d_open > 30.0, "dash must cover most of its 40u range, got " .. tostring(d_open))
+    assert_near(enemy_x, 20.0, 1e-6, "stationary enemy must not be pushed by the dash")
+end)
+
+run_test("hard CC (stun) interrupts an active dash and restores collision filter", function()
+    local env = make_server_env(true)
+    local CF = env.CharacterFactory
+
+    local p1 = env.join_player(1, 0, 0)  -- arya, Time 1 (vai dashar)
+    local p2 = env.join_player(2, 5, 0)  -- arya, Time 2 -> vira mage para a frost_nova
+    env.step_ticks(1, 5)
+
+    assert(CF.execute_skill(1, "whirlwind_dash", 1, 0) == true)
+    local e = env.entities[1]
+    assert(e.collision_mask == 13 and e.props.dashing_until == "11")
+
+    -- p2 conjura frost_nova (stun em área) no tick 6, pegando a p1 ainda em dash
+    CF.create_character(2, "mage")
+    env.entities[2].props.mana = "200"
+    assert(CF.execute_skill(2, "frost_nova", 0, 0) == true)
+
+    assert(e.props.stunned_until ~= "0" and tonumber(e.props.stunned_until) > 6,
+        "frost_nova must stun the dashing enemy")
+    assert(e.props.dashing_until == "0", "stun must cancel the active dash")
+    assert(e.collision_mask == 15, "stun must restore the player collision mask")
+    assert(e.vx == 0 and e.vy == 0, "stun must zero the dash velocity")
+
+    local x_at_cc = e.x
+    env.step_ticks(7, 12)
+    assert_near(e.x, x_at_cc, 1e-6, "stunned player must not keep dashing after CC")
+end)
+
+run_test("blocking wall/void impact cancels dash and restores collision filter", function()
+    local env = make_server_env(true)
+    local CF = env.CharacterFactory
+    local DashSystem = require("systems.dash_system")
+    local ArenaMap = require("core.arena_map")
+
+    local p1 = env.join_player(1, 0, 0)
+    env.step_ticks(1, 5)
+
+    -- Muro sólido a partir de x >= 30 (células da grade)
+    ArenaMap.cell_at = function(cx, cy)
+        if (cx + ArenaMap.MIN_X) >= 30 then return 1 end
+        return 0
+    end
+
+    -- Dash ativo apontando para o muro, com posição/velocidade que fariam o
+    -- pós-passo deste tick cair dentro do sólido (simula knockback/overlap)
+    DashSystem.begin_dash(1, 5, 6, 10, 0)
+    p1.x, p1.y = 28.0, 0.0
+    p1.vx, p1.vy = 10.0, 0.0
+
+    env.step_ticks(6, 6)
+
+    assert(p1.props.dashing_until == "0", "wall impact must cancel dashing_until")
+    assert(p1.collision_mask == 15, "wall impact must restore the player collision mask")
+    assert(p1.vx == 0 and p1.vy == 0, "wall impact must zero velocity")
+    assert(p1.x < 30.0, "player must be returned to walkable position, got x=" .. tostring(p1.x))
+end)
+
+run_test("swapping character mid-dash stops the impulse without requiring a move intent", function()
+    local env = make_server_env(true)
+    local caster = env.join_player(1, 0, 0)
+    env.step_ticks(1, 5)
+    assert(on_action(1, 3, 1, 0))
+    env.step_ticks(6, 6)
+    local x = caster.x
+    assert(x > 0 and on_action(1, 999, 0, 0))
+    env.step_ticks(7, 20)
+    assert(caster.props.dashing_until == "0" and caster.collision_mask == 15)
+    assert_near(caster.x, x, 1e-6, "swap must stop the old impulse")
+end)
+
+run_test("a blocked cast restores collisions immediately and permits retreat", function()
+    local env = make_server_env(true)
+    local caster = env.join_player(1, 28, 0)
+    env.step_ticks(1, 5)
+    local map = require("core.arena_map")
+    map.cell_at = function(cx)
+        return cx + map.MIN_X >= 30 and map.SOLID or map.FREE
+    end
+    assert(on_action(1, 3, 1, 0))
+    assert(caster.vx == 0 and caster.props.dashing_until == "0" and caster.collision_mask == 15)
+    assert(on_move_intent(1, -1, 0))
+    env.step_ticks(6, 6)
+    assert(caster.x < 28, "the player must be able to retreat on the next tick")
+end)
+
+run_test("interrupting earthquake_slam invalidates the scheduled impact", function()
+    local env = make_server_env(true)
+    local warrior = env.join_player(1, 0, 0)
+    env.CharacterFactory.create_character(1, "warrior")
+    env.join_player(2, -6, 0)
+    env.CharacterFactory.create_character(2, "mage")
+    local target = env.join_player(3, 28, 0)
+    target.props.team = "2"
+    local hp = target.props.hp
+    env.step_ticks(1, 5)
+    assert(env.CharacterFactory.execute_skill(1, "earthquake_slam", 1, 0))
+    assert(env.CharacterFactory.execute_skill(2, "frost_nova", 1, 0))
+    env.step_ticks(6, 14)
+    assert(warrior.props.dashing_until == "0" and warrior.x < 5)
+    assert(target.props.hp == hp and target.props.stunned_until == "0",
+        "cancelled jump must not hit or stun the target at the intended destination")
+end)
+
+run_test("earthquake_slam hitting a wall stops the dash but preserves the scheduled impact", function()
+    local env = make_server_env(true)
+    local warrior = env.join_player(1, 25, 0)
+    env.CharacterFactory.create_character(1, "warrior")
+    local target = env.join_player(2, 27, 4)
+    target.props.team = "2"
+    target.props.hp_regen = "0"
+    local hp = tonumber(target.props.hp)
+    env.step_ticks(1, 5)
+
+    local map = require("core.arena_map")
+    map.cell_at = function(cx)
+        return cx + map.MIN_X >= 30 and map.SOLID or map.FREE
+    end
+
+    assert(env.CharacterFactory.execute_skill(1, "earthquake_slam", 1, 0))
+    env.step_ticks(6, 9)
+    assert(warrior.props.dashing_until == "0", "wall impact must end dashing_until")
+    assert(warrior.collision_mask == 15, "wall impact must restore player collision mask")
+    assert(warrior.vx == 0 and warrior.vy == 0, "wall impact must zero velocity")
+    assert(warrior.x < 30, "warrior must remain outside the wall")
+
+    env.step_ticks(10, 14)
+    assert(tonumber(target.props.hp) < hp, "wall-stopped slam must still deal landing damage where warrior stopped")
+    assert(tonumber(target.props.stunned_until) > 13, "wall-stopped slam must still stun nearby enemies")
+end)
+
+run_test("earthquake_slam stopped by wall is still cancelled by hard CC before landing", function()
+    local env = make_server_env(true)
+    local warrior = env.join_player(1, 28, 0)
+    env.CharacterFactory.create_character(1, "warrior")
+    env.join_player(2, 24, 0)
+    env.CharacterFactory.create_character(2, "mage")
+    local target = env.join_player(3, 25, 4)
+    target.props.team = "2"
+    target.props.hp_regen = "0"
+    local hp = target.props.hp
+    env.step_ticks(1, 5)
+
+    local map = require("core.arena_map")
+    map.cell_at = function(cx)
+        return cx + map.MIN_X >= 30 and map.SOLID or map.FREE
+    end
+
+    assert(env.CharacterFactory.execute_skill(1, "earthquake_slam", 1, 0))
+    assert(warrior.props.dashing_until == "0" and warrior.collision_mask == 15 and warrior.vx == 0)
+
+    env.step_ticks(6, 6)
+    env.entities[2].props.mana = "200"
+    assert(env.CharacterFactory.execute_skill(2, "frost_nova", 0, 0))
+
+    env.step_ticks(7, 14)
+    assert(target.props.hp == hp and target.props.stunned_until == "0",
+        "hard CC after wall block must cancel the scheduled slam impact")
+end)
+
+run_test("dash lifecycle helpers: cancel restores filter, pull survives its own stun", function()
+    local env = make_server_env(true)
+    local CF = env.CharacterFactory
+    local DashSystem = require("systems.dash_system")
+
+    local p1 = env.join_player(1, 0, 0)
+    env.step_ticks(1, 5)
+    local e = env.entities[1]
+
+    -- cancel_dash: encerra + restaura filtro + zera velocidade
+    DashSystem.begin_dash(1, 5, 6, 4, 0)
+    assert(e.collision_mask == 13)
+    DashSystem.cancel_dash(1)
+    assert(e.props.dashing_until == "0")
+    assert(e.collision_mask == 15)
+    assert(e.vx == 0 and e.vy == 0)
+
+    -- gravity_surge: stun + puxão no mesmo alvo -> o puxão sobrescreve dashing_until
+    -- e mantém o filtro de dash até o fim do puxão
+    local enchanter = env.spawn_entity(9, "enchanter", "2", 0, -70)
+    local victim = env.spawn_entity(10, "default", "1", 20, -70)
+    victim.props.hp_regen = "0"
+    enchanter.props.mana = "200"
+    CF.update_tick(50)
+    -- aim 0.5 -> zona centrada em x=16 (range=32*0.5); vítima a 4u do centro
+    assert(CF.execute_skill(9, "gravity_surge", 0.5, 0) == true)
+
+    local v = env.entities[10]
+    assert(tonumber(v.props.stunned_until) > 50, "gravity_surge must stun the victim")
+    assert(tonumber(v.props.dashing_until) > 50, "gravity_surge pull must keep dashing_until")
+    assert(v.collision_mask == 13, "pull must use the dash collision filter")
+    assert((v.vx ~= 0 or v.vy ~= 0), "pull must keep its impulse velocity")
+end)
+
+run_test("all dash skills keep full distance through enemies and restore collision on expiry", function()
+    local cases = {
+        { char = "arya",    skill = "whirlwind_dash",  enemy_x = 20, dur = 6 },
+        { char = "archer",  skill = "tactical_roll",   enemy_x = 10, dur = 4 },
+        { char = "warrior", skill = "shield_bash",     enemy_x = 5,  dur = 4 },
+        { char = "warrior", skill = "earthquake_slam", enemy_x = 12, dur = 8 },
+    }
+
+    local function run_all(with_enemy)
+        local results = {}
+        for _, c in ipairs(cases) do
+            local env = make_server_env(true, true)
+            local CF = env.CharacterFactory
+            local p1 = env.join_player(1, 0, 0)
+            CF.create_character(1, c.char)
+            local enemy = nil
+            if with_enemy then
+                enemy = env.join_player(2, c.enemy_x, 0)
+            end
+            env.step_ticks(1, 5)
+            assert(CF.execute_skill(1, c.skill, 1, 0) == true, c.skill .. " must execute")
+            local e = env.entities[1]
+            assert(e.collision_mask == 13, c.skill .. " must use pass-through mask during dash")
+            local x0 = p1.x
+            env.step_ticks(6, 5 + c.dur)
+            results[c.skill] = {
+                dist = p1.x - x0,
+                enemy_x = enemy and enemy.x or nil,
+                mask = e.collision_mask,
+                until_ = e.props.dashing_until,
+            }
+        end
+        return results
+    end
+
+    local open = run_all(false)
+    local thru = run_all(true)
+
+    for _, c in ipairs(cases) do
+        local o, t = open[c.skill], thru[c.skill]
+        -- O dash nunca pode ser ENCURTADO por outro jogador. Se o jogador terminar
+        -- o dash sobre o alvo (< 6.5u de bodyblock), a separação pós-dash pode
+        -- empurrá-lo alguns décimos para frente — comportamento já existente.
+        assert(t.dist >= o.dist - 1e-6,
+            c.skill .. " distance was shortened by an enemy in the path: " ..
+            string.format("open=%.3f thru=%.3f", o.dist, t.dist))
+        assert(t.dist <= o.dist + 2.0,
+            c.skill .. " post-dash separation pushed the caster too far: " ..
+            string.format("open=%.3f thru=%.3f", o.dist, t.dist))
+        assert(o.dist > 5.0, c.skill .. " must displace the caster, got " .. tostring(o.dist))
+        assert(t.mask == 15, c.skill .. " must restore player mask after expiry, got " .. tostring(t.mask))
+        assert(t.until_ == "0", c.skill .. " must clear dashing_until after expiry")
+        -- O inimigo parado nunca é arrastado para frente pelo dash; a separação
+        -- pós-dash só pode afastá-lo (ex.: shield_bash termina sobre o alvo).
+        assert(t.enemy_x <= c.enemy_x + 1e-6,
+            c.skill .. " must not drag the enemy forward, got x=" .. tostring(t.enemy_x))
+    end
 end)
 
 run_test("Deferred CommandBuffer: lethal hit prevents same-tick corpse stun and dead-caster delayed slam", function()

@@ -3,6 +3,7 @@
 -- e Stun curto em todos os inimigos próximos, repelindo quem tenta encurtar distância.
 local CombatSystem = require("core.combat_system")
 local CharacterFactory = require("systems.character_factory")
+local DashSystem = require("systems.dash_system")
 local TeamUtils = require("core.team_utils")
 
 local function get_coords(pos)
@@ -44,7 +45,7 @@ return {
                     and not CombatSystem.is_invulnerable(target_id, current_tick) then
                     Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
                     Loci.Commands.set_property(target_id, "casting_until", "0")
-                    Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                    DashSystem.cancel_dash(target_id)
                 end
                 hit_count = hit_count + 1
             end

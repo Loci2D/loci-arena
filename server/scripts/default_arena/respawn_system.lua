@@ -3,6 +3,7 @@
 
 local ArenaMap = require("core.arena_map")
 local LociUtil = require("core.loci_util")
+local DashSystem = require("systems.dash_system")
 
 local respawn_system = {}
 
@@ -30,7 +31,7 @@ function respawn_system.mark_dead(entity_id)
     Loci.Commands.set_property(entity_id, "stunned_until", "0")
     Loci.Commands.set_property(entity_id, "disarmed_until", "0")
     Loci.Commands.set_property(entity_id, "paralyzed_until", "0")
-    Loci.Commands.set_property(entity_id, "dashing_until", "0")
+    DashSystem.cancel_dash(entity_id)
     Loci.Commands.set_property(entity_id, "casting_until", "0")
     Loci.Commands.set_property(entity_id, "slowed_until", "0")
     Loci.Commands.set_property(entity_id, "slow_multiplier", "1")
@@ -58,11 +59,6 @@ function respawn_system.mark_dead(entity_id)
     if cs and cs.clear_slow then
         cs.clear_slow(entity_id, current_tick_internal)
     end
-    -- Zera a velocidade física no momento do abate para o corpo não continuar
-    -- deslizando na direção do movimento enquanto a animação de morte toca.
-    if Loci.Commands.set_velocity then
-        Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
-    end
 end
 
 -- Remover jogador da lista de mortos (quando reviver)
@@ -75,7 +71,7 @@ function respawn_system.mark_alive(entity_id)
     Loci.Commands.set_property(entity_id, "stunned_until", "0")
     Loci.Commands.set_property(entity_id, "disarmed_until", "0")
     Loci.Commands.set_property(entity_id, "paralyzed_until", "0")
-    Loci.Commands.set_property(entity_id, "dashing_until", "0")
+    DashSystem.cancel_dash(entity_id)
     Loci.Commands.set_property(entity_id, "casting_until", "0")
     Loci.Commands.set_property(entity_id, "slowed_until", "0")
     Loci.Commands.set_property(entity_id, "slow_multiplier", "1")

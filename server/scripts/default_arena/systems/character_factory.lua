@@ -1,6 +1,7 @@
 -- Character Factory
 -- Responsável por carregar tabelas de dados e instanciar personagens e habilidades.
 local CombatSystem = require("core.combat_system")
+local DashSystem = require("systems.dash_system")
 local RespawnSystem = require("respawn_system")
 local ok_bounds, ArenaBounds = pcall(require, "core.arena_bounds")
 if not ok_bounds then
@@ -75,7 +76,7 @@ function CharacterFactory.update_tick(tick)
 
             local dashing_until = tonumber(Loci.get_entity_property(entity_id, "dashing_until")) or 0
             if dashing_until > 0 and current_tick >= dashing_until then
-                Loci.Commands.set_property(entity_id, "dashing_until", "0")
+                DashSystem.end_dash(entity_id)
                 Loci.Commands.set_velocity(entity_id, {x = 0, y = 0})
             end
 
@@ -270,7 +271,7 @@ function CharacterFactory.create_character(entity_id, character_name)
     Loci.Commands.set_property(entity_id, "stunned_until", "0")
     Loci.Commands.set_property(entity_id, "disarmed_until", "0")
     Loci.Commands.set_property(entity_id, "paralyzed_until", "0")
-    Loci.Commands.set_property(entity_id, "dashing_until", "0")
+    DashSystem.cancel_dash(entity_id)
     Loci.Commands.set_property(entity_id, "casting_until", "0")
     CombatSystem.clear_slow(entity_id, current_tick)
     Loci.Commands.set_property(entity_id, "shield", "0")
@@ -311,6 +312,7 @@ end
 
 -- Limpa estado da entidade ao sair
 function CharacterFactory.on_entity_remove(entity_id)
+    DashSystem.interrupt_landing(entity_id)
     entity_cooldowns[entity_id] = nil
     CombatSystem.clear_slow(entity_id)
     if CombatSystem.clear_pending_hp then
@@ -349,15 +351,7 @@ function CharacterFactory.on_entity_die(dead_entity_id)
                 local grief_end = current_tick + CombatSystem.CONST.FURY_GRIEF_TICKS
                 Loci.Commands.set_property(entity_id, "paralyzed_until", tostring(grief_end))
                 CombatSystem.set_invulnerable(entity_id, grief_end, current_tick)
-                -- Zera velocidade residual (caminhada ou knockback) para a Arya
-                -- não deslizar pelo mapa durante a animação de paralisia.
-                -- Dash em andamento é preservado (ex.: puxão do gravity_surge usa
-                -- dashing_until): o impulso conclui e o on_tick zera a velocidade
-                -- ao fim do dash, já sob paralisia.
-                local dashing_until = tonumber(Loci.get_entity_property(entity_id, "dashing_until")) or 0
-                if current_tick >= dashing_until then
-                    Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
-                end
+                DashSystem.cancel_dash(entity_id)
                 -- Ativa a Fúria
                 CombatSystem.set_fury_state(entity_id, true,
                     current_tick + CombatSystem.CONST.FURY_GRIEF_TICKS + CombatSystem.CONST.FURY_DURATION_TICKS,
@@ -478,11 +472,7 @@ function CharacterFactory.execute_skill(entity_id, skill_name, aim_x, aim_y, opt
         -- Um golpe com cast lock encerra o dash por completo: zerar só a
         -- velocidade deixaria dashing_until ativo e o jogador congelado até
         -- o fim do dash sem impulso físico.
-        local dashing_until = tonumber(Loci.get_entity_property(entity_id, "dashing_until")) or 0
-        if current_tick < dashing_until then
-            Loci.Commands.set_property(entity_id, "dashing_until", "0")
-        end
-        Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
+        DashSystem.cancel_dash(entity_id)
     end
 
     return true

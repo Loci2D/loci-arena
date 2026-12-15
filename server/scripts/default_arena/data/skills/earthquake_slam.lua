@@ -4,6 +4,7 @@
 local CombatSystem = require("core.combat_system")
 local ArenaBounds = require("core.arena_bounds")
 local CharacterFactory = require("systems.character_factory")
+local DashSystem = require("systems.dash_system")
 local DelayedCasts = require("systems.delayed_casts")
 local TeamUtils = require("core.team_utils")
 
@@ -41,29 +42,26 @@ return {
         local current_tick = CharacterFactory.get_current_tick()
         local dash_duration_ticks = skill_data.dash_duration_ticks or 8
 
-        -- Ponto de aterrissagem (clampado aos limites seguros da arena)
-        local land_x, land_y = ArenaBounds.clamp_xy(
-            caster_x + aim_x * effective_range,
-            caster_y + aim_y * effective_range
-        )
-
-        -- Impulso do salto: mobilidade via dashing_until, sem cast lock
-        Loci.Commands.set_property(entity_id, "dashing_until", tostring(current_tick + dash_duration_ticks))
-        Loci.Commands.set_property(entity_id, "casting_until", "0")
-
+        -- Impulso do salto: mobilidade via dash (sem cast lock e sem colisão com jogadores)
         local dash_speed = (dash_duration_ticks > 0) and (effective_range / dash_duration_ticks) or 0
         local proj_vx, proj_vy = ArenaBounds.project_velocity(caster_x, caster_y, aim_x * dash_speed, aim_y * dash_speed)
-        Loci.Commands.set_velocity(entity_id, {
-            x = proj_vx,
-            y = proj_vy
-        })
+        local landing = {}
+        DashSystem.begin_dash(entity_id, current_tick, dash_duration_ticks, proj_vx, proj_vy, landing)
 
         -- Impacto do slam no tick de aterrissagem, resolvido de forma autoritativa
         local caster_team = Loci.get_entity_property(entity_id, "team")
         DelayedCasts.schedule(current_tick + dash_duration_ticks, function()
-            if TeamUtils.is_entity_dead(entity_id) then
+            DashSystem.clear_landing(entity_id, landing)
+            if landing.cancelled or TeamUtils.is_entity_dead(entity_id) then
                 return
             end
+            -- O servidor integra o último passo depois do callback do tick.
+            -- A aterrissagem acompanha a posição real, inclusive ao deslizar no muro.
+            local x, y = TeamUtils.get_entity_xy(entity_id)
+            if not x then return end
+            local vx, vy = ArenaBounds.get_current_velocity(entity_id)
+            local dx, dy = ArenaBounds.project_velocity(x, y, vx, vy)
+            local land_x, land_y = x + dx, y + dy
             local nearby = TeamUtils.get_enemies(entity_id, land_x, land_y, skill_data.aoe_radius, caster_team)
             local hit_count = 0
             local stun_until = current_tick + dash_duration_ticks + skill_data.stun_duration_ticks
@@ -74,7 +72,7 @@ return {
                         and not CombatSystem.is_invulnerable(target_id, CharacterFactory.get_current_tick()) then
                         Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
                         Loci.Commands.set_property(target_id, "casting_until", "0")
-                        Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
+                        DashSystem.cancel_dash(target_id)
                     end
                     hit_count = hit_count + 1
                 end
