@@ -57,6 +57,21 @@ function DashSystem.interrupt_landing(entity_id)
     end
 end
 
+function DashSystem.clear_landing(entity_id, landing)
+    if landings[entity_id] == landing then
+        landings[entity_id] = nil
+    end
+end
+
+function DashSystem.stop_on_wall(entity_id)
+    Loci.Commands.set_property(entity_id, "dashing_until", "0")
+    local normal = masks()
+    set_filter(entity_id, normal)
+    if Loci.Commands.set_velocity then
+        Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
+    end
+end
+
 function DashSystem.end_dash(entity_id)
     landings[entity_id] = nil
     Loci.Commands.set_property(entity_id, "dashing_until", "0")
@@ -73,13 +88,14 @@ function DashSystem.cancel_dash(entity_id)
 end
 
 -- vx/vy são o passo já projetado contra o terreno. Um passo totalmente
--- bloqueado não inicia a janela de travessia de jogadores.
+-- bloqueado não inicia a janela de travessia de jogadores, mas preserva
+-- eventual landing agendado (ex.: earthquake_slam) para impactar onde parou.
 function DashSystem.begin_dash(entity_id, current_tick, duration_ticks, vx, vy, landing)
     DashSystem.interrupt_landing(entity_id)
     landings[entity_id] = landing
     Loci.Commands.set_property(entity_id, "casting_until", "0")
     if vx == 0 and vy == 0 then
-        DashSystem.cancel_dash(entity_id)
+        DashSystem.stop_on_wall(entity_id)
         return false
     end
     Loci.Commands.set_property(entity_id, "dashing_until", tostring(current_tick + duration_ticks))

@@ -506,7 +506,7 @@ function on_tick(current_tick)
                 if is_entity_dashing(entity_id) then
                     local proj_vx, proj_vy = ArenaBounds.project_velocity(post_x, post_y, cur_vx, cur_vy)
                     if proj_vx == 0 and proj_vy == 0 then
-                        DashSystem.cancel_dash(entity_id)
+                        DashSystem.stop_on_wall(entity_id)
                     elseif math.abs(proj_vx - cur_vx) > 1e-6 or math.abs(proj_vy - cur_vy) > 1e-6 then
                         Loci.Commands.set_velocity(entity_id, { x = proj_vx, y = proj_vy })
                     end

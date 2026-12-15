@@ -51,6 +51,7 @@ return {
         -- Impacto do slam no tick de aterrissagem, resolvido de forma autoritativa
         local caster_team = Loci.get_entity_property(entity_id, "team")
         DelayedCasts.schedule(current_tick + dash_duration_ticks, function()
+            DashSystem.clear_landing(entity_id, landing)
             if landing.cancelled or TeamUtils.is_entity_dead(entity_id) then
                 return
             end

@@ -1988,6 +1988,62 @@ run_test("interrupting earthquake_slam invalidates the scheduled impact", functi
         "cancelled jump must not hit or stun the target at the intended destination")
 end)
 
+run_test("earthquake_slam hitting a wall stops the dash but preserves the scheduled impact", function()
+    local env = make_server_env(true)
+    local warrior = env.join_player(1, 25, 0)
+    env.CharacterFactory.create_character(1, "warrior")
+    local target = env.join_player(2, 27, 4)
+    target.props.team = "2"
+    target.props.hp_regen = "0"
+    local hp = tonumber(target.props.hp)
+    env.step_ticks(1, 5)
+
+    local map = require("core.arena_map")
+    map.cell_at = function(cx)
+        return cx + map.MIN_X >= 30 and map.SOLID or map.FREE
+    end
+
+    assert(env.CharacterFactory.execute_skill(1, "earthquake_slam", 1, 0))
+    env.step_ticks(6, 9)
+    assert(warrior.props.dashing_until == "0", "wall impact must end dashing_until")
+    assert(warrior.collision_mask == 15, "wall impact must restore player collision mask")
+    assert(warrior.vx == 0 and warrior.vy == 0, "wall impact must zero velocity")
+    assert(warrior.x < 30, "warrior must remain outside the wall")
+
+    env.step_ticks(10, 14)
+    assert(tonumber(target.props.hp) < hp, "wall-stopped slam must still deal landing damage where warrior stopped")
+    assert(tonumber(target.props.stunned_until) > 13, "wall-stopped slam must still stun nearby enemies")
+end)
+
+run_test("earthquake_slam stopped by wall is still cancelled by hard CC before landing", function()
+    local env = make_server_env(true)
+    local warrior = env.join_player(1, 28, 0)
+    env.CharacterFactory.create_character(1, "warrior")
+    env.join_player(2, 24, 0)
+    env.CharacterFactory.create_character(2, "mage")
+    local target = env.join_player(3, 25, 4)
+    target.props.team = "2"
+    target.props.hp_regen = "0"
+    local hp = target.props.hp
+    env.step_ticks(1, 5)
+
+    local map = require("core.arena_map")
+    map.cell_at = function(cx)
+        return cx + map.MIN_X >= 30 and map.SOLID or map.FREE
+    end
+
+    assert(env.CharacterFactory.execute_skill(1, "earthquake_slam", 1, 0))
+    assert(warrior.props.dashing_until == "0" and warrior.collision_mask == 15 and warrior.vx == 0)
+
+    env.step_ticks(6, 6)
+    env.entities[2].props.mana = "200"
+    assert(env.CharacterFactory.execute_skill(2, "frost_nova", 0, 0))
+
+    env.step_ticks(7, 14)
+    assert(target.props.hp == hp and target.props.stunned_until == "0",
+        "hard CC after wall block must cancel the scheduled slam impact")
+end)
+
 run_test("dash lifecycle helpers: cancel restores filter, pull survives its own stun", function()
     local env = make_server_env(true)
     local CF = env.CharacterFactory
