@@ -1640,4 +1640,80 @@ run_test("SkillRanges aim geometry (aim_shape, strike_offsets, cone_dot, aim_rea
     SkillRanges.reset()
 end)
 
+run_test("kda_ui aligns PLAYER/HERO columns across alive/dead rows and centers local highlight", function()
+    local prev_love = _G.love
+    package.loaded["kda_ui"] = nil
+    local printed = {}
+    local rects = {}
+    local font_stub = {
+        getWidth = function(_, s) return #tostring(s) * 8 end,
+        getHeight = function() return 14 end,
+    }
+    _G.love = {
+        graphics = {
+            newFont = function() return font_stub end,
+            getFont = function() return font_stub end,
+            setFont = function() end,
+            getLineWidth = function() return 1 end,
+            setLineWidth = function() end,
+            setColor = function() end,
+            rectangle = function(mode, rx, ry, rw, rh)
+                table.insert(rects, { mode = mode, x = rx, y = ry, w = rw, h = rh })
+            end,
+            line = function() end,
+            print = function(text, px, py)
+                printed[tostring(text)] = { x = px, y = py }
+            end,
+        },
+    }
+
+    local ok, err = pcall(function()
+        local kda_ui = require("kda_ui")
+        kda_ui.show()
+        local me = {
+            id = 1,
+            blueprint = "HeroAlive",
+            properties = { entity_type = "player", team = "1", character_name = "arya", kills = 3, deaths = 0, is_dead = "false" },
+        }
+        local dead_other = {
+            id = 2,
+            blueprint = "HeroDead",
+            properties = { entity_type = "player", team = "2", character_name = "warrior", kills = 1, deaths = 2, is_dead = "true" },
+        }
+        kda_ui.draw({ me, dead_other }, me, 1280, 720)
+        kda_ui.hide()
+
+        local h_player = printed["PLAYER"]
+        local n_alive = printed["HeroAlive"]
+        local n_dead = printed["HeroDead"]
+        assert(h_player and n_alive and n_dead, "expected PLAYER header and both player names")
+        assert(n_alive.x == h_player.x and n_dead.x == h_player.x,
+            "PLAYER header and alive/dead names must share exact X")
+
+        local h_hero = printed["HERO"]
+        local c_arya = printed["ARYA"]
+        local c_warrior = printed["WARRIOR"]
+        assert(h_hero and c_arya and c_warrior, "expected HERO header and both hero names")
+        assert(c_arya.x == h_hero.x and c_warrior.x == h_hero.x,
+            "HERO header and hero names must share exact X")
+
+        local hl = nil
+        for _, r in ipairs(rects) do
+            if r.mode == "fill" and r.w > 600 and r.h < 40 then
+                hl = r
+                break
+            end
+        end
+        assert(hl ~= nil, "expected local player highlight rectangle")
+        assert(hl.y < n_alive.y and (hl.y + hl.h) > (n_alive.y + 14),
+            "highlight must vertically wrap the local player's row")
+        assert((hl.y + hl.h) < (n_dead.y - 4),
+            "highlight must not overlap the next row")
+    end)
+
+    package.loaded["kda_ui"] = nil
+    _G.love = prev_love
+    assert(ok, err)
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

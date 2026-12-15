@@ -195,7 +195,7 @@ function kda_ui.draw(entities, my_entity, sw, sh)
         -- Highlight para o jogador atual (estilo Valorant), contido na própria linha
         if is_me then
             love.graphics.setColor(0.1, 0.2, 0.3, 0.8)
-            love.graphics.rectangle("fill", x + PADDING - 8, row_y + 2, UI_WIDTH - PADDING * 2 + 16, ROW_HEIGHT - 4, 6)
+            love.graphics.rectangle("fill", x + PADDING - 8, row_y - 6, UI_WIDTH - PADDING * 2 + 16, ROW_HEIGHT - 6, 6)
         end
 
         -- Rank
