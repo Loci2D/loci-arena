@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Calibra `asset_scale` nos `anim_map.lua` dos heróis em relação a um herói de referência (padrão: arya).
 
+Dependência: Pillow (`pip install pillow` ou `sudo apt install python3-pil`).
+
 Uso:
   python3 scripts/calibrate_asset_scale.py
   python3 scripts/calibrate_asset_scale.py --apply
@@ -17,7 +19,14 @@ import re
 import sys
 from pathlib import Path
 
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError as exc:
+    print(
+        "Erro: Pillow (PIL) não encontrado. Instale com 'pip install pillow' ou 'sudo apt install python3-pil'.",
+        file=sys.stderr,
+    )
+    raise SystemExit(1) from exc
 
 ALPHA_THRESHOLD = 10  # ~0.04 * 255, alinhado a compute_alpha_bounds em client/src/sprite_anim.lua
 SPRITE_SCALE = 2.0
@@ -38,7 +47,6 @@ def find_idle_pngs(hero_dir: Path) -> list[str]:
     patterns = [
         str(hero_dir / "Rotacao" / "rotations" / "*.png"),
         str(hero_dir / "Rotacao" / "**" / "*.png"),
-        str(hero_dir / "**" / "*.png"),
     ]
     for pat in patterns:
         files = sorted(glob.glob(pat, recursive=True))
@@ -50,7 +58,7 @@ def find_idle_pngs(hero_dir: Path) -> list[str]:
 def measure_hero(hero_dir: Path) -> tuple[str, float]:
     pngs = find_idle_pngs(hero_dir)
     if not pngs:
-        raise FileNotFoundError(f"Nenhum PNG encontrado em {hero_dir}")
+        raise FileNotFoundError(f"Nenhum PNG de idle encontrado em {hero_dir / 'Rotacao'}")
 
     sizes: set[tuple[int, int]] = set()
     heights: list[int] = []
@@ -134,7 +142,15 @@ def main() -> int:
 
     if args.heroes:
         requested = [h.strip().lower() for h in args.heroes.split(",") if h.strip()]
-        target_heroes = [h for h in all_heroes if h.lower() in requested]
+        hero_by_lower = {h.lower(): h for h in all_heroes}
+        unknown = [h for h in requested if h not in hero_by_lower]
+        if unknown:
+            print(
+                f"Erro: herói(s) desconhecido(s) em --heroes: {', '.join(unknown)}. Disponíveis: {', '.join(all_heroes)}",
+                file=sys.stderr,
+            )
+            return 1
+        target_heroes = [hero_by_lower[h] for h in requested]
         if args.reference not in target_heroes:
             measure_list = [args.reference] + target_heroes
         else:

@@ -87,7 +87,7 @@ return {
 
 ### Calibração Automática de `asset_scale`
 
-Quando novos personagens forem exportados em canvas diferente (ex.: `48×48` vs `44×40` da Arya), rode o script de calibração para igualar o tamanho visual sem editar os PNGs:
+Quando novos personagens forem exportados em canvas diferente (ex.: `48×48` vs `44×40` da Arya), rode o script de calibração (requer Python 3 + Pillow: `pip install pillow` ou `sudo apt install python3-pil`) para igualar o tamanho visual sem editar os PNGs:
 
 ```bash
 python3 scripts/calibrate_asset_scale.py --apply

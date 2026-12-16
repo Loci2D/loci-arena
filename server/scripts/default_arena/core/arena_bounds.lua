@@ -16,6 +16,21 @@ ArenaBounds.DEFAULT_BODY_RADIUS = 3.25
 ArenaBounds.SAFE_MIN = ArenaBounds.ARENA_MIN + ArenaBounds.PLAYER_COLLIDER_RADIUS
 ArenaBounds.SAFE_MAX = ArenaBounds.ARENA_MAX - ArenaBounds.PLAYER_COLLIDER_RADIUS
 
+local max_registered_collider_radius = ArenaBounds.PLAYER_COLLIDER_RADIUS
+
+--- Registra o maior raio de colisor ativo para dimensionar broadphases espaciais.
+function ArenaBounds.register_collider_radius(radius)
+    local r = tonumber(radius)
+    if r and r > max_registered_collider_radius then
+        max_registered_collider_radius = r
+    end
+end
+
+--- Retorna o maior raio de colisor registrado (mínimo PLAYER_COLLIDER_RADIUS).
+function ArenaBounds.get_max_collider_radius()
+    return max_registered_collider_radius
+end
+
 local function resolve_radius(radius)
     local r = tonumber(radius)
     if r and r > 0 then

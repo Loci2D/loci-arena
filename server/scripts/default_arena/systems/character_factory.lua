@@ -271,6 +271,9 @@ function CharacterFactory.create_character(entity_id, character_name)
     if Loci and Loci.Commands and type(Loci.Commands.set_collider_radius) == "function" then
         Loci.Commands.set_collider_radius(entity_id, collider_radius)
     end
+    if ArenaBounds and type(ArenaBounds.register_collider_radius) == "function" then
+        ArenaBounds.register_collider_radius(collider_radius)
+    end
 
     -- 2. Define propriedades de controle e gameplay
     Loci.Commands.set_property(entity_id, "character_name", string.lower(char_data.name or character_name))

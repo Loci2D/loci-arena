@@ -48,7 +48,7 @@ return {
         local ux, uy = TeamUtils.normalize_aim(aim_x, aim_y)
         local sector = Sector.new(x, y, ux, uy, skill_data.range, skill_data.cone_half_angle_deg)
         local default_radius = ArenaBounds.PLAYER_COLLIDER_RADIUS
-        local query_pad = math.max(default_radius, 3.0)
+        local query_pad = (ArenaBounds.get_max_collider_radius and ArenaBounds.get_max_collider_radius()) or default_radius
         local enemies = TeamUtils.get_enemies(entity_id, x, y, skill_data.range + query_pad, caster_team)
         local hit_count = 0
         for _, id in ipairs(enemies) do

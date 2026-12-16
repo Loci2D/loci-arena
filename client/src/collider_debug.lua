@@ -16,13 +16,7 @@
 --   * o raio físico de projéteis apenas quando o cliente recebe esse dado (o
 --     protocolo atual do SDK não o expõe para entidades dinâmicas).
 
-local ok_es, EntityScale = pcall(require, "src.entity_scale")
-if not ok_es then
-    ok_es, EntityScale = pcall(require, "entity_scale")
-end
-if not ok_es then
-    EntityScale = nil
-end
+local EntityScale = require("src.entity_scale")
 
 local ColliderDebug = {}
 

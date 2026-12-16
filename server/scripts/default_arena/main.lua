@@ -51,7 +51,14 @@ local function get_current_xy(entity_id)
     return get_coords(pos)
 end
 
+-- Cache por tick de raios físicos e de bodyblock para evitar leituras repetidas em O(N^2)
+local tick_collider_radii = nil
+local tick_body_radii = nil
+
 local function get_entity_collider_radius(entity_id)
+    if tick_collider_radii and entity_id and tick_collider_radii[entity_id] ~= nil then
+        return tick_collider_radii[entity_id]
+    end
     if ArenaBounds and ArenaBounds.get_entity_collider_radius then
         return ArenaBounds.get_entity_collider_radius(entity_id)
     end
@@ -59,6 +66,9 @@ local function get_entity_collider_radius(entity_id)
 end
 
 local function get_entity_body_radius(entity_id)
+    if tick_body_radii and entity_id and tick_body_radii[entity_id] ~= nil then
+        return tick_body_radii[entity_id]
+    end
     if entity_id and Loci and Loci.get_entity_property then
         local r = tonumber(Loci.get_entity_property(entity_id, "body_radius"))
         if r and r > 0 then
@@ -486,14 +496,21 @@ function on_tick(current_tick)
         ProjectileSystem.each_active)
 
     -- 1. Salva posições antes da integração de física do tick (apenas para vivos),
-    --    calcula posições pós-step previstas e projeta dash ativo contra as bordas.
+    --    calcula posições pós-step previstas, popula cache de raios do tick e projeta dash ativo contra as bordas.
+    tick_collider_radii = {}
+    tick_body_radii = {}
     local post_positions = {}
     for entity_id, _ in safe_pairs(connected_players) do
         if is_player_alive(entity_id) then
+            local ent_radius = (ArenaBounds and ArenaBounds.get_entity_collider_radius)
+                and ArenaBounds.get_entity_collider_radius(entity_id) or 2.0
+            tick_collider_radii[entity_id] = ent_radius
+            local raw_body_r = (Loci and Loci.get_entity_property)
+                and tonumber(Loci.get_entity_property(entity_id, "body_radius")) or nil
+            tick_body_radii[entity_id] = (raw_body_r and raw_body_r > 0) and raw_body_r or DEFAULT_BODY_RADIUS
             local pos = Loci.get_entity_position(entity_id)
             if pos then
                 local px, py = get_coords(pos)
-                local ent_radius = get_entity_collider_radius(entity_id)
                 local start_x, start_y, recovered = ArenaBounds.resolve_walkable(px, py, last_tick_positions[entity_id], ent_radius)
                 last_tick_positions[entity_id] = { x = start_x, y = start_y }
 
@@ -565,6 +582,9 @@ function on_tick(current_tick)
             end
         end
     end
+
+    tick_collider_radii = nil
+    tick_body_radii = nil
 end
 
 function on_init()

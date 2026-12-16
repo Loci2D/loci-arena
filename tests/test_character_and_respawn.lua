@@ -505,6 +505,14 @@ run_test("create_character applies set_collider_radius and publishes size_scale,
     assert(env.props[11].collider_radius == "2.4")
     assert(env.props[11].body_radius == "3.9")
     assert(#collider_calls == 2 and collider_calls[2].id == 11 and collider_calls[2].radius == 2.4)
+
+    -- Troca Warrior -> Arya na mesma entidade restaura raios e escala padrão
+    CF.on_entity_remove(11)
+    assert(CF.create_character(11, "arya") == true)
+    assert(env.props[11].size_scale == "1")
+    assert(env.props[11].collider_radius == "2")
+    assert(env.props[11].body_radius == "3.25")
+    assert(#collider_calls == 3 and collider_calls[3].id == 11 and collider_calls[3].radius == 2.0)
 end)
 
 print(string.format("\n>>> Phase 2: All %d CharacterFactory & RespawnSystem unit tests passed! <<<", passed))
