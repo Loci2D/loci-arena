@@ -2482,4 +2482,137 @@ run_test("fury_reward miss consumes fury, 2nd ally death refreshes grief/fury, c
         "create_character must clear fury_active, fury_until, and invulnerable_until")
 end)
 
+run_test("ProjectileSystem AoE and on_collision ignore teamless entities, teamless projectiles, and projectiles, while normalizing mixed teams", function()
+    local env = make_server_env(false)
+    local PS = env.ProjectileSystem
+    local CF = env.CharacterFactory
+    local CS = env.CombatSystem
+
+    local caster1 = env.spawn_entity(1, "mage", "1", 0, 0)
+    local caster2 = env.spawn_entity(2, "mage", "2", 100, 0)
+    local ally_num = env.spawn_entity(3, "default", 1, 20, 0)     -- numérico 1 == "1"
+    local enemy_num = env.spawn_entity(4, "default", 2, 22, 0)    -- numérico 2 ~= "1"
+    local teamless = env.spawn_entity(5, "default", "1", 21, 0)
+    teamless.props.team = nil
+    local other_proj = env.spawn_entity(6, "default", "2", 21, 0)
+    other_proj.entity_type = "Projectile"
+    other_proj.props.entity_type = "projectile"
+
+    CF.update_tick(50)
+
+    -- 1. Projétil do Time "1" com AoE: atinge enemy_num (2), poupa ally_num (1), teamless (nil) e other_proj
+    local proj1_id = PS.spawn({
+        caster_id = 1,
+        skill_id = "test_aoe_t1",
+        x = 20, y = 0, dir_x = 1, dir_y = 0,
+        speed = 4, range = 30, radius = 1.5, aoe_radius = 10,
+        damage = 500, damage_type = CS.DamageType.MAGICAL,
+        stun_duration_ticks = 20,
+        team = "1",
+        detonate_on_max_range = true,
+    })
+    assert(proj1_id ~= nil)
+    -- on_collision contra teamless não deve detonar nem causar dano
+    PS.on_collision(proj1_id, 5)
+    assert(tonumber(teamless.props.hp) == 5000, "teamless entity must not be hit by team 1 projectile")
+    assert(teamless.props.stunned_until == "0")
+    -- on_collision contra enemy_num (2) detona o AoE em (22, 0)
+    with_fixed_random(0.99, function()
+        PS.on_collision(proj1_id, 4)
+    end)
+    assert(tonumber(enemy_num.props.hp) < 5000, "enemy team 2 must take AoE damage from team 1 projectile")
+    assert(tonumber(ally_num.props.hp) == 5000, "numeric team 1 ally must be spared by string team '1' projectile")
+    assert(tonumber(teamless.props.hp) == 5000, "teamless entity must be spared by team 1 AoE (no '2' fallback)")
+    assert(teamless.props.stunned_until == "0", "teamless entity must not be stunned by team 1 AoE")
+    assert(tonumber(other_proj.props.hp) == 5000, "other projectile in AoE must be spared")
+
+    -- 2. Projétil do Time "2" com AoE: também poupa teamless
+    local proj2_id = PS.spawn({
+        caster_id = 2,
+        skill_id = "test_aoe_t2",
+        x = 21, y = 0, dir_x = -1, dir_y = 0,
+        speed = 4, range = 30, radius = 1.5, aoe_radius = 10,
+        damage = 500, damage_type = CS.DamageType.MAGICAL,
+        team = "2",
+    })
+    with_fixed_random(0.99, function()
+        PS.on_collision(proj2_id, 3) -- acerta ally_num (team 1)
+    end)
+    assert(tonumber(ally_num.props.hp) < 5000, "team 1 must take AoE damage from team 2 projectile")
+    assert(tonumber(teamless.props.hp) == 5000, "teamless entity must also be spared by team 2 AoE")
+
+    -- 3. Projétil com proj.team == nil (caster sem time) não atinge ninguém
+    caster1.props.team = nil
+    local proj_nil_id = PS.spawn({
+        caster_id = 1,
+        skill_id = "test_aoe_nil",
+        x = 21, y = 0, dir_x = 1, dir_y = 0,
+        speed = 4, range = 30, radius = 1.5, aoe_radius = 10,
+        damage = 500, damage_type = CS.DamageType.TRUE,
+    })
+    local proj_nil = PS.get_projectile(proj_nil_id)
+    assert(proj_nil and proj_nil.team == nil, "spawn without team must keep proj.team == nil")
+    local enemy_hp_before = tonumber(enemy_num.props.hp)
+    PS.on_collision(proj_nil_id, 4)
+    assert(tonumber(enemy_num.props.hp) == enemy_hp_before, "teamless projectile must not damage targets")
+end)
+
+run_test("ZoneSystem filters projectiles and teamless entities across enemies, allies, and all zones", function()
+    local env = make_server_env(false)
+    local ZS = require("systems.zone_system")
+    local CF = env.CharacterFactory
+
+    env.spawn_entity(1, "default", "1", 0, 0)
+    local ally_num = env.spawn_entity(2, "default", 1, 2, 0)     -- numérico 1
+    local enemy_num = env.spawn_entity(3, "default", 2, 3, 0)    -- numérico 2
+    local teamless = env.spawn_entity(4, "default", "1", 4, 0)
+    teamless.props.team = nil
+    local proj_ent = env.spawn_entity(5, "default", "2", 5, 0)
+    proj_ent.entity_type = "Projectile"
+    proj_ent.props.entity_type = "projectile"
+
+    CF.update_tick(0)
+
+    local enemy_hits, ally_hits, all_hits = nil, nil, nil
+    ZS.spawn_zone({
+        x = 0, y = 0, radius = 20, team = "1", affects = "enemies",
+        duration_ticks = 30, tick_interval = 10,
+        on_tick = function(_, ids) enemy_hits = ids end,
+    })
+    ZS.spawn_zone({
+        x = 0, y = 0, radius = 20, team = "1", affects = "allies",
+        duration_ticks = 30, tick_interval = 10,
+        on_tick = function(_, ids) ally_hits = ids end,
+    })
+    ZS.spawn_zone({
+        x = 0, y = 0, radius = 20, team = "1", affects = "all",
+        duration_ticks = 30, tick_interval = 10,
+        on_tick = function(_, ids) all_hits = ids end,
+    })
+
+    ZS.update_tick(10)
+
+    local function to_set(list)
+        local s = {}
+        for _, id in ipairs(list or {}) do s[id] = true end
+        return s
+    end
+
+    local e_set = to_set(enemy_hits)
+    assert(e_set[3] == true, "enemies zone must include enemy entity 3")
+    assert(not e_set[1] and not e_set[2], "enemies zone must exclude allies (string and numeric)")
+    assert(not e_set[4], "enemies zone must exclude teamless entity 4")
+    assert(not e_set[5], "enemies zone must exclude projectile entity 5")
+
+    local a_set = to_set(ally_hits)
+    assert(a_set[1] == true and a_set[2] == true, "allies zone must include string and numeric team 1 allies")
+    assert(not a_set[3], "allies zone must exclude enemy 3")
+    assert(not a_set[4], "allies zone must exclude teamless entity 4")
+    assert(not a_set[5], "allies zone must exclude projectile entity 5")
+
+    local all_set = to_set(all_hits)
+    assert(all_set[1] and all_set[2] and all_set[3] and all_set[4], "all zone must include living non-projectiles")
+    assert(not all_set[5], "all zone must exclude projectile entity 5")
+end)
+
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

@@ -97,6 +97,10 @@ end
 
 -- Handler padrão de impacto (suporta dano direto ou explosão em área AoE + Crowd Control / Stun)
 local function execute_default_aoe_impact(proj, impact_x, impact_y, direct_target_id)
+    if proj.team == nil then
+        return 0
+    end
+
     local aoe_radius = tonumber(proj.aoe_radius) or 0
     local hit_ids = nil
 
@@ -112,8 +116,8 @@ local function execute_default_aoe_impact(proj, impact_x, impact_y, direct_targe
     if hit_ids then
         for _, target_id in ipairs(hit_ids) do
             if target_id ~= proj.caster_id and not ProjectileSystem.is_projectile(target_id) and not is_entity_dead(target_id) then
-                local target_team = (Loci and Loci.get_entity_property and Loci.get_entity_property(target_id, "team")) or "2"
-                if tostring(target_team) ~= tostring(proj.team) then
+                local target_team = Loci and Loci.get_entity_property and Loci.get_entity_property(target_id, "team")
+                if target_team ~= nil and tostring(target_team) ~= tostring(proj.team) then
                     local hit_result = nil
                     if proj.damage and proj.damage > 0 then
                         hit_result = CombatSystem.process_hit(proj.caster_id, target_id, proj.damage, proj.damage_type)
@@ -250,10 +254,10 @@ function ProjectileSystem.spawn(params)
     local engine_lifetime = lifetime_ticks + 1
 
     local team = params.team
-    if not team and caster_id and Loci and Loci.get_entity_property then
+    if team == nil and caster_id and Loci and Loci.get_entity_property then
         team = Loci.get_entity_property(caster_id, "team")
     end
-    team = tostring(team or "1")
+    team = (team ~= nil) and tostring(team) or nil
 
     local default_layer, default_mask = get_default_collision_filter()
     local layer = tonumber(params.collision_layer or params.layer) or default_layer
@@ -396,9 +400,9 @@ function ProjectileSystem.on_collision(entity_a, entity_b)
         return true
     end
 
-    -- Ignora aliados (projétil atravessa aliados sem parar e sem causar dano)
+    -- Ignora aliados e entidades/projéteis sem time (projétil atravessa sem parar e sem causar dano)
     local target_team = (Loci and Loci.get_entity_property and Loci.get_entity_property(target_id, "team")) or nil
-    if target_team ~= nil and tostring(target_team) == tostring(proj.team) then
+    if proj.team == nil or target_team == nil or tostring(target_team) == tostring(proj.team) then
         return true
     end
 
