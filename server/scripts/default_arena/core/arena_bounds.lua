@@ -12,12 +12,55 @@ local ArenaBounds = {}
 ArenaBounds.ARENA_MIN = -500.0
 ArenaBounds.ARENA_MAX = 500.0
 ArenaBounds.PLAYER_COLLIDER_RADIUS = 2.0
+ArenaBounds.DEFAULT_BODY_RADIUS = 3.25
 ArenaBounds.SAFE_MIN = ArenaBounds.ARENA_MIN + ArenaBounds.PLAYER_COLLIDER_RADIUS
 ArenaBounds.SAFE_MAX = ArenaBounds.ARENA_MAX - ArenaBounds.PLAYER_COLLIDER_RADIUS
 
+local max_registered_collider_radius = ArenaBounds.PLAYER_COLLIDER_RADIUS
+
+--- Registra o maior raio de colisor ativo para dimensionar broadphases espaciais.
+function ArenaBounds.register_collider_radius(radius)
+    local r = tonumber(radius)
+    if r and r > max_registered_collider_radius then
+        max_registered_collider_radius = r
+    end
+end
+
+--- Retorna o maior raio de colisor registrado (mínimo PLAYER_COLLIDER_RADIUS).
+function ArenaBounds.get_max_collider_radius()
+    return max_registered_collider_radius
+end
+
+local function resolve_radius(radius)
+    local r = tonumber(radius)
+    if r and r > 0 then
+        return r
+    end
+    return ArenaBounds.PLAYER_COLLIDER_RADIUS
+end
+
+--- Retorna o raio físico do colisor da entidade (engine nativa -> propriedade sincronizada -> fallback 2.0).
+function ArenaBounds.get_entity_collider_radius(entity_id)
+    if entity_id and Loci then
+        if type(Loci.get_entity_radius) == "function" then
+            local r = tonumber(Loci.get_entity_radius(entity_id))
+            if r and r > 0 then
+                return r
+            end
+        end
+        if type(Loci.get_entity_property) == "function" then
+            local prop_r = tonumber(Loci.get_entity_property(entity_id, "collider_radius"))
+            if prop_r and prop_r > 0 then
+                return prop_r
+            end
+        end
+    end
+    return ArenaBounds.PLAYER_COLLIDER_RADIUS
+end
+
 -- Limites do mapa principal, por eixo (centro do colisor do jogador)
-local function current_bounds()
-    local r = ArenaBounds.PLAYER_COLLIDER_RADIUS
+local function current_bounds(radius)
+    local r = resolve_radius(radius)
     return ArenaMap.MIN_X + r, ArenaMap.MAX_X - r, ArenaMap.MIN_Y + r, ArenaMap.MAX_Y - r
 end
 
@@ -28,8 +71,8 @@ end
 ArenaBounds.refresh()
 
 --- Clampa coordenadas (x, y) ao retângulo seguro do mapa.
-function ArenaBounds.clamp_xy(x, y)
-    local min_x, max_x, min_y, max_y = current_bounds()
+function ArenaBounds.clamp_xy(x, y, radius)
+    local min_x, max_x, min_y, max_y = current_bounds(radius)
     local cx = math.max(min_x, math.min(max_x, x or 0))
     local cy = math.max(min_y, math.min(max_y, y or 0))
     return cx, cy
@@ -37,8 +80,9 @@ end
 
 --- Projeta o vetor de velocidade (vx, vy) a partir de (x, y) contra os limites do mapa e,
 --- em seguida, contra muros e abismo (ArenaMap.project_step), preservando deslize tangencial.
-function ArenaBounds.project_velocity(x, y, vx, vy)
-    local min_x, max_x, min_y, max_y = current_bounds()
+function ArenaBounds.project_velocity(x, y, vx, vy, radius)
+    local r = resolve_radius(radius)
+    local min_x, max_x, min_y, max_y = current_bounds(r)
     local px = x or 0
     local py = y or 0
     local out_vx = vx or 0
@@ -57,17 +101,17 @@ function ArenaBounds.project_velocity(x, y, vx, vy)
     end
 
     if out_vx ~= 0 or out_vy ~= 0 then
-        out_vx, out_vy = ArenaMap.project_step(px, py, out_vx, out_vy, ArenaBounds.PLAYER_COLLIDER_RADIUS)
+        out_vx, out_vy = ArenaMap.project_step(px, py, out_vx, out_vy, r)
     end
 
     return out_vx, out_vy
 end
 
 --- Se (x, y) estiver dentro de muro/abismo, devolve a posição livre mais próxima.
-function ArenaBounds.resolve_walkable(x, y, previous)
-    local cx, cy = ArenaBounds.clamp_xy(x, y)
-    local nx, ny = ArenaMap.recover_position(cx, cy, previous and previous.x, previous and previous.y,
-        ArenaBounds.PLAYER_COLLIDER_RADIUS)
+function ArenaBounds.resolve_walkable(x, y, previous, radius)
+    local r = resolve_radius(radius)
+    local cx, cy = ArenaBounds.clamp_xy(x, y, r)
+    local nx, ny = ArenaMap.recover_position(cx, cy, previous and previous.x, previous and previous.y, r)
     return nx, ny, nx ~= x or ny ~= y
 end
 
@@ -92,11 +136,12 @@ end
 --- Estima a posição da entidade após a integração física do tick atual.
 --- Necessário em callbacks de tick (`on_tick`), pois o `CommandBuffer` só aplica novos
 --- `set_velocity` no fim do tick enquanto a física integra a velocidade já ativa.
-function ArenaBounds.predict_post_step_xy(entity_id, x, y, cur_vx, cur_vy)
+function ArenaBounds.predict_post_step_xy(entity_id, x, y, cur_vx, cur_vy, radius)
     if cur_vx == nil or cur_vy == nil then
         cur_vx, cur_vy = ArenaBounds.get_current_velocity(entity_id)
     end
-    return ArenaBounds.clamp_xy((x or 0) + (cur_vx or 0), (y or 0) + (cur_vy or 0))
+    local r = radius or ArenaBounds.get_entity_collider_radius(entity_id)
+    return ArenaBounds.clamp_xy((x or 0) + (cur_vx or 0), (y or 0) + (cur_vy or 0), r)
 end
 
 return ArenaBounds

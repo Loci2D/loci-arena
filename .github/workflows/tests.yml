@@ -7,9 +7,11 @@ on:
       - main
     paths:
       - 'client/**/*.lua'
+      - 'client/assets/sprites/**'
       - 'server/**/*.lua'
       - 'tests/**'
       - 'scripts/test_*.lua'
+      - 'scripts/calibrate_asset_scale.py'
       - 'scripts/run_tests.sh'
       - '.loci2d-sdk-version'
       - '.github/workflows/tests.yml'
@@ -18,9 +20,11 @@ on:
       - main
     paths:
       - 'client/**/*.lua'
+      - 'client/assets/sprites/**'
       - 'server/**/*.lua'
       - 'tests/**'
       - 'scripts/test_*.lua'
+      - 'scripts/calibrate_asset_scale.py'
       - 'scripts/run_tests.sh'
       - '.loci2d-sdk-version'
       - '.github/workflows/tests.yml'
@@ -39,10 +43,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Lua 5.1
+      - name: Install Lua 5.1 & Pillow
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends lua5.1 curl unzip
+          sudo apt-get install -y --no-install-recommends lua5.1 curl unzip python3-pil
+
+      - name: Check sprite asset_scale calibration
+        run: python3 scripts/calibrate_asset_scale.py --check
 
       - name: Cache Loci2D Love2D SDK
         id: cache-sdk

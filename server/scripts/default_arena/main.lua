@@ -14,6 +14,7 @@ local ArenaMap = require("core.arena_map")
 -- A VISUAL_SCALE = 8: 6.5 unidades de mundo = 52px centro-a-centro (contato externo das sombras/silhuetas).
 -- Mantém ArenaBounds.PLAYER_COLLIDER_RADIUS = 2.0 intacto para paridade com as paredes [-498, +498] da engine Rust.
 local BODYBLOCK_DIST = 6.5
+local DEFAULT_BODY_RADIUS = BODYBLOCK_DIST * 0.5
 local MIN_COLLISION_DIST = BODYBLOCK_DIST
 local FRONTAL_LOCK_DOT = 0.98 -- ~11.5° de tolerância frontal pura para evitar oscilação esquerda/direita
 
@@ -50,16 +51,48 @@ local function get_current_xy(entity_id)
     return get_coords(pos)
 end
 
+-- Cache por tick de raios físicos e de bodyblock para evitar leituras repetidas em O(N^2)
+local tick_collider_radii = nil
+local tick_body_radii = nil
+
+local function get_entity_collider_radius(entity_id)
+    if tick_collider_radii and entity_id and tick_collider_radii[entity_id] ~= nil then
+        return tick_collider_radii[entity_id]
+    end
+    if ArenaBounds and ArenaBounds.get_entity_collider_radius then
+        return ArenaBounds.get_entity_collider_radius(entity_id)
+    end
+    return 2.0
+end
+
+local function get_entity_body_radius(entity_id)
+    if tick_body_radii and entity_id and tick_body_radii[entity_id] ~= nil then
+        return tick_body_radii[entity_id]
+    end
+    if entity_id and Loci and Loci.get_entity_property then
+        local r = tonumber(Loci.get_entity_property(entity_id, "body_radius"))
+        if r and r > 0 then
+            return r
+        end
+    end
+    return DEFAULT_BODY_RADIUS
+end
+
+local function get_bodyblock_min_dist(entity_a, entity_b)
+    return get_entity_body_radius(entity_a) + get_entity_body_radius(entity_b)
+end
+
 -- Projeta todo o percurso da separação, mesmo quando o destino já é livre
 -- do outro lado do guarda-corpo.
-local function project_position(x, y, target_x, target_y)
-    local dx, dy = ArenaBounds.project_velocity(x, y, target_x - x, target_y - y)
+local function project_position(x, y, target_x, target_y, radius)
+    local dx, dy = ArenaBounds.project_velocity(x, y, target_x - x, target_y - y, radius)
     return x + dx, y + dy
 end
 
 local function set_collision_position(id, previous, x, y, only_if_blocked)
-    local origin_x, origin_y = ArenaBounds.resolve_walkable(previous.x, previous.y)
-    local px, py = project_position(origin_x, origin_y, x, y)
+    local r = get_entity_collider_radius(id)
+    local origin_x, origin_y = ArenaBounds.resolve_walkable(previous.x, previous.y, nil, r)
+    local px, py = project_position(origin_x, origin_y, x, y, r)
     if not only_if_blocked or math.abs(px - x) > 1e-6 or math.abs(py - y) > 1e-6 then
         Loci.Commands.set_position(id, { x = px, y = py })
     end
@@ -209,19 +242,20 @@ end
 -- Projeta o vetor de velocidade (vx, vy) contra o círculo de bodyblock de outro jogador em (ox, oy),
 -- preservando o deslizamento tangencial suave (slide normal vector) em colisões anguladas
 -- e aplicando trava limpa em colisões estritamente frontais (dot >= FRONTAL_LOCK_DOT).
-local function project_velocity_against_player(my_x, my_y, ox, oy, vx, vy, other_vx, other_vy, orig_vx, orig_vy)
+local function project_velocity_against_player(my_x, my_y, ox, oy, vx, vy, other_vx, other_vy, orig_vx, orig_vy, min_dist)
     local v_len_sq = vx * vx + vy * vy
     if v_len_sq <= 1e-10 then
         return 0, 0, false
     end
 
+    local block_dist = min_dist or MIN_COLLISION_DIST
     local dx = ox - my_x
     local dy = oy - my_y
     local cur_dist_sq = dx * dx + dy * dy
 
     local v_len = math.sqrt(v_len_sq)
     local other_spd = math.sqrt((other_vx or 0) * (other_vx or 0) + (other_vy or 0) * (other_vy or 0))
-    local max_reach = MIN_COLLISION_DIST + v_len + other_spd + 0.25
+    local max_reach = block_dist + v_len + other_spd + 0.25
     if cur_dist_sq > max_reach * max_reach then
         return vx, vy, false
     end
@@ -248,7 +282,7 @@ local function project_velocity_against_player(my_x, my_y, ox, oy, vx, vy, other
 
     -- Colisão estritamente frontal: para suavemente no contato exato sem oscilação lateral
     if dir_dot >= FRONTAL_LOCK_DOT then
-        local gap = math.max(0.0, cur_dist - MIN_COLLISION_DIST)
+        local gap = math.max(0.0, cur_dist - block_dist)
         local max_forward = gap
         if other_into > 1e-6 and share_into > 1e-6 then
             max_forward = gap * (share_into / (share_into + other_into))
@@ -266,7 +300,7 @@ local function project_velocity_against_player(my_x, my_y, ox, oy, vx, vy, other
     local tx = vx - v_into * nx
     local ty = vy - v_into * ny
     local t_sq = tx * tx + ty * ty
-    local min_sq = MIN_COLLISION_DIST * MIN_COLLISION_DIST
+    local min_sq = block_dist * block_dist
 
     local needed_normal_dist = (t_sq >= min_sq) and 0.0 or math.sqrt(min_sq - t_sq)
     local max_normal = math.max(0.0, cur_dist - needed_normal_dist)
@@ -284,8 +318,9 @@ end
 -- Projeta velocidade considerando paredes da arena e todos os outros jogadores vivos (não em dash),
 -- permitindo contornar suavemente o perímetro sem penetração, travamento ou fuga das bordas.
 local function project_bodyblock_velocity(entity_id, my_x, my_y, vx, vy, use_post_step, override_positions)
+    local ent_radius = get_entity_collider_radius(entity_id)
     local orig_vx, orig_vy = vx, vy
-    vx, vy = ArenaBounds.project_velocity(my_x, my_y, vx, vy)
+    vx, vy = ArenaBounds.project_velocity(my_x, my_y, vx, vy, ent_radius)
 
     if not is_player_alive(entity_id) or is_entity_dashing(entity_id) then
         return vx, vy
@@ -301,8 +336,9 @@ local function project_bodyblock_velocity(entity_id, my_x, my_y, vx, vy, use_pos
                 local ox, oy = get_bodyblock_xy(other_id, use_post_step, override_positions)
                 if ox and oy then
                     local other_vx, other_vy = get_expected_intent_velocity(other_id)
+                    local pair_min_dist = get_bodyblock_min_dist(entity_id, other_id)
                     local new_vx, new_vy, did_project = project_velocity_against_player(
-                        my_x, my_y, ox, oy, vx, vy, other_vx, other_vy, orig_vx, orig_vy
+                        my_x, my_y, ox, oy, vx, vy, other_vx, other_vy, orig_vx, orig_vy, pair_min_dist
                     )
                     if did_project then
                         vx, vy = new_vx, new_vy
@@ -312,7 +348,7 @@ local function project_bodyblock_velocity(entity_id, my_x, my_y, vx, vy, use_pos
             end
         end
 
-        local wvx, wvy = ArenaBounds.project_velocity(my_x, my_y, vx, vy)
+        local wvx, wvy = ArenaBounds.project_velocity(my_x, my_y, vx, vy, ent_radius)
         if math.abs(wvx - vx) > 1e-6 or math.abs(wvy - vy) > 1e-6 then
             vx, vy = wvx, wvy
             changed = true
@@ -355,7 +391,6 @@ local function resolve_bodyblock_overlaps(post_positions)
     table.sort(ids)
 
     local modified = {}
-    local min_sep_sq = (MIN_COLLISION_DIST - 1e-3) * (MIN_COLLISION_DIST - 1e-3)
 
     for _ = 1, 2 do
         local any_overlap = false
@@ -365,6 +400,8 @@ local function resolve_bodyblock_overlaps(post_positions)
                 local id_b = ids[j]
                 local pa = post_positions[id_a]
                 local pb = post_positions[id_b]
+                local pair_min_dist = get_bodyblock_min_dist(id_a, id_b)
+                local min_sep_sq = (pair_min_dist - 1e-3) * (pair_min_dist - 1e-3)
 
                 local dx = pb.x - pa.x
                 local dy = pb.y - pa.y
@@ -379,7 +416,9 @@ local function resolve_bodyblock_overlaps(post_positions)
                         ny = dy / dist
                     end
 
-                    local overlap = MIN_COLLISION_DIST - dist
+                    local r_a = get_entity_collider_radius(id_a)
+                    local r_b = get_entity_collider_radius(id_b)
+                    local overlap = pair_min_dist - dist
                     local intent_a = player_intents[id_a]
                     local intent_b = player_intents[id_b]
                     local moving_a = intent_a and (intent_a.dir_x ~= 0 or intent_a.dir_y ~= 0) and not is_entity_casting(id_a)
@@ -389,41 +428,41 @@ local function resolve_bodyblock_overlaps(post_positions)
                     local old_bx, old_by = pb.x, pb.y
 
                     if moving_a and not moving_b then
-                        local nax, nay = project_position(pa.x, pa.y, pa.x - nx * overlap, pa.y - ny * overlap)
+                        local nax, nay = project_position(pa.x, pa.y, pa.x - nx * overlap, pa.y - ny * overlap, r_a)
                         local moved_a = math.sqrt((nax - old_ax) ^ 2 + (nay - old_ay) ^ 2)
                         pa.x, pa.y = nax, nay
                         local rem = math.max(0.0, overlap - moved_a)
                         if rem > 1e-4 then
-                            pb.x, pb.y = project_position(pb.x, pb.y, pb.x + nx * rem, pb.y + ny * rem)
+                            pb.x, pb.y = project_position(pb.x, pb.y, pb.x + nx * rem, pb.y + ny * rem, r_b)
                             modified[id_b] = true
                         end
                         modified[id_a] = true
                     elseif moving_b and not moving_a then
-                        local nbx, nby = project_position(pb.x, pb.y, pb.x + nx * overlap, pb.y + ny * overlap)
+                        local nbx, nby = project_position(pb.x, pb.y, pb.x + nx * overlap, pb.y + ny * overlap, r_b)
                         local moved_b = math.sqrt((nbx - old_bx) ^ 2 + (nby - old_by) ^ 2)
                         pb.x, pb.y = nbx, nby
                         local rem = math.max(0.0, overlap - moved_b)
                         if rem > 1e-4 then
-                            pa.x, pa.y = project_position(pa.x, pa.y, pa.x - nx * rem, pa.y - ny * rem)
+                            pa.x, pa.y = project_position(pa.x, pa.y, pa.x - nx * rem, pa.y - ny * rem, r_a)
                             modified[id_a] = true
                         end
                         modified[id_b] = true
                     else
                         local half = overlap * 0.5
-                        local nax, nay = project_position(pa.x, pa.y, pa.x - nx * half, pa.y - ny * half)
-                        local nbx, nby = project_position(pb.x, pb.y, pb.x + nx * half, pb.y + ny * half)
+                        local nax, nay = project_position(pa.x, pa.y, pa.x - nx * half, pa.y - ny * half, r_a)
+                        local nbx, nby = project_position(pb.x, pb.y, pb.x + nx * half, pb.y + ny * half, r_b)
                         local sep_dx = nbx - nax
                         local sep_dy = nby - nay
                         local sep_dist = math.sqrt(sep_dx * sep_dx + sep_dy * sep_dy)
-                        if sep_dist < MIN_COLLISION_DIST - 1e-4 then
-                            local rem = MIN_COLLISION_DIST - sep_dist
+                        if sep_dist < pair_min_dist - 1e-4 then
+                            local rem = pair_min_dist - sep_dist
                             -- Compensa o lado bloqueado pela parede empurrando o lado livre
                             local ax_clamped = (math.abs(nax - (pa.x - nx * half)) > 1e-4) or (math.abs(nay - (pa.y - ny * half)) > 1e-4)
                             local bx_clamped = (math.abs(nbx - (pb.x + nx * half)) > 1e-4) or (math.abs(nby - (pb.y + ny * half)) > 1e-4)
                             if bx_clamped and not ax_clamped then
-                                nax, nay = project_position(nax, nay, nax - nx * rem, nay - ny * rem)
+                                nax, nay = project_position(nax, nay, nax - nx * rem, nay - ny * rem, r_a)
                             elseif ax_clamped and not bx_clamped then
-                                nbx, nby = project_position(nbx, nby, nbx + nx * rem, nby + ny * rem)
+                                nbx, nby = project_position(nbx, nby, nbx + nx * rem, nby + ny * rem, r_b)
                             end
                         end
                         pa.x, pa.y = nax, nay
@@ -457,14 +496,22 @@ function on_tick(current_tick)
         ProjectileSystem.each_active)
 
     -- 1. Salva posições antes da integração de física do tick (apenas para vivos),
-    --    calcula posições pós-step previstas e projeta dash ativo contra as bordas.
+    --    calcula posições pós-step previstas, popula cache de raios do tick e projeta dash ativo contra as bordas.
+    tick_collider_radii = {}
+    tick_body_radii = {}
     local post_positions = {}
     for entity_id, _ in safe_pairs(connected_players) do
         if is_player_alive(entity_id) then
+            local ent_radius = (ArenaBounds and ArenaBounds.get_entity_collider_radius)
+                and ArenaBounds.get_entity_collider_radius(entity_id) or 2.0
+            tick_collider_radii[entity_id] = ent_radius
+            local raw_body_r = (Loci and Loci.get_entity_property)
+                and tonumber(Loci.get_entity_property(entity_id, "body_radius")) or nil
+            tick_body_radii[entity_id] = (raw_body_r and raw_body_r > 0) and raw_body_r or DEFAULT_BODY_RADIUS
             local pos = Loci.get_entity_position(entity_id)
             if pos then
                 local px, py = get_coords(pos)
-                local start_x, start_y, recovered = ArenaBounds.resolve_walkable(px, py, last_tick_positions[entity_id])
+                local start_x, start_y, recovered = ArenaBounds.resolve_walkable(px, py, last_tick_positions[entity_id], ent_radius)
                 last_tick_positions[entity_id] = { x = start_x, y = start_y }
 
                 local cur_vx, cur_vy = ArenaBounds.get_current_velocity(entity_id)
@@ -487,7 +534,7 @@ function on_tick(current_tick)
                 -- A física integra a velocidade antiga antes de aplicar o buffer.
                 -- Se a origem ou o percurso precisou de correção, grava o destino
                 -- seguro desse tick e mantém só o deslocamento permitido na velocidade.
-                local step_x, step_y = ArenaBounds.project_velocity(start_x, start_y, cur_vx, cur_vy)
+                local step_x, step_y = ArenaBounds.project_velocity(start_x, start_y, cur_vx, cur_vy, ent_radius)
                 local post_x, post_y = start_x + step_x, start_y + step_y
                 if recovered or math.abs(step_x - cur_vx) > 1e-6 or math.abs(step_y - cur_vy) > 1e-6 then
                     Loci.Commands.set_position(entity_id, { x = post_x, y = post_y })
@@ -504,7 +551,7 @@ function on_tick(current_tick)
                 post_positions[entity_id] = { x = post_x, y = post_y }
 
                 if is_entity_dashing(entity_id) then
-                    local proj_vx, proj_vy = ArenaBounds.project_velocity(post_x, post_y, cur_vx, cur_vy)
+                    local proj_vx, proj_vy = ArenaBounds.project_velocity(post_x, post_y, cur_vx, cur_vy, ent_radius)
                     if proj_vx == 0 and proj_vy == 0 then
                         DashSystem.stop_on_wall(entity_id)
                     elseif math.abs(proj_vx - cur_vx) > 1e-6 or math.abs(proj_vy - cur_vy) > 1e-6 then
@@ -535,6 +582,9 @@ function on_tick(current_tick)
             end
         end
     end
+
+    tick_collider_radii = nil
+    tick_body_radii = nil
 end
 
 function on_init()
@@ -811,8 +861,10 @@ function on_collision(entity_a, entity_b)
     local moving_a = intent_a and (intent_a.dir_x ~= 0 or intent_a.dir_y ~= 0) and not is_entity_casting(entity_a)
     local moving_b = intent_b and (intent_b.dir_x ~= 0 or intent_b.dir_y ~= 0) and not is_entity_casting(entity_b)
 
-    -- Separação calibrada de bodyblock (6.5u = 52px centro-a-centro)
-    local MIN_DIST = MIN_COLLISION_DIST
+    -- Separação calibrada de bodyblock (soma dos raios individuais: body_radius_a + body_radius_b)
+    local MIN_DIST = get_bodyblock_min_dist(entity_a, entity_b)
+    local r_a = get_entity_collider_radius(entity_a)
+    local r_b = get_entity_collider_radius(entity_b)
 
     -- Vetor relativo de B para A (onde A está em relação a B)
     local rel_x = cur_a_x - cur_b_x
@@ -838,8 +890,8 @@ function on_collision(entity_a, entity_b)
     -- Caso 1: Jogador A está se movendo e Jogador B está parado
     if moving_a and not moving_b then
         -- Mantém B estritamente parado na posição anterior
-        res_b_x, res_b_y = ArenaBounds.clamp_xy(prev_b.x, prev_b.y)
-        res_a_x, res_a_y = ArenaBounds.clamp_xy(res_b_x + nx * MIN_DIST, res_b_y + ny * MIN_DIST)
+        res_b_x, res_b_y = ArenaBounds.clamp_xy(prev_b.x, prev_b.y, r_b)
+        res_a_x, res_a_y = ArenaBounds.clamp_xy(res_b_x + nx * MIN_DIST, res_b_y + ny * MIN_DIST, r_a)
         res_b_x, res_b_y = set_collision_position(entity_b, prev_b, res_b_x, res_b_y)
         Loci.Commands.set_velocity(entity_b, { x = 0, y = 0 })
         res_a_x, res_a_y = set_collision_position(entity_a, prev_a, res_a_x, res_a_y)
@@ -851,8 +903,8 @@ function on_collision(entity_a, entity_b)
     -- Caso 2: Jogador B está se movendo e Jogador A está parado
     elseif moving_b and not moving_a then
         local inv_nx, inv_ny = -nx, -ny
-        res_a_x, res_a_y = ArenaBounds.clamp_xy(prev_a.x, prev_a.y)
-        res_b_x, res_b_y = ArenaBounds.clamp_xy(res_a_x + inv_nx * MIN_DIST, res_a_y + inv_ny * MIN_DIST)
+        res_a_x, res_a_y = ArenaBounds.clamp_xy(prev_a.x, prev_a.y, r_a)
+        res_b_x, res_b_y = ArenaBounds.clamp_xy(res_a_x + inv_nx * MIN_DIST, res_a_y + inv_ny * MIN_DIST, r_b)
         res_a_x, res_a_y = set_collision_position(entity_a, prev_a, res_a_x, res_a_y)
         Loci.Commands.set_velocity(entity_a, { x = 0, y = 0 })
         res_b_x, res_b_y = set_collision_position(entity_b, prev_b, res_b_x, res_b_y)
@@ -865,8 +917,8 @@ function on_collision(entity_a, entity_b)
     elseif moving_a and moving_b then
         local mid_x = (prev_a.x + prev_b.x) * 0.5
         local mid_y = (prev_a.y + prev_b.y) * 0.5
-        res_a_x, res_a_y = ArenaBounds.clamp_xy(mid_x + nx * (MIN_DIST * 0.5), mid_y + ny * (MIN_DIST * 0.5))
-        res_b_x, res_b_y = ArenaBounds.clamp_xy(mid_x - nx * (MIN_DIST * 0.5), mid_y - ny * (MIN_DIST * 0.5))
+        res_a_x, res_a_y = ArenaBounds.clamp_xy(mid_x + nx * (MIN_DIST * 0.5), mid_y + ny * (MIN_DIST * 0.5), r_a)
+        res_b_x, res_b_y = ArenaBounds.clamp_xy(mid_x - nx * (MIN_DIST * 0.5), mid_y - ny * (MIN_DIST * 0.5), r_b)
 
         res_a_x, res_a_y = set_collision_position(entity_a, prev_a, res_a_x, res_a_y)
         res_b_x, res_b_y = set_collision_position(entity_b, prev_b, res_b_x, res_b_y)

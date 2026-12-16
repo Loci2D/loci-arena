@@ -20,5 +20,6 @@ return {
         [3] = "Habilidade_3",
         [4] = "Habilidade_4",
     },
+    asset_scale = 0.68,
     fps = 11,
 }

@@ -47,12 +47,14 @@ return {
         if not x then return false, "Posição do conjurador indisponível." end
         local ux, uy = TeamUtils.normalize_aim(aim_x, aim_y)
         local sector = Sector.new(x, y, ux, uy, skill_data.range, skill_data.cone_half_angle_deg)
-        local radius = ArenaBounds.PLAYER_COLLIDER_RADIUS
-        local enemies = TeamUtils.get_enemies(entity_id, x, y, skill_data.range + radius, caster_team)
+        local default_radius = ArenaBounds.PLAYER_COLLIDER_RADIUS
+        local query_pad = (ArenaBounds.get_max_collider_radius and ArenaBounds.get_max_collider_radius()) or default_radius
+        local enemies = TeamUtils.get_enemies(entity_id, x, y, skill_data.range + query_pad, caster_team)
         local hit_count = 0
         for _, id in ipairs(enemies) do
             local tx, ty = TeamUtils.get_entity_xy(id)
-            if tx and sector:touches_circle(tx, ty, radius) then
+            local target_radius = (ArenaBounds.get_entity_collider_radius and ArenaBounds.get_entity_collider_radius(id)) or default_radius
+            if tx and sector:touches_circle(tx, ty, target_radius) then
                 CombatSystem.process_hit(entity_id, id, skill_data.damage, skill_data.damage_type, true)
                 hit_count = hit_count + 1
             end

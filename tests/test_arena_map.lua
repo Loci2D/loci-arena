@@ -292,4 +292,33 @@ do
     _G.Loci = saved_loci
 end
 
+-- ArenaBounds suporta raio configurável por entidade (ex.: 2.4u do Warrior vs 2.0u padrão)
+do
+    local AM = require("core.arena_map")
+    local AB2 = require("core.arena_bounds")
+    assert(AM.use("mata_mata")) -- [-150, 150] x [-100, 100]
+
+    local wx, wy = AB2.clamp_xy(-200, 150, 2.4)
+    check(math.abs(wx - (-147.6)) < 1e-6 and math.abs(wy - 97.6) < 1e-6,
+        "ArenaBounds.clamp_xy respeita raio 2.4 (-147.6, 97.6)")
+
+    local pvx, pvy = AB2.project_velocity(-145, 0, -5, 0, 2.4)
+    check(math.abs(pvx - (-2.6)) < 1e-6 and pvy == 0,
+        "ArenaBounds.project_velocity limita deslocamento no raio 2.4")
+
+    local rx, ry, rec = AB2.resolve_walkable(-149, 0, nil, 2.4)
+    check(rec and math.abs(rx - (-147.6)) < 1e-6 and ry == 0,
+        "ArenaBounds.resolve_walkable recupera posição para raio 2.4")
+
+    local saved_loci = _G.Loci
+    _G.Loci = {
+        get_entity_radius = function(id) return id == 77 and 2.4 or 2.0 end,
+        get_velocity = function() return { x = -5, y = 0 } end,
+    }
+    local px, py = AB2.predict_post_step_xy(77, -145, 0)
+    check(math.abs(px - (-147.6)) < 1e-6 and py == 0,
+        "ArenaBounds.predict_post_step_xy consulta Loci.get_entity_radius(77) == 2.4")
+    _G.Loci = saved_loci
+end
+
 print("\n>>> Mapa principal: todos os testes passaram <<<")

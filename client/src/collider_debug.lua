@@ -16,10 +16,12 @@
 --   * o raio físico de projéteis apenas quando o cliente recebe esse dado (o
 --     protocolo atual do SDK não o expõe para entidades dinâmicas).
 
+local EntityScale = require("src.entity_scale")
+
 local ColliderDebug = {}
 
-ColliderDebug.PLAYER_RADIUS = 2.0    -- u: raio do colisor circular do jogador
-ColliderDebug.BODYBLOCK_DIST = 6.5   -- u: distância de bloqueio entre centros
+ColliderDebug.PLAYER_RADIUS = 2.0    -- u: raio do colisor circular padrão do jogador
+ColliderDebug.BODYBLOCK_DIST = 6.5   -- u: distância padrão de bloqueio entre centros
 
 -- Candidatos de campo para a posição do último snapshot do servidor. O SDK
 -- atual expõe server_x/server_y; os demais nomes cobrem variações de versão.
@@ -127,15 +129,17 @@ function ColliderDebug.draw_obstacle(obs, scale, font)
     end
 end
 
---- Colisor físico (raio 2,0u) + anel de bloqueio (6,5u) nos pés do jogador.
+--- Colisor físico (raio por entidade, padrão 2,0u) + anel de bloqueio nos pés do jogador.
 -- `blocked` acende o anel em vermelho quando outro jogador está dentro do alcance.
 function ColliderDebug.draw_player(ent, scale, is_local, blocked)
     if not ent or not ent.x or not ent.y then return end
     local s = scale or 8
     local px, py = ent.x * s, ent.y * s
+    local player_r = (EntityScale and EntityScale.get_collider_radius(ent)) or ColliderDebug.PLAYER_RADIUS
+    local body_r = (EntityScale and EntityScale.get_body_radius(ent)) or (ColliderDebug.BODYBLOCK_DIST * 0.5)
 
-    -- Distância de bloqueio entre centros (outra cor): anel de 6,5u
-    local block_r = ColliderDebug.BODYBLOCK_DIST * s
+    -- Anel de bloqueio (2 * body_radius para manter compatibilidade visual com 6,5u no padrão 3,25u)
+    local block_r = (body_r * 2) * s
     if blocked then
         set_color(1.0, 0.15, 0.15, 0.55)
         love.graphics.setLineWidth(2.5)
@@ -145,12 +149,12 @@ function ColliderDebug.draw_player(ent, scale, is_local, blocked)
     end
     love.graphics.circle("line", px, py, block_r)
 
-    -- Colisor físico de raio 2,0u
+    -- Colisor físico (ex.: 2,0u padrão, 2,4u Tank)
     set_color(0.2, 0.95, 0.45, 0.18)
-    love.graphics.circle("fill", px, py, ColliderDebug.PLAYER_RADIUS * s)
+    love.graphics.circle("fill", px, py, player_r * s)
     set_color(0.2, 0.95, 0.45, 0.95)
     love.graphics.setLineWidth(2)
-    love.graphics.circle("line", px, py, ColliderDebug.PLAYER_RADIUS * s)
+    love.graphics.circle("line", px, py, player_r * s)
 
     if is_local then
         -- Marcador da posição desenhada (predita/interpolada)
@@ -241,9 +245,10 @@ function ColliderDebug.draw(opts)
         local blocked = false
         for j = 1, #feet do
             if i ~= j then
+                local pair_block_r = (EntityScale and EntityScale.get_bodyblock_dist(ent, players[j])) or block_r
                 local dx = feet[i].x - feet[j].x
                 local dy = feet[i].y - feet[j].y
-                if dx * dx + dy * dy <= block_r * block_r then
+                if dx * dx + dy * dy <= pair_block_r * pair_block_r then
                     blocked = true
                     break
                 end
