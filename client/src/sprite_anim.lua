@@ -570,6 +570,7 @@ function SpriteAnim.load_character(char_name)
             sequences = {},
             state_durations = {},
             cancelable_skills = {},
+            asset_scale = 1.0,
             fps = DEFAULT_FPS
         }
     }
@@ -614,6 +615,9 @@ function SpriteAnim.load_character(char_name)
                         for k, v in pairs(custom_map.cancelable_skills) do
                             sprite_set.anim_map.cancelable_skills[string.lower(tostring(k))] = v
                         end
+                    end
+                    if type(custom_map.asset_scale) == "number" and custom_map.asset_scale > 0 then
+                        sprite_set.anim_map.asset_scale = custom_map.asset_scale
                     end
                     if custom_map.fps then
                         sprite_set.anim_map.fps = custom_map.fps
@@ -1270,6 +1274,16 @@ function SpriteAnim.get_frame(arg1, arg2, arg3, arg4)
     local vh = (visual_h and visual_h > 0) and visual_h or oy
 
     return img, ox, oy, has_8way, vh
+end
+
+--- Retorna a escala de normalização de arte (`asset_scale`) do personagem (default 1.0).
+function SpriteAnim.get_asset_scale(char_name)
+    local sprite_set = SpriteAnim.load_character(char_name)
+    local scale = sprite_set and sprite_set.anim_map and sprite_set.anim_map.asset_scale
+    if type(scale) == "number" and scale > 0 then
+        return scale
+    end
+    return 1.0
 end
 
 return SpriteAnim

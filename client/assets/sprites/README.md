@@ -80,8 +80,18 @@ return {
         aliado_morre = "ela_caindo_no_chao_chorando",
         morte = "ela_caindo_no_chao_morta_apos_levar_um_golpe_fatal",
     },
+    asset_scale = 1.0, -- Opcional: normalização visual em relação à Arya (padrão 1.0)
     fps = 11,
 }
+```
+
+### Calibração Automática de `asset_scale`
+
+Quando novos personagens forem exportados em canvas diferente (ex.: `48×48` vs `44×40` da Arya), rode o script de calibração para igualar o tamanho visual sem editar os PNGs:
+
+```bash
+python3 scripts/calibrate_asset_scale.py --apply
+python3 scripts/calibrate_asset_scale.py --check
 ```
 
 ---

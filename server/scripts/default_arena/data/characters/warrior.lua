@@ -13,7 +13,10 @@ return {
         max_mana = 100,
         move_speed = 1.9,
         hp_regen = 15,
-        mana_regen = 5
+        mana_regen = 5,
+        size_scale = 1.2,      -- +20% tamanho visual de gameplay (Tank)
+        collider_radius = 2.4, -- +20% raio do colisor físico (padrão 2.0)
+        body_radius = 3.9,     -- +20% raio de bodyblock jogador x jogador (padrão 3.25)
     },
     tags = { "MELEE", "TANK" },
     skills = {

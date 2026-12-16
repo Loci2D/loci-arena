@@ -482,4 +482,29 @@ run_test("Slow CC expires in CharacterFactory.update_tick, restores moving veloc
     assert(env.props[1].slowed_until == "0" and env.props[1].slow_multiplier == "1")
 end)
 
+run_test("create_character applies set_collider_radius and publishes size_scale, collider_radius, body_radius", function()
+    local env = make_env()
+    local collider_calls = {}
+    _G.Loci.Commands.set_collider_radius = function(id, r)
+        table.insert(collider_calls, { id = id, radius = r })
+    end
+
+    package.loaded["systems.character_factory"] = nil
+    local CF = require("systems.character_factory")
+
+    -- Arya usa defaults (1.0, 2.0, 3.25)
+    assert(CF.create_character(10, "arya") == true)
+    assert(env.props[10].size_scale == "1")
+    assert(env.props[10].collider_radius == "2")
+    assert(env.props[10].body_radius == "3.25")
+    assert(#collider_calls == 1 and collider_calls[1].id == 10 and collider_calls[1].radius == 2.0)
+
+    -- Warrior (Tank) usa +20% (1.2, 2.4, 3.9)
+    assert(CF.create_character(11, "warrior") == true)
+    assert(env.props[11].size_scale == "1.2")
+    assert(env.props[11].collider_radius == "2.4")
+    assert(env.props[11].body_radius == "3.9")
+    assert(#collider_calls == 2 and collider_calls[2].id == 11 and collider_calls[2].radius == 2.4)
+end)
+
 print(string.format("\n>>> Phase 2: All %d CharacterFactory & RespawnSystem unit tests passed! <<<", passed))

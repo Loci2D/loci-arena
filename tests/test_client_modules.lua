@@ -1801,4 +1801,57 @@ run_test("ProceduralAnim.update_walk preserves facing when is_moving is false (d
     ProceduralAnim.clear_state("dead_test")
 end)
 
+run_test("EntityScale computes collider/body radii and render metrics across heroes", function()
+    local EntityScale = require("src.entity_scale")
+
+    -- Defaults para entidade sem propriedades
+    local plain = { id = 1 }
+    assert_near(EntityScale.get_size_scale(plain), 1.0, 1e-9, "default size_scale")
+    assert_near(EntityScale.get_collider_radius(plain), 2.0, 1e-9, "default collider_radius")
+    assert_near(EntityScale.get_body_radius(plain), 3.25, 1e-9, "default body_radius")
+
+    -- Prioridade de collider_radius: get_radius() -> .radius -> property collider_radius -> 2.0
+    local sdk_method = { id = 2, radius = 2.1, get_radius = function() return 2.4 end, properties = { collider_radius = "2.2" } }
+    assert_near(EntityScale.get_collider_radius(sdk_method), 2.4, 1e-9, "get_radius() priority")
+
+    local sdk_field = { id = 3, radius = 2.4, properties = { collider_radius = "2.1" } }
+    assert_near(EntityScale.get_collider_radius(sdk_field), 2.4, 1e-9, "entity.radius priority")
+
+    local prop_only = { id = 4, properties = { collider_radius = "2.4", size_scale = "1.2", body_radius = "3.9" } }
+    assert_near(EntityScale.get_collider_radius(prop_only), 2.4, 1e-9, "property collider_radius fallback")
+    assert_near(EntityScale.get_size_scale(prop_only), 1.2, 1e-9, "size_scale from property")
+    assert_near(EntityScale.get_body_radius(prop_only), 3.9, 1e-9, "body_radius from property")
+
+    -- Distância de bodyblock heterogênea (Arya 3.25 + Warrior 3.9 = 7.15)
+    assert_near(EntityScale.get_bodyblock_dist(plain, prop_only), 7.15, 1e-9, "heterogeneous bodyblock dist")
+    assert_near(EntityScale.get_bodyblock_dist(prop_only, prop_only), 7.80, 1e-9, "warrior-warrior bodyblock dist")
+
+    -- Métricas de renderização: Warrior (+20%) com asset_scale=0.68
+    local warrior_m = EntityScale.compute_render_metrics({
+        sprite_scale = 2,
+        visual_scale = 8,
+        sprite_h = 46,
+        has_sprite = true,
+        asset_scale = 0.68,
+        size_scale = 1.2,
+        body_radius = 3.9,
+    })
+    assert_near(warrior_m.sprite_draw_scale, 2 * 0.68 * 1.2, 1e-9, "warrior sprite_draw_scale")
+    assert_near(warrior_m.gameplay_scale, 2.4, 1e-9, "warrior gameplay_scale")
+    assert_near(warrior_m.shadow_radius_x, 31.2, 1e-9, "warrior shadow_radius_x")
+    assert_near(warrior_m.hp_bar_top_offset, 46 * 2 * 0.68 * 1.2, 1e-6, "warrior hp_bar_top_offset")
+
+    -- Placeholder ignora asset_scale
+    local ph_m = EntityScale.compute_render_metrics({
+        sprite_scale = 2,
+        visual_scale = 8,
+        sprite_h = 32,
+        has_sprite = false,
+        asset_scale = 0.68,
+        size_scale = 1.2,
+        body_radius = 3.9,
+    })
+    assert_near(ph_m.sprite_draw_scale, 2.4, 1e-9, "placeholder ignores asset_scale")
+end)
+
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

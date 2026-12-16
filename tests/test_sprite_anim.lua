@@ -472,4 +472,19 @@ run_test("SpriteAnim loads all 5 generic characters, maps 4 skills, death, and c
     end
 end)
 
+run_test("SpriteAnim.get_asset_scale reads anim_map.asset_scale and defaults to 1.0", function()
+    setup_love_mock()
+    package.loaded["src.sprite_anim"] = nil
+    local SpriteAnim = require("src.sprite_anim")
+    SpriteAnim.clear_cache()
+
+    assert(SpriteAnim.get_asset_scale("arya") == 1.0, "Arya asset_scale must be 1.0")
+    for _, hero in ipairs({ "archer", "cleric", "enchanter", "mage", "warrior" }) do
+        local s = SpriteAnim.get_asset_scale(hero)
+        assert(type(s) == "number" and s > 0.5 and s < 1.0,
+            string.format("%s asset_scale expected in (0.5, 1.0), got %s", hero, tostring(s)))
+    end
+    assert(SpriteAnim.get_asset_scale("nonexistent_hero") == 1.0, "missing hero falls back to 1.0")
+end)
+
 print(string.format("\n>>> SpriteAnim & JSON: All %d unit tests passed! <<<", passed))

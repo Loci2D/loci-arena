@@ -41,6 +41,7 @@ local MapView = require("src.map.view")
 local MapFx = require("src.map_fx")
 local MapQuake = require("src.map_quake")
 local ColliderDebug = require("src.collider_debug")
+local EntityScale = require("src.entity_scale")
 local BASE_GAME_WIDTH, BASE_GAME_HEIGHT = 1280, 720
 local GAME_WIDTH, GAME_HEIGHT = BASE_GAME_WIDTH, BASE_GAME_HEIGHT
 local safe_insets = { left = 0, top = 0, right = 0, bottom = 0 }
@@ -333,39 +334,45 @@ end
 local function clamp_entity_to_arena(ent, clamp_recon_error, compensate_overshoot)
     if not ent then return false, false end
 
+    local r = EntityScale.get_collider_radius(ent)
+    local min_x = ArenaMap.MIN_X + r
+    local max_x = ArenaMap.MAX_X - r
+    local min_y = ArenaMap.MIN_Y + r
+    local max_y = ArenaMap.MAX_Y - r
+
     local old_x = ent.x
     local old_y = ent.y
     local clamped_x = false
     local clamped_y = false
 
     if ent.x then
-        if ent.x > PREDICTED_SAFE_MAX_X then
-            ent.x = PREDICTED_SAFE_MAX_X
+        if ent.x > max_x then
+            ent.x = max_x
             clamped_x = true
-        elseif ent.x < PREDICTED_SAFE_MIN_X then
-            ent.x = PREDICTED_SAFE_MIN_X
+        elseif ent.x < min_x then
+            ent.x = min_x
             clamped_x = true
         end
     end
 
     if ent.y then
-        if ent.y > PREDICTED_SAFE_MAX_Y then
-            ent.y = PREDICTED_SAFE_MAX_Y
+        if ent.y > max_y then
+            ent.y = max_y
             clamped_y = true
-        elseif ent.y < PREDICTED_SAFE_MIN_Y then
-            ent.y = PREDICTED_SAFE_MIN_Y
+        elseif ent.y < min_y then
+            ent.y = min_y
             clamped_y = true
         end
     end
 
     -- Zera apenas a componente de velocidade que tenta atravessar o limite em contato
     if ent.x and ent.vx then
-        if (ent.x >= PREDICTED_SAFE_MAX_X and ent.vx > 0) or (ent.x <= PREDICTED_SAFE_MIN_X and ent.vx < 0) then
+        if (ent.x >= max_x and ent.vx > 0) or (ent.x <= min_x and ent.vx < 0) then
             ent.vx = 0
         end
     end
     if ent.y and ent.vy then
-        if (ent.y >= PREDICTED_SAFE_MAX_Y and ent.vy > 0) or (ent.y <= PREDICTED_SAFE_MIN_Y and ent.vy < 0) then
+        if (ent.y >= max_y and ent.vy > 0) or (ent.y <= min_y and ent.vy < 0) then
             ent.vy = 0
         end
     end
@@ -374,7 +381,7 @@ local function clamp_entity_to_arena(ent, clamp_recon_error, compensate_overshoo
     -- (ex.: knockback/body-block enquanto o jogador segura tecla contra a parede):
     -- 1) Pós-loci.update (dash / fallback): desconta o overshoot já absorvido pelo clamp
     --    para eliminar o "efeito mola" sem apagar divergências reais para dentro.
-    -- 2) Sempre: limita _error ao intervalo válido [SAFE_MIN - x, SAFE_MAX - x] para
+    -- 2) Sempre: limita _error ao intervalo válido [min - x, max - x] para
     --    bloquear erro residual para fora e preservar correções para dentro.
     if clamp_recon_error then
         if ent.x and ent._error_x and ent._error_x ~= 0 then
@@ -382,8 +389,8 @@ local function clamp_entity_to_arena(ent, clamp_recon_error, compensate_overshoo
             if compensate_overshoot and clamped_x then
                 err_x = err_x - (ent.x - old_x)
             end
-            err_x = math.max(PREDICTED_SAFE_MIN_X - ent.x,
-                math.min(PREDICTED_SAFE_MAX_X - ent.x, err_x))
+            err_x = math.max(min_x - ent.x,
+                math.min(max_x - ent.x, err_x))
             ent._error_x = (math.abs(err_x) < 1e-6) and 0 or err_x
         end
         if ent.y and ent._error_y and ent._error_y ~= 0 then
@@ -391,8 +398,8 @@ local function clamp_entity_to_arena(ent, clamp_recon_error, compensate_overshoo
             if compensate_overshoot and clamped_y then
                 err_y = err_y - (ent.y - old_y)
             end
-            err_y = math.max(PREDICTED_SAFE_MIN_Y - ent.y,
-                math.min(PREDICTED_SAFE_MAX_Y - ent.y, err_y))
+            err_y = math.max(min_y - ent.y,
+                math.min(max_y - ent.y, err_y))
             ent._error_y = (math.abs(err_y) < 1e-6) and 0 or err_y
         end
     end
@@ -432,8 +439,6 @@ local function project_predicted_step_bodyblock(ent, step_x, step_y)
     local cur_tick = tonumber(loci._last_state_tick) or 0
     local my_x = ent.x or 0
     local my_y = ent.y or 0
-    local min_dist = PLAYER_BODYBLOCK_DIST
-    local min_dist_sq = min_dist * min_dist
 
     for _ = 1, 2 do
         local changed = false
@@ -443,6 +448,8 @@ local function project_predicted_step_bodyblock(ent, step_x, step_y)
                 if step_len_sq <= 1e-12 then
                     return 0, 0
                 end
+                local min_dist = EntityScale.get_bodyblock_dist(ent, other)
+                local min_dist_sq = min_dist * min_dist
                 local dx = other.x - my_x
                 local dy = other.y - my_y
                 local cur_dist_sq = dx * dx + dy * dy
@@ -506,7 +513,7 @@ local function predict_local_movement(ent, dx, dy, dt)
         project_step = function(e, sx, sy)
             -- Bodyblock primeiro, depois muros e abismo do mapa (mesma grade do servidor)
             local bx, by = project_predicted_step_bodyblock(e, sx, sy)
-            return ArenaMap.project_step(e.x or 0, e.y or 0, bx, by, PLAYER_COLLIDER_RADIUS)
+            return ArenaMap.project_step(e.x or 0, e.y or 0, bx, by, EntityScale.get_collider_radius(e))
         end,
         clamp = function(e) clamp_entity_to_arena(e, true, false) end,
     })
@@ -2726,12 +2733,25 @@ function draw_entity(ent, is_me)
     local sprite_w = ox and (ox * 2) or SPRITE_BASE_SIZE
     local sprite_h = visual_h or oy or SPRITE_BASE_SIZE
 
-    -- Escala de renderização: SPRITE_SCALE pixels por pixel do sprite (32px * 2 = 64px na tela)
-    local scale = SPRITE_SCALE
+    -- Normalização de arte (`asset_scale`) + escala autoritativa de gameplay (`size_scale`, `body_radius`)
+    local asset_scale = sprite_anim.get_asset_scale(char_name)
+    local size_scale = EntityScale.get_size_scale(ent)
+    local body_radius = EntityScale.get_body_radius(ent)
+    local scale_metrics = EntityScale.compute_render_metrics({
+        sprite_scale = SPRITE_SCALE,
+        visual_scale = VISUAL_SCALE,
+        sprite_h = sprite_h,
+        has_sprite = img_to_draw ~= nil,
+        asset_scale = asset_scale,
+        size_scale = size_scale,
+        body_radius = body_radius,
+    })
+    local draw_scale = scale_metrics.sprite_draw_scale
+    local scale = scale_metrics.gameplay_scale
 
-    -- Sombra dos pés proporcional ao modelo de 32px ancorada na base (px, py)
-    local shadow_radius_x = 13 * scale
-    local shadow_radius_y = 4.5 * scale
+    -- Sombra dos pés proporcional ao raio de bodyblock ancorada na base (px, py)
+    local shadow_radius_x = scale_metrics.shadow_radius_x
+    local shadow_radius_y = scale_metrics.shadow_radius_y
     local raw_team = ent.team or (ent.properties and ent.properties["team"])
     local team = raw_team ~= nil and tostring(raw_team) or nil
     draw_team_shadow(px, py, shadow_radius_x, shadow_radius_y, team, is_dead)
@@ -2786,7 +2806,7 @@ function draw_entity(ent, is_me)
 
     -- Aura persistente de escudo ao redor do personagem protegido (plano do chão 3/4)
     if not is_dead and shield_active and shield_value > 0 then
-        VfxSystem.draw_entity_shield_aura(px, py - 10, math.max(76, sprite_h * scale * 1.25), char_name)
+        VfxSystem.draw_entity_shield_aura(px, py - 10 * size_scale, math.max(76 * size_scale, sprite_h * draw_scale * 1.25), char_name)
     end
 
     -- Pivô nos pés (base central inferior: ox = w/2, oy = h)
@@ -2804,9 +2824,9 @@ function draw_entity(ent, is_me)
         end
 
         -- Para imagem única sem rotações, espelha via facing; para 8 direções do Pixelab, desenha direto sem distorção
-        local scale_x = scale
+        local scale_x = draw_scale
         if not has_8way then
-            scale_x = scale * (anim_state.facing or 1)
+            scale_x = draw_scale * (anim_state.facing or 1)
         end
 
         love.graphics.draw(
@@ -2815,7 +2835,7 @@ function draw_entity(ent, is_me)
             draw_y,
             0, -- Sem rotação/tilt (preserva nitidez e grade de pixels)
             scale_x,
-            scale,
+            draw_scale,
             ox, oy
         )
     else
@@ -2827,15 +2847,15 @@ function draw_entity(ent, is_me)
             draw_x,
             draw_y,
             0, -- Sem rotação/tilt
-            scale * (anim_state.facing or 1),
-            scale,
+            draw_scale * (anim_state.facing or 1),
+            draw_scale,
             ox, oy
         )
     end
 
     -- Se morto e sem animação própria de morte, desenhar X procedural centrado no corpo
     if is_dead and not sprite_anim.has_state(char_name, "death") then
-        local cy = py - (sprite_h / 2) * scale
+        local cy = py - scale_metrics.trunk_offset_y
         local cross_size = 12 * scale
         love.graphics.setColor(1, 0, 0, 0.85)
         love.graphics.setLineWidth(3)
@@ -2843,14 +2863,14 @@ function draw_entity(ent, is_me)
         love.graphics.line(px + cross_size, cy - cross_size, px - cross_size, cy + cross_size)
     end
 
-    -- Barra de HP posicionada acima da cabeça do modelo de 32px (top_y = py - sprite_height * scale)
+    -- Barra de HP posicionada acima da cabeça (top_y = py - sprite_h * SPRITE_SCALE * asset_scale * size_scale)
     local hp = tonumber(ent.hp or (ent.properties and ent.properties["hp"]) or 100) or 100
     local max_hp = tonumber(ent.max_hp or (ent.properties and ent.properties["max_hp"]) or 100) or 100
     if is_dead then hp = 0 end
     local bar_w = 44
     local bar_h = 5
     local bar_x = px - bar_w / 2
-    local top_y = py - (sprite_h * scale)
+    local top_y = py - scale_metrics.hp_bar_top_offset
     local bar_y = top_y - 14
 
     love.graphics.setColor(0, 0, 0, 0.7)

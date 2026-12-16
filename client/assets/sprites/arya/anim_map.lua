@@ -37,6 +37,7 @@ return {
     state_durations = {
         aliado_morre = 3.0,
     },
+    asset_scale = 1.0,
     fps = 11,
 }
 

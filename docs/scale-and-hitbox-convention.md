@@ -54,3 +54,34 @@ Todas as skills são definidas diretamente em unidades do mundo nos arquivos `se
 | `blade_throw` | `56.0u` (`448px`) | `8.0u` (`64px`) | Projétil raio `1.5u` de `d = 2.0..56.0u` | `64.0u` (`512px`) | `7.00×` (projétil) |
 | `fireball` | `64.0u` (`512px`) | `9.0u` (`72px`) | Explosão centrada em `0.7*r` (`44.8u`) | `53.8u` (`430.4px`) | `5.60×` (centro) |
 | `shield` | — | — | Auto-buff (`1000` escudo, `150` ticks) | — | — |
+
+---
+
+## 4. Normalização de Arte (`asset_scale`) e Tamanho Configurável por Personagem
+
+> **Referência:** Card [#129 (`bOe4lKey`)](https://trello.com/c/bOe4lKey) · Issue #114.
+
+Para suportar sprites exportados em canvas diferentes (ex.: Arya `44×40` com ~`30.8px` de altura visível vs. demais heróis `48×48` com ~`43.9–46.0px`) sem alterar hitboxes, e permitir arquétipos de gameplay com tamanhos distintos (ex.: Warrior/Tank `+20%`), a escala é separada em duas camadas:
+
+| Camada | Campo | Onde vive | Default | Papel |
+| :--- | :--- | :--- | :---: | :--- |
+| **Normalização de arte** | `asset_scale` | `client/assets/sprites/<heroi>/anim_map.lua` | `1.0` | Equaliza a altura visível do spritesheet para o padrão da Arya (`1.0`). Não afeta física nem hitboxes. |
+| **Escala visual de gameplay** | `size_scale` | `server/scripts/default_arena/data/characters/*.lua` (`attributes`) | `1.0` | Multiplicador autoritativo de tamanho na arena (ex.: `1.2` no `warrior.lua`). |
+| **Colisor físico (paredes/AoE)** | `collider_radius` | `server/scripts/default_arena/data/characters/*.lua` (`attributes`) | `2.0u` | Aplicado via `Loci.Commands.set_collider_radius` na engine `loci2d` e usado em `ArenaBounds` / `ArenaMap`. |
+| **Bodyblock jogador × jogador** | `body_radius` | `server/scripts/default_arena/data/characters/*.lua` (`attributes`) | `3.25u` | Distância mínima centro-a-centro = `body_radius_a + body_radius_b` (`6.5u` padrão; `7.15u` Arya × Warrior; `7.8u` Warrior × Warrior). |
+
+### Fórmulas no Cliente (`client/src/entity_scale.lua` + `client/main.lua`)
+
+- **Sprite:** `draw_scale = SPRITE_SCALE * asset_scale * size_scale` (para placeholders `32×32`, usa `SPRITE_SCALE * size_scale`).
+- **Sombra de time:** `shadow_radius_x = body_radius * VISUAL_SCALE`, `shadow_radius_y = shadow_radius_x * (4.5 / 13)`.
+- **Barra de HP:** `top_y = py - sprite_h * draw_scale`.
+
+### Ferramenta de Calibração Automática (`scripts/calibrate_asset_scale.py`)
+
+Para recalcular ou validar os valores de `asset_scale` comparando a altura visível média de cada personagem com a Arya (sem precisar refazer sprites):
+
+```bash
+python3 scripts/calibrate_asset_scale.py           # Exibe tabela comparativa
+python3 scripts/calibrate_asset_scale.py --apply   # Grava asset_scale em cada anim_map.lua
+python3 scripts/calibrate_asset_scale.py --check   # Valida em QA/CI (falha se divergir > 0.02)
+```

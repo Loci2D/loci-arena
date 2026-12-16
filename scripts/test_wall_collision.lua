@@ -1456,4 +1456,42 @@ do
     print("  OK Client draw_arena_obstacles() and predictive obstacle collision (walk & dash)")
 end
 
+-- Test G: Heterogeneous body_radius (Warrior 3.9u vs Arya 3.25u => 7.15u) on server & client prediction
+do
+    -- 1) Server heterogeneous bodyblock
+    local env = create_server_harness()
+    local p_warrior = env.spawn_player(1, 0.0, 0.0)
+    local p_arya = env.spawn_player(2, 10.0, 0.0)
+    p_warrior.props.body_radius = "3.9"
+    p_warrior.props.collider_radius = "2.4"
+    p_warrior.radius = 2.4
+    p_arya.props.body_radius = "3.25"
+    p_arya.props.collider_radius = "2.0"
+    p_arya.radius = 2.0
+
+    env.move_intent(1, 1.0, 0.0)
+    for _ = 1, 10 do
+        env.step_tick()
+    end
+    local dist_mixed = math.sqrt((p_warrior.x - p_arya.x)^2 + (p_warrior.y - p_arya.y)^2)
+    assert_near(dist_mixed, 7.15, 0.05, "Server Warrior(3.9) vs Arya(3.25) bodyblock stops at 7.15u")
+
+    -- 2) Client local prediction heterogeneous bodyblock
+    local c = create_client_harness()
+    c.push_snapshot(1, 100, {
+        { id = 1, name = "LocalHero", x = 0.0, y = 0.0, vx = 0, vy = 0, props = { character_name = "warrior", move_speed = "1.9", body_radius = "3.9", collider_radius = "2.4" } },
+        { id = 2, name = "Arya", x = 10.0, y = 0.0, vx = 0, vy = 0, props = { character_name = "arya", move_speed = "2.2", body_radius = "3.25", collider_radius = "2.0" } },
+    })
+    c.keys_down["d"] = true
+    local me = c.loci.get_my_entity()
+    for _ = 1, 25 do
+        c.advance_time(1 / 60)
+        love.update(1 / 60)
+        local d = math.sqrt((me.x - 10.0)^2 + (me.y - 0.0)^2)
+        assert(d >= 7.14, string.format("Client heterogeneous bodyblock penetrated: dist=%.4f", d))
+    end
+    assert_near(me.x, 2.85, 0.03, "Client Warrior(3.9) vs Arya(3.25) stops at 7.15u (x=2.85)")
+    print("  OK Heterogeneous body_radius (7.15u) verified on server & client prediction")
+end
+
 print("=== [4/4] All automated wall collision tests PASSED ===")

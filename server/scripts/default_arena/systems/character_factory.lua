@@ -110,8 +110,9 @@ function CharacterFactory.update_tick(tick)
                                 if pos then
                                     local px = (type(pos.x_float) == "function") and pos:x_float() or (pos.x or 0)
                                     local py = (type(pos.y_float) == "function") and pos:y_float() or (pos.y or 0)
-                                    local post_x, post_y = ArenaBounds.predict_post_step_xy(entity_id, px, py, vx, vy)
-                                    rest_vx, rest_vy = ArenaBounds.project_velocity(post_x, post_y, rest_vx, rest_vy)
+                                    local ent_radius = ArenaBounds.get_entity_collider_radius and ArenaBounds.get_entity_collider_radius(entity_id) or nil
+                                    local post_x, post_y = ArenaBounds.predict_post_step_xy(entity_id, px, py, vx, vy, ent_radius)
+                                    rest_vx, rest_vy = ArenaBounds.project_velocity(post_x, post_y, rest_vx, rest_vy, ent_radius)
                                 end
                             end
                             CombatSystem.set_velocity_tracked(entity_id, rest_vx, rest_vy, current_tick)
@@ -254,13 +255,29 @@ function CharacterFactory.create_character(entity_id, character_name)
     local mana = attrs.mana or 100
     local max_mana = attrs.max_mana or mana
     local move_speed = attrs.move_speed or 2.0
+    local raw_size_scale = tonumber(attrs.size_scale or char_data.size_scale)
+    local size_scale = (raw_size_scale and raw_size_scale > 0) and raw_size_scale or 1.0
+    local raw_collider_radius = tonumber(attrs.collider_radius or char_data.collider_radius)
+    local default_collider_radius = (ArenaBounds and ArenaBounds.PLAYER_COLLIDER_RADIUS) or 2.0
+    local collider_radius = (raw_collider_radius and raw_collider_radius > 0) and raw_collider_radius or default_collider_radius
+    local raw_body_radius = tonumber(attrs.body_radius or char_data.body_radius)
+    local default_body_radius = (ArenaBounds and ArenaBounds.DEFAULT_BODY_RADIUS) or 3.25
+    local body_radius = (raw_body_radius and raw_body_radius > 0) and raw_body_radius or default_body_radius
 
     -- 1. Inicializa atributos base no CombatSystem
     CombatSystem.init_entity(entity_id, max_hp, phys_def, mag_def)
 
+    -- 1.1. Aplica raio físico autoritativo na engine (loci2d >= v0.6.5-rev.7)
+    if Loci and Loci.Commands and type(Loci.Commands.set_collider_radius) == "function" then
+        Loci.Commands.set_collider_radius(entity_id, collider_radius)
+    end
+
     -- 2. Define propriedades de controle e gameplay
     Loci.Commands.set_property(entity_id, "character_name", string.lower(char_data.name or character_name))
     Loci.Commands.set_property(entity_id, "role", char_data.role or "fighter")
+    Loci.Commands.set_property(entity_id, "size_scale", tostring(size_scale))
+    Loci.Commands.set_property(entity_id, "collider_radius", tostring(collider_radius))
+    Loci.Commands.set_property(entity_id, "body_radius", tostring(body_radius))
     CombatSystem.write_mana(entity_id, mana, current_tick)
     Loci.Commands.set_property(entity_id, "max_mana", tostring(max_mana))
     Loci.Commands.set_property(entity_id, "move_speed", tostring(move_speed))
