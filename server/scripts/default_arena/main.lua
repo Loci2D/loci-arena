@@ -516,13 +516,14 @@ function on_tick(current_tick)
 
                 local cur_vx, cur_vy = ArenaBounds.get_current_velocity(entity_id)
 
-                -- Paralisia (ex.: passiva da Arya): zera velocidade residual
-                -- (caminhada sem novo input, knockback ou bodyblock) e descarta a
+                -- Paralisia (ex.: passiva da Arya) e Stun (atordoamento): zeram velocidade
+                -- residual (caminhada sem novo input, knockback ou bodyblock) e descartam a
                 -- intenção para o personagem não deslizar durante a animação de CC.
                 -- Dash ativo é preservado (ex.: puxão do gravity_surge usa
                 -- dashing_until): o impulso conclui e a velocidade é zerada ao fim.
                 local paralyzed_until = tonumber(Loci.get_entity_property(entity_id, "paralyzed_until")) or 0
-                if current_tick < paralyzed_until then
+                local stunned_until = tonumber(Loci.get_entity_property(entity_id, "stunned_until")) or 0
+                if current_tick < paralyzed_until or current_tick < stunned_until then
                     player_intents[entity_id] = nil
                     local dashing_until = tonumber(Loci.get_entity_property(entity_id, "dashing_until")) or 0
                     if current_tick >= dashing_until and (cur_vx ~= 0 or cur_vy ~= 0) then
