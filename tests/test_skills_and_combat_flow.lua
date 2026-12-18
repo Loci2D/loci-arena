@@ -2615,4 +2615,34 @@ run_test("ZoneSystem filters projectiles and teamless entities across enemies, a
     assert(not all_set[5], "all zone must exclude projectile entity 5")
 end)
 
+run_test("stunned_until zeroes residual walk velocity and clears player_intents in on_tick while preserving active dash", function()
+    local env = make_server_env(true)
+    local p1 = env.join_player(1, 0, 0)
+    env.step_ticks(1, 10)
+
+    assert(on_move_intent(1, 1, 0) == true)
+    assert(p1.vx > 0, "player should start walking before stun")
+
+    -- Aplica stunned_until sem enviar novo on_move_intent: on_tick deve zerar vx/vy e descartar intenção
+    p1.props.stunned_until = "20"
+    on_tick(11)
+    assert(p1.vx == 0 and p1.vy == 0, "stunned_until must zero residual walk velocity in on_tick")
+
+    -- Após expirar o stun sem novo input, não deve voltar a andar com intenção antiga
+    env.step_ticks(12, 22)
+    assert(p1.vx == 0 and p1.vy == 0, "stale player_intents must remain cleared after stun expires")
+
+    -- Durante dash/puxão ativo (ex.: gravity_surge), velocidade é preservada enquanto dashing_until > current_tick
+    p1.props.stunned_until = "40"
+    p1.props.dashing_until = "30"
+    p1.vx = 3.0
+    p1.vy = 0.0
+    on_tick(25)
+    assert(p1.vx == 3.0 and p1.vy == 0.0, "active dash/pull must be preserved during stunned_until")
+
+    -- Ao terminar o dash enquanto ainda stunned, velocidade deve ser zerada
+    on_tick(30)
+    assert(p1.vx == 0 and p1.vy == 0, "velocity must be zeroed once dash ends while still stunned")
+end)
+
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))
