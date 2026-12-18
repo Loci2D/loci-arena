@@ -10,8 +10,9 @@ import subprocess
 import time
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
+from arena_geometry import prepare_arena_stage
 from udp_chaos_proxy import UdpChaosProxy
 
 HEADLESS_CLIENT_LUA = r'''
@@ -161,7 +162,9 @@ def _read_rows(path: Path) -> List[dict]:
 
 def run_sdk_torture(repo_dir: Path, love_bin: Path, work_dir: Path,
                     seed: int, profile: str = "wifi",
-                    outage_ms: int = 5200, phase: str = "held") -> dict:
+                    outage_ms: int = 5200, phase: str = "held",
+                    arena: str = "mata_mata_grande",
+                    stage_root: Optional[Path] = None) -> dict:
     work_dir.mkdir(parents=True, exist_ok=True)
     client_dir = work_dir / "client_app"
     client_dir.mkdir(exist_ok=True)
@@ -170,7 +173,9 @@ def run_sdk_torture(repo_dir: Path, love_bin: Path, work_dir: Path,
 
     binary = repo_dir / "bin/loci2d"
     sdk_dir = repo_dir / "client/loci2d"
-    scripts_dir = repo_dir / "server/scripts"
+    if stage_root is None:
+        stage_root = work_dir / "_stage"
+        prepare_arena_stage(repo_dir, stage_root, arena)
     server_log = work_dir / "server.log"
     server_csv = work_dir / "server.csv"
     replay_file = work_dir / "match.loci"
@@ -197,7 +202,7 @@ def run_sdk_torture(repo_dir: Path, love_bin: Path, work_dir: Path,
             log_fh = stack.enter_context(server_log.open("wb"))
             server = subprocess.Popen(
                 [
-                    str(binary), "--scripts-dir", str(scripts_dir), "--map", "default_arena",
+                    str(binary), "--scripts-dir", str(stage_root), "--map", arena,
                     "--seed", str(seed), "--record", str(replay_file),
                     "--record-csv", str(server_csv), "--log-level", "info",
                 ],
@@ -295,6 +300,7 @@ def run_sdk_torture(repo_dir: Path, love_bin: Path, work_dir: Path,
 
     return {
         "seed": seed,
+        "arena": arena,
         "profile": profile,
         "outage_ms": outage_ms,
         "phase": phase,

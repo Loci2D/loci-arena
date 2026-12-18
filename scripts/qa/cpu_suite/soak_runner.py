@@ -9,8 +9,9 @@ import subprocess
 import time
 from contextlib import ExitStack
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
+from arena_geometry import prepare_arena_stage
 from loci_proto_client import LociProtoClient
 
 HERO_CYCLE = ["arya", "warrior", "archer", "mage", "cleric", "enchanter"]
@@ -25,10 +26,14 @@ def read_rss_mb(pid: int) -> float:
         return 0.0
 
 
-def run_soak_segment(repo_dir: Path, work_dir: Path, seed: int, duration_sec: float = 1800.0) -> dict:
+def run_soak_segment(repo_dir: Path, work_dir: Path, seed: int, duration_sec: float = 1800.0,
+                     arena: str = "mata_mata_grande",
+                     stage_root: Optional[Path] = None) -> dict:
     work_dir.mkdir(parents=True, exist_ok=True)
     binary = repo_dir / "bin/loci2d"
-    scripts_dir = repo_dir / "server/scripts"
+    if stage_root is None:
+        stage_root = work_dir / "_stage"
+        prepare_arena_stage(repo_dir, stage_root, arena)
     server_log = work_dir / "server.log"
     replay_file = work_dir / "soak.loci"
 
@@ -50,7 +55,7 @@ def run_soak_segment(repo_dir: Path, work_dir: Path, seed: int, duration_sec: fl
         with ExitStack() as stack:
             log_fh = stack.enter_context(server_log.open("wb"))
             server = subprocess.Popen(
-                [str(binary), "--scripts-dir", str(scripts_dir), "--map", "default_arena",
+                [str(binary), "--scripts-dir", str(stage_root), "--map", arena,
                  "--seed", str(seed), "--record", str(replay_file), "--log-level", "info"],
                 cwd=work_dir, env=env, stdin=subprocess.PIPE, stdout=log_fh, stderr=subprocess.STDOUT,
             )
@@ -118,6 +123,10 @@ def run_soak_segment(repo_dir: Path, work_dir: Path, seed: int, duration_sec: fl
             ).returncode == 0
         if not replay_ok:
             failures.append("soak_replay_diverged")
+        if server_log.is_file():
+            log_txt = server_log.read_text(errors="replace")
+            if re.search(r"stack traceback:|LUA ERROR|panicked at|fatal error", log_txt, re.IGNORECASE):
+                failures.append("lua_or_rust_runtime_error")
     except Exception as exc:
         infra_error = str(exc)
 
@@ -133,6 +142,7 @@ def run_soak_segment(repo_dir: Path, work_dir: Path, seed: int, duration_sec: fl
 
     return {
         "seed": seed,
+        "arena": arena,
         "duration_sec": duration_sec,
         "infra_error": infra_error,
         "replay_verified": replay_ok,
