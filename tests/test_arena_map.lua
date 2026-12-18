@@ -321,4 +321,57 @@ do
     _G.Loci = saved_loci
 end
 
+-- Paridade exata entre fast path (str_find) e fallback (M.cell_at) + respeito ao override de M.cell_at
+do
+    local AM_fast = dofile("server/scripts/default_arena/core/arena_map.lua")
+    local AM_ref = dofile("server/scripts/default_arena/core/arena_map.lua")
+    local orig_cell_at = AM_ref.cell_at
+    AM_ref.cell_at = function(cx, cy) return orig_cell_at(cx, cy) end -- força caminho de referência
+
+    local probes = {
+        { 0, 0, 2, 0 },
+        { 0, 0, 0, 2 },
+        { -22, -17, 2, -1 },
+        { 22, 17, -2, 1 },
+        { -147.6, 0, -2, 0 },
+        { 147.6, 0, 2, 0 },
+        { -100, -10, 0, -2 },
+        { -35, -18, 0, 2 },
+        { -15, -5, 2, 2 },
+        { 0, -80, 0, 2 },
+        { -207.75, 0, 2, 0 },
+        { -223, 148, -2, 2 },
+    }
+    for _, id in ipairs({ "mata_mata", "mata_mata_grande" }) do
+        assert(AM_fast.use(id) and AM_ref.use(id))
+        for _, broken in ipairs({ false, true }) do
+            AM_fast.set_crate_broken(1, broken)
+            AM_ref.set_crate_broken(1, broken)
+            for _, rad in ipairs({ 2.0, 2.4 }) do
+                for _, p in ipairs(probes) do
+                    local x, y, sx, sy = p[1], p[2], p[3], p[4]
+                    assert(AM_fast.circle_free(x, y, rad) == AM_ref.circle_free(x, y, rad),
+                        string.format("paridade circle_free falhou (%s, r=%.1f, %.2f,%.2f)", id, rad, x, y))
+                    local fx, fy = AM_fast.project_step(x, y, sx, sy, rad)
+                    local rx, ry = AM_ref.project_step(x, y, sx, sy, rad)
+                    assert(math.abs(fx - rx) < 1e-9 and math.abs(fy - ry) < 1e-9,
+                        string.format("paridade project_step falhou (%s, r=%.1f, %.2f,%.2f)", id, rad, x, y))
+                end
+            end
+        end
+    end
+    check(true, "paridade 100% entre fast path e referência em mata_mata e mata_mata_grande")
+
+    -- Override explícito de M.cell_at continua funcionando
+    local custom_calls = 0
+    AM_fast.cell_at = function()
+        custom_calls = custom_calls + 1
+        return AM_fast.SOLID
+    end
+    assert(not AM_fast.circle_free(0, 0, 2.0) and custom_calls > 0)
+    local sx, sy = AM_fast.project_step(0, 0, 2, 0, 2.0)
+    assert(sx == 0 and sy == 0)
+    check(true, "override de M.cell_at desativa fast path e é respeitado")
+end
+
 print("\n>>> Mapa principal: todos os testes passaram <<<")

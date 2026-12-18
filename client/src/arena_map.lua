@@ -25,6 +25,7 @@ M.BUSH_REVEAL_SECONDS = 1.5   -- quem ataca ou apanha dentro da moita fica visí
 M.FREE, M.SOLID, M.VOID = 0, 1, 2
 
 local floor, max, min, sqrt, cos, sin, pi = math.floor, math.max, math.min, math.sqrt, math.cos, math.sin, math.pi
+local str_byte, str_find = string.byte, string.find
 local BYTE_FREE, BYTE_SOLID = string.byte("."), string.byte("#")
 local STEP_LEN = 0.5          -- u por sub-passo em project_step
 local SEARCH_STEP = 0.5       -- u entre os anéis de nearest_free
@@ -106,6 +107,22 @@ function M.cell_at(cx, cy)
     return M.VOID
 end
 
+local default_cell_at = M.cell_at
+
+local function rect_all_free(rows, cols, rows_cnt, min_cx, max_cx, min_cy, max_cy)
+    if min_cx < 0 or min_cy < 0 or max_cx >= cols or max_cy >= rows_cnt then
+        return false
+    end
+    local x1, x2 = min_cx + 1, max_cx + 1
+    for cy = min_cy, max_cy do
+        local pos = str_find(rows[cy + 1], "[^.]", x1)
+        if pos and pos <= x2 then
+            return false
+        end
+    end
+    return true
+end
+
 --- Caixa quebrada (true) ou inteira (false): libera ou bloqueia as células dela na grade.
 function M.set_crate_broken(id, broken)
     local c = M.crates[id]
@@ -149,6 +166,43 @@ function M.circle_free(x, y, r)
     r = r or M.PLAYER_RADIUS
     local gx, gy = x - M.MIN_X, y - M.MIN_Y
     local r2 = r * r - 1e-9
+    if M.cell_at == default_cell_at and str_find then
+        local cols, rows_cnt = M.COLS, M.ROWS
+        if gx <= 0 or gy <= 0 or gx >= cols or gy >= rows_cnt then
+            return false
+        end
+        if gx * gx < r2 or gy * gy < r2
+            or (cols - gx) * (cols - gx) < r2
+            or (rows_cnt - gy) * (rows_cnt - gy) < r2 then
+            return false
+        end
+        local min_cx = max(0, floor(gx - r))
+        local max_cx = min(cols - 1, floor(gx + r))
+        local min_cy = max(0, floor(gy - r))
+        local max_cy = min(rows_cnt - 1, floor(gy + r))
+        local x1, x2 = min_cx + 1, max_cx + 1
+        local rows = M.rows
+        local open_cells = M.open_cells
+        for cy = min_cy, max_cy do
+            local row = rows[cy + 1]
+            local pos = str_find(row, "[^.]", x1)
+            if pos and pos <= x2 then
+                local dy = gy - max(cy, min(cy + 1, gy))
+                local dy2 = dy * dy
+                local row_off = cy * cols
+                while pos and pos <= x2 do
+                    local cx = pos - 1
+                    if str_byte(row, pos) ~= BYTE_SOLID or not open_cells[row_off + cx] then
+                        local dx = gx - max(cx, min(cx + 1, gx))
+                        if dx * dx + dy2 < r2 then return false end
+                    end
+                    if pos >= x2 then break end
+                    pos = str_find(row, "[^.]", pos + 1)
+                end
+            end
+        end
+        return true
+    end
     for cy = floor(gy - r), floor(gy + r) do
         for cx = floor(gx - r), floor(gx + r) do
             if M.cell_at(cx, cy) ~= M.FREE then
@@ -178,6 +232,19 @@ function M.project_step(x, y, sx, sy, r)
     sx, sy = sx or 0, sy or 0
     local len = sqrt(sx * sx + sy * sy)
     if len < 1e-9 then return 0, 0 end
+    if M.cell_at == default_cell_at and str_find then
+        local gx, gy = x - M.MIN_X, y - M.MIN_Y
+        local gx2, gy2 = gx + sx, gy + sy
+        if rect_all_free(
+            M.rows, M.COLS, M.ROWS,
+            floor(min(gx, gx2) - r), floor(max(gx, gx2) + r),
+            floor(min(gy, gy2) - r), floor(max(gy, gy2) + r)
+        ) then
+            if math.abs(sx) < 1e-9 then sx = 0 end
+            if math.abs(sy) < 1e-9 then sy = 0 end
+            return sx, sy
+        end
+    end
     if not M.circle_free(x, y, r) then
         local nx, ny = M.nearest_free(x, y, r)
         if nx == x and ny == y then return 0, 0 end
