@@ -51,9 +51,10 @@ local function get_current_xy(entity_id)
     return get_coords(pos)
 end
 
--- Cache por tick de raios físicos e de bodyblock para evitar leituras repetidas em O(N^2)
+-- Cache por tick de raios físicos, de bodyblock e lista ordenada de IDs para evitar leituras/iterações repetidas em O(N^2)
 local tick_collider_radii = nil
 local tick_body_radii = nil
+local tick_player_ids = nil
 
 local function get_entity_collider_radius(entity_id)
     if tick_collider_radii and entity_id and tick_collider_radii[entity_id] ~= nil then
@@ -331,31 +332,49 @@ local function project_bodyblock_velocity(entity_id, my_x, my_y, vx, vy, use_pos
 
     for _ = 1, 2 do
         local changed = false
-        for other_id, _ in safe_pairs(connected_players) do
-            if other_id ~= entity_id and is_player_alive(other_id) and not is_entity_dashing(other_id) then
-                local ox, oy = get_bodyblock_xy(other_id, use_post_step, override_positions)
-                if ox and oy then
-                    local other_vx, other_vy = get_expected_intent_velocity(other_id)
-                    local pair_min_dist = get_bodyblock_min_dist(entity_id, other_id)
-                    local new_vx, new_vy, did_project = project_velocity_against_player(
-                        my_x, my_y, ox, oy, vx, vy, other_vx, other_vy, orig_vx, orig_vy, pair_min_dist
-                    )
-                    if did_project then
-                        vx, vy = new_vx, new_vy
-                        changed = true
+        if tick_player_ids then
+            for _, other_id in ipairs(tick_player_ids) do
+                if other_id ~= entity_id and is_player_alive(other_id) and not is_entity_dashing(other_id) then
+                    local ox, oy = get_bodyblock_xy(other_id, use_post_step, override_positions)
+                    if ox and oy then
+                        local other_vx, other_vy = get_expected_intent_velocity(other_id)
+                        local pair_min_dist = get_bodyblock_min_dist(entity_id, other_id)
+                        local new_vx, new_vy, did_project = project_velocity_against_player(
+                            my_x, my_y, ox, oy, vx, vy, other_vx, other_vy, orig_vx, orig_vy, pair_min_dist
+                        )
+                        if did_project then
+                            vx, vy = new_vx, new_vy
+                            changed = true
+                        end
+                    end
+                end
+            end
+        else
+            for other_id, _ in safe_pairs(connected_players) do
+                if other_id ~= entity_id and is_player_alive(other_id) and not is_entity_dashing(other_id) then
+                    local ox, oy = get_bodyblock_xy(other_id, use_post_step, override_positions)
+                    if ox and oy then
+                        local other_vx, other_vy = get_expected_intent_velocity(other_id)
+                        local pair_min_dist = get_bodyblock_min_dist(entity_id, other_id)
+                        local new_vx, new_vy, did_project = project_velocity_against_player(
+                            my_x, my_y, ox, oy, vx, vy, other_vx, other_vy, orig_vx, orig_vy, pair_min_dist
+                        )
+                        if did_project then
+                            vx, vy = new_vx, new_vy
+                            changed = true
+                        end
                     end
                 end
             end
         end
 
+        if not changed then
+            break
+        end
+
         local wvx, wvy = ArenaBounds.project_velocity(my_x, my_y, vx, vy, ent_radius)
         if math.abs(wvx - vx) > 1e-6 or math.abs(wvy - vy) > 1e-6 then
             vx, vy = wvx, wvy
-            changed = true
-        end
-
-        if not changed then
-            break
         end
     end
 
@@ -382,13 +401,21 @@ end
 -- spawn sobreposto ou intenções simultâneas no mesmo tick) mantendo limites seguros da arena.
 local function resolve_bodyblock_overlaps(post_positions)
     local ids = {}
-    for entity_id, _ in safe_pairs(connected_players) do
-        if post_positions[entity_id] and is_player_alive(entity_id) and not is_entity_dashing(entity_id) then
-            table.insert(ids, entity_id)
+    if tick_player_ids then
+        for _, entity_id in ipairs(tick_player_ids) do
+            if post_positions[entity_id] and is_player_alive(entity_id) and not is_entity_dashing(entity_id) then
+                table.insert(ids, entity_id)
+            end
         end
+    else
+        for entity_id, _ in safe_pairs(connected_players) do
+            if post_positions[entity_id] and is_player_alive(entity_id) and not is_entity_dashing(entity_id) then
+                table.insert(ids, entity_id)
+            end
+        end
+        table.sort(ids)
     end
     if #ids < 2 then return end
-    table.sort(ids)
 
     local modified = {}
 
@@ -491,8 +518,10 @@ function on_tick(current_tick)
     ZoneSystem.update_tick(current_tick)
     RespawnSystem.process_tick(current_tick)
 
+    tick_player_ids = sorted_player_ids()
+
     -- Objetos e eventos do mapa (poços de vida, caixas, terremoto, moitas)
-    MapEvents.update_tick(current_tick, sorted_player_ids(), is_player_alive, get_current_xy,
+    MapEvents.update_tick(current_tick, tick_player_ids, is_player_alive, get_current_xy,
         ProjectileSystem.each_active)
 
     -- 1. Salva posições antes da integração de física do tick (apenas para vivos),
@@ -500,7 +529,7 @@ function on_tick(current_tick)
     tick_collider_radii = {}
     tick_body_radii = {}
     local post_positions = {}
-    for entity_id, _ in safe_pairs(connected_players) do
+    for _, entity_id in ipairs(tick_player_ids) do
         if is_player_alive(entity_id) then
             local ent_radius = (ArenaBounds and ArenaBounds.get_entity_collider_radius)
                 and ArenaBounds.get_entity_collider_radius(entity_id) or 2.0
@@ -569,7 +598,8 @@ function on_tick(current_tick)
     resolve_bodyblock_overlaps(post_positions)
 
     -- 2. Atualiza velocidade pretendida para jogadores vivos (com bodyblock + deslizamento tangencial + paredes)
-    for entity_id, intent in safe_pairs(player_intents) do
+    for _, entity_id in ipairs(tick_player_ids) do
+        local intent = player_intents[entity_id]
         if not is_player_alive(entity_id) then
             player_intents[entity_id] = nil
         elseif intent and (intent.dir_x ~= 0 or intent.dir_y ~= 0) then
@@ -586,6 +616,7 @@ function on_tick(current_tick)
 
     tick_collider_radii = nil
     tick_body_radii = nil
+    tick_player_ids = nil
 end
 
 function on_init()
