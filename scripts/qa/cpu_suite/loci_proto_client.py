@@ -73,6 +73,7 @@ class LociProtoClient:
         self.match_winner: str = ""
         self.rejected_reasons: List[Tuple[int, str]] = []
         self.actions_seen: List[Tuple[int, int, int, float, float]] = []
+        self.entity_history: Dict[int, List[Tuple[int, str, bool, float, float]]] = {}
         self.tick_timestamps: List[float] = []
         self.packets_received = 0
         self.packets_sent = 0
@@ -157,9 +158,10 @@ class LociProtoClient:
                 break
             if not data:
                 break
+            recv_now = time.monotonic()
             count += 1
             self.packets_received += 1
-            self.last_packet_at = now
+            self.last_packet_at = recv_now
             sp = game_packets_pb2.ServerPacket()
             try:
                 sp.ParseFromString(data)
@@ -182,9 +184,10 @@ class LociProtoClient:
                         pass
             elif which == "world_state":
                 ws = sp.world_state
-                if ws.tick > self.last_tick:
+                is_new_tick = ws.tick > self.last_tick
+                if is_new_tick:
                     self.last_tick = ws.tick
-                    self.tick_timestamps.append(now)
+                    self.tick_timestamps.append(recv_now)
                 self.match_state = ws.match_state
                 self.match_winner = ws.match_winner
                 self.globals = {g.key: g.value for g in ws.globals}
@@ -202,6 +205,14 @@ class LociProtoClient:
                         props=props,
                     )
                     new_ents[ent.id] = snap
+                    if is_new_tick and ent.entity_type == game_packets_pb2.PLAYER:
+                        self.entity_history.setdefault(ent.id, []).append((
+                            ws.tick,
+                            props.get("character_name", "").lower(),
+                            snap.prop_bool("is_dead", False),
+                            snap.prop_float("stunned_until", 0.0),
+                            snap.prop_float("paralyzed_until", 0.0),
+                        ))
                     if ent.name == self.player_name and ent.entity_type == game_packets_pb2.PLAYER:
                         self._record_my_id(ent.id)
                 self.entities = new_ents

@@ -1,10 +1,12 @@
 # Especificação — Suíte Exaustiva de QA e Gate de Regressão (`cpu_suite`)
 
-> **Status:** Em revisão  
+> **Status:** Ativa (Rodada 2 concluída; Rodada 3 planejada)  
 > **Referência do Projeto:** Loci Arena (`loci2d` Rust + `sdk-love2d` + regras Lua em `server/scripts/default_arena/`)  
-> **Card Principal:** [#143 — Suíte exaustiva de Fuzzing 3v3, Chaos de Rede, Soak e Determinismo](https://trello.com/c/yxVHku61)  
+> **Card Principal:** [#143 — Suíte exaustiva de Fuzzing 3v3, Chaos de Rede, Soak e Determinismo](https://trello.com/c/yxVHku61) · **Rodada 2:** [#168](https://trello.com/c/38B7Gm7z)  
 > **Implementação Versionada:** [scripts/qa/cpu_suite/](../scripts/qa/cpu_suite/)  
-> **Linha de Base (Rodada 1):** [docs/qa/baseline-2026-12-07/README.md](qa/baseline-2026-12-07/README.md)
+> **Linha de Base (Rodada 1):** [docs/qa/baseline-2026-12-07/README.md](qa/baseline-2026-12-07/README.md)  
+> **Linha de Base (Rodada 2):** [docs/qa/baseline-2026-12-18/README.md](qa/baseline-2026-12-18/README.md)  
+> **Spec de Demandas Pós-Rodada 2:** [docs/qa-round2-fixes-spec.md](qa-round2-fixes-spec.md)
 
 ---
 
@@ -70,7 +72,15 @@ Resumo da situação frente à `develop` atual:
   - `replay_diverged` (`4.224` hits / `3.954` det.) → [Card #153](https://trello.com/c/ZuBmjI27).
   - `obstacle_penetration` (`535` hits / `312` det.) → [Card #152](https://trello.com/c/tyCnkNv6).
   - `whirlwind_dash` curtos `< 10u` fora de obstáculos (`31,0%`) → [Card #149](https://trello.com/c/rVX0jIXS).
-  - Colisão na ponte / limites do mapa novo → [Card #150](https://trello.com/c/P17sGv6B) *(a ser coberto na atualização multi-arena da suíte)*.
+  - Colisão na ponte / limites do mapa novo → [Card #150](https://trello.com/c/P17sGv6B) *(coberto na atualização multi-arena da suíte)*.
+
+### Rodada 2 (`2026-12-18`, `i7-12700` — `5.000` chaos, `400` SDK, `12 × 600s` soak)
+Resultados completos em [docs/qa/baseline-2026-12-18/README.md](qa/baseline-2026-12-18/README.md):
+- **Bloqueadores da Rodada 1 zerados:** `replay_diverged` (`0/5.412`), `obstacle_penetration` (`0`), `lua_or_rust_runtime_error` (`0`, incluindo o limite de 100k instruções corrigido no PR `#153` / [Card #169](https://trello.com/c/lxYEZsl3)), `dead_with_positive_hp` (`0`) e `whirlwind_dash < 10u` em campo aberto (`0,0%`, `0/190`).
+- **Novas demandas identificadas ([docs/qa-round2-fixes-spec.md](qa-round2-fixes-spec.md)):**
+  - `out_of_bounds` (`25/5.000`): 25/25 eram cadáveres sólidos empurrados por jogadores vivos para o abismo/fora da arena (`loci-arena`).
+  - `sdk_server_kept_moving` (`7/400`): 7/7 sob `profile=rough`, `outage=6200ms`, `phase=held` por janela curta de redundância de stop (`60 ms`) + aceitação de `MoveIntent` fora de ordem (`sdk-love2d` + `loci2d`).
+  - `soak_max_p99_ms` (`822,35 ms` com `p50 = 0,0 ms`): artefato de contenção de GIL em Python, corrigido isolando `soak_runner.py` em subprocesso separado.
 
 ---
 
@@ -92,15 +102,16 @@ Resumo da situação frente à `develop` atual:
 
 ---
 
-## 6. Evoluções Planejadas na Suíte antes da Rodada 2 *(para revisão)*
+## 6. Evoluções Implementadas na Suíte (Rodada 2+)
 
-O código versionado em [scripts/qa/cpu_suite/](../scripts/qa/cpu_suite/) preserva fielmente o snapshot da Rodada 1. Antes de executar a **Rodada 2** na nova máquina, propõe-se implementar os seguintes ajustes (após aprovação desta spec):
+Os seguintes ajustes foram implementados e versionados em [scripts/qa/cpu_suite/](../scripts/qa/cpu_suite/):
 
-- [ ] **CLI portável para qualquer CPU Linux (`orchestrator.py`):** remover defaults ligados à máquina anterior (`~/loci-rtx-weekend`, deadline fixo `2026-12-07`, `max_workers=2`), adicionando `--repo` (default: raiz do repo), `--out-dir` (default: `replays/qa_runs/<timestamp>`), `--duration-hours` / `--max-runs`, `--workers N` e detecção automática de `love` no `PATH` (`--love-bin`).
-- [ ] **Suporte Multi-Arena (`mata_mata` e `mata_mata_grande`):** alinhar com o [ADR 0001](adr/0001-multi-arena-shared-rules-wrapper.md) (`ARENA_MAP`), substituindo a lista hardcoded `OBSTACLES` e os limites `±498` em `chaos_3v3.py` pelo carregamento/espelhamento dos obstáculos e limites caminháveis reais de cada mapa (incluindo verificação da ponte e saída de área jogável — Card `#150`).
-- [ ] **Telemetria de Dashes expandida:** incluir todos os dashes cobertos pelo Card `#149` (`whirlwind_dash`, `tactical_roll`, `shield_bash`, `earthquake_slam`) e registrar se houve CC (`stunned`/`paralyzed`) ou morte na janela de 8 ticks, separando interrupção legítima de regressão física.
-- [ ] **Comparador automático de baseline (`compare_baseline.py`):** ler `summary.json` de uma nova execução e gerar tabela comparativa (`Rodada N` vs. [docs/qa/baseline-2026-12-07/cpu_summary.json](qa/baseline-2026-12-07/cpu_summary.json)) em Markdown.
-- [ ] **Perfil rápido pré-PR (`--smoke-test` / `--profile pr`):** execução curta (3–5 min) para validar mudanças críticas de física, colisão ou combate antes de abrir PR.
+- [x] **CLI portável para qualquer CPU Linux (`orchestrator.py`):** defaults portáveis com `--repo`, `--out-dir`, `--profile` (`smoke`/`gate`/`heavy`), `--duration-hours` / `--max-runs`, `--workers N` e detecção automática de `love` no `PATH` (`--love-bin`).
+- [x] **Suporte Multi-Arena (`mata_mata` e `mata_mata_grande`):** alinhado com o [ADR 0001](adr/0001-multi-arena-shared-rules-wrapper.md) via `arena_geometry.py`, carregando os obstáculos e limites caminháveis reais de cada mapa.
+- [x] **Telemetria de Dashes expandida:** cobre todos os 4 dashes do Card `#149` (`whirlwind_dash`, `tactical_roll`, `shield_bash`, `earthquake_slam`) com detecção de CC (`stunned`/`paralyzed`) e morte na janela de 8 ticks.
+- [x] **Comparador automático de baseline (`compare_baseline.py`):** lê `summary.json` de uma nova execução e gera tabela comparativa contra `docs/qa/baseline-2026-12-07/cpu_summary.json` em Markdown.
+- [x] **Perfil rápido pré-PR (`--profile smoke` / `--profile gate`):** execução curta para validar mudanças críticas de física, colisão ou combate antes de abrir PR.
+- [x] **Isolamento de subprocesso para `soak_runner.py`:** execução de cada segmento soak em processo Python separado + timestamp por pacote em `loci_proto_client.py`, eliminando interferência de GIL na medição de `tick_dt_p99_ms`.
 
 ---
 
@@ -118,7 +129,7 @@ O código versionado em [scripts/qa/cpu_suite/](../scripts/qa/cpu_suite/) preser
 
 ## 8. Cadência e Gatilhos de Execução
 
-1. **Rodada 2 (próxima execução completa):** imediatamente após o merge na `develop` das correções dos Cards **#153** (`replay_diverged`), **#152** (`obstacle_penetration`), **#149** (dashes) e **#150** (colisão na ponte), já com os ajustes da Seção 6 aplicados.
+1. **Rodada 3 (próxima execução completa):** imediatamente após o merge das **Demandas 1 e 2** especificadas em [docs/qa-round2-fixes-spec.md](qa-round2-fixes-spec.md) (`out_of_bounds` em cadáveres sólidos e confiabilidade de `move(0, 0)` sob rede `rough`).
 2. **Rodadas seguintes (recorrentes sob demanda):**
    - Atualizações de versão da engine ou do SDK (`.loci2d-version` / `.loci2d-sdk-version`).
    - Marcos pré-release para validação de estabilidade (`soak`) e não-regressão.
