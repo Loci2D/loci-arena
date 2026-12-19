@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""3v3 multi-scenario chaos match runner, invariant checker, and Card #133/#140 telemetry."""
+"""3v3 multi-scenario chaos match runner, multi-arena invariant checker, and dash telemetry."""
 
 import csv
 import json
@@ -7,7 +7,6 @@ import math
 import os
 import random
 import re
-import shutil
 import subprocess
 import time
 from collections import Counter
@@ -15,25 +14,22 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from arena_geometry import ArenaGeometry, prepare_arena_stage
 from loci_proto_client import LociProtoClient
 from udp_chaos_proxy import UdpChaosProxy
 
 HERO_CYCLE = ["arya", "warrior", "archer", "mage", "cleric", "enchanter"]
 TICK_RATE = 30
 
-# Exact static obstacles from server/scripts/default_arena/data/arena_obstacles.lua
-OBSTACLES = [
-    {"name": "wall_center_1", "shape": "aabb", "x": 0.0, "y": -200.0, "w": 60.0, "h": 10.0},
-    {"name": "wall_center_2", "shape": "aabb", "x": 0.0, "y": 200.0, "w": 60.0, "h": 10.0},
-    {"name": "crate_center", "shape": "aabb", "x": 0.0, "y": -100.0, "w": 30.0, "h": 30.0},
-    {"name": "pillar_nw", "shape": "circle", "x": -400.0, "y": -400.0, "r": 30.0},
-    {"name": "pillar_ne", "shape": "circle", "x": 400.0, "y": -400.0, "r": 30.0},
-    {"name": "pillar_sw", "shape": "circle", "x": -400.0, "y": 400.0, "r": 30.0},
-    {"name": "pillar_se", "shape": "circle", "x": 400.0, "y": 400.0, "r": 30.0},
-]
-
 MODES = ("brawl_3v3", "wall_obstacle_grinder", "race_death_hammer", "reconnect_chaos", "edge_fuzz")
 NET_PROFILES = ("clean", "wifi", "rough", "burst_loss")
+
+DASH_SKILLS = {
+    ("arya", 3): "whirlwind_dash",
+    ("archer", 3): "tactical_roll",
+    ("warrior", 2): "shield_bash",
+    ("warrior", 4): "earthquake_slam",
+}
 
 
 def stop_server_graceful(proc: subprocess.Popen) -> None:
@@ -59,39 +55,9 @@ def wait_server_port(log_path: Path, proc: subprocess.Popen, timeout: float = 10
     raise RuntimeError("loci2d did not bind within timeout")
 
 
-def point_inside_obstacle(px: float, py: float, margin: float = 1.5) -> Optional[str]:
-    for obs in OBSTACLES:
-        if obs["shape"] == "aabb":
-            hw = obs["w"] * 0.5 - margin
-            hh = obs["h"] * 0.5 - margin
-            if hw > 0 and hh > 0 and abs(px - obs["x"]) < hw and abs(py - obs["y"]) < hh:
-                return obs["name"]
-        else:
-            r = obs["r"] - margin
-            if r > 0 and math.hypot(px - obs["x"], py - obs["y"]) < r:
-                return obs["name"]
-    return None
-
-
-def near_obstacle_or_wall(px: float, py: float, dist_thresh: float = 42.0) -> bool:
-    if abs(px) >= 498.0 - dist_thresh or abs(py) >= 498.0 - dist_thresh:
-        return True
-    for obs in OBSTACLES:
-        if obs["shape"] == "aabb":
-            dx = max(0.0, abs(px - obs["x"]) - obs["w"] * 0.5)
-            dy = max(0.0, abs(py - obs["y"]) - obs["h"] * 0.5)
-            if math.hypot(dx, dy) <= dist_thresh:
-                return True
-        else:
-            if math.hypot(px - obs["x"], py - obs["y"]) - obs["r"] <= dist_thresh:
-                return True
-    return False
-
-
 def choose_comp(rng: random.Random) -> List[str]:
     if rng.random() < 0.65:
         return [rng.choice(HERO_CYCLE) for _ in range(6)]
-    # Structured 3v3 comps (Tank/Fighter + DPS + Support)
     melees = ["warrior", "arya"]
     dps = ["archer", "mage"]
     sups = ["cleric", "enchanter"]
@@ -102,8 +68,50 @@ def choose_comp(rng: random.Random) -> List[str]:
     return t1 + t2
 
 
-def verify_invariants(match_dir: Path, clients: List[LociProtoClient],
-                      replay_ok: bool, mode: str) -> Tuple[List[str], dict, List[dict]]:
+def _hero_and_window_flags(
+    clients: List[LociProtoClient], eid: int, tick: int
+) -> Tuple[str, bool, bool]:
+    """Return (hero_name_at_tick, had_cc_in_8t, died_in_8t) from client entity_history."""
+    hist: List[Tuple[int, str, bool, float, float]] = []
+    for c in clients:
+        h = c.entity_history.get(eid)
+        if h and len(h) > len(hist):
+            hist = h
+
+    hero = ""
+    if hist:
+        prior = [row for row in hist if row[0] <= tick]
+        if prior:
+            hero = prior[-1][1]
+        else:
+            hero = hist[0][1]
+    if not hero:
+        for c in clients:
+            ent = c.entities.get(eid)
+            if ent is not None:
+                hero = ent.props.get("character_name", "").lower()
+                if hero:
+                    break
+
+    had_cc = False
+    died = False
+    for t, _cname, is_dead, stunned_until, paralyzed_until in hist:
+        if tick <= t <= tick + 8:
+            if is_dead:
+                died = True
+            if t < stunned_until or t < paralyzed_until:
+                had_cc = True
+    return hero, had_cc, died
+
+
+def verify_invariants(
+    match_dir: Path,
+    clients: List[LociProtoClient],
+    replay_ok: bool,
+    mode: str,
+    geometry: ArenaGeometry,
+    arena: str,
+) -> Tuple[List[str], dict, List[dict]]:
     failures: List[str] = []
     evidence: dict = {}
     dash_telemetry: List[dict] = []
@@ -126,7 +134,10 @@ def verify_invariants(match_dir: Path, clients: List[LociProtoClient],
     oob_hits = 0
     nan_hits = 0
     obs_pen_hits = 0
+    obs_pen_names: List[str] = []
     neg_stat_hits = 0
+
+    player_eids = {c.my_entity_id for c in clients if c.my_entity_id is not None}
 
     with csv_path.open(newline="", errors="replace") as f:
         reader = csv.DictReader(f)
@@ -147,16 +158,17 @@ def verify_invariants(match_dir: Path, clients: List[LociProtoClient],
                 nan_hits += 1
                 continue
 
-            if abs(x) > 502.0 or abs(y) > 502.0:
-                oob_hits += 1
-
-            # Check static obstacle penetration only for player entities
             etype = row.get("entity_type", "")
-            if etype in ("Player", "PLAYER", "0", ""):
-                if point_inside_obstacle(x, y, margin=2.0) is not None and eid in {
-                    c.my_entity_id for c in clients if c.my_entity_id is not None
-                }:
+            is_player = etype in ("Player", "PLAYER", "0", "") or eid in player_eids
+
+            if is_player and eid in player_eids:
+                if geometry.is_out_of_bounds(x, y):
+                    oob_hits += 1
+                obs_name = geometry.point_inside_permanent_obstacle(x, y)
+                if obs_name is not None:
                     obs_pen_hits += 1
+                    if len(obs_pen_names) < 8 and obs_name not in obs_pen_names:
+                        obs_pen_names.append(obs_name)
 
             rows_by_ent.setdefault(eid, []).append({
                 "tick": tick, "x": x, "y": y, "vx": vx, "vy": vy
@@ -168,6 +180,7 @@ def verify_invariants(match_dir: Path, clients: List[LociProtoClient],
         failures.append("out_of_bounds")
     if obs_pen_hits > 3:
         failures.append("obstacle_penetration")
+        evidence["obs_pen_names"] = obs_pen_names
 
     # Client-observed property invariants (Card #133, entity ID preservation, negative stats)
     for c in clients:
@@ -188,31 +201,42 @@ def verify_invariants(match_dir: Path, clients: List[LociProtoClient],
             if hp <= 0.0 and not ent.prop_bool("is_dead", False):
                 zero_hp_alive_streaks[c.my_entity_id or 0] += 1
 
-    # Also parse whirlwind_dash telemetry across ALL 6 players
+    # Expanded dash telemetry across all Card #149 dash skills
+    seen_actions = set()
     for c in clients:
-        for tick, act_eid, ab_id, ax, ay in c.actions_seen:
-            if ab_id == 3:
-                ent = c.entities.get(act_eid)
-                cname = ent.props.get("character_name", "").lower() if ent else ""
-                if cname == "arya" and act_eid in rows_by_ent:
-                    traj = rows_by_ent[act_eid]
-                    t0 = next((r for r in traj if r["tick"] >= tick), None)
-                    t8 = next((r for r in traj if r["tick"] >= tick + 8), None)
-                    t12 = next((r for r in traj if r["tick"] >= tick + 12), None)
-                    if t0 and t8:
-                        d8 = math.hypot(t8["x"] - t0["x"], t8["y"] - t0["y"])
-                        d12 = math.hypot(t12["x"] - t0["x"], t12["y"] - t0["y"]) if t12 else d8
-                        dash_telemetry.append({
-                            "tick": tick,
-                            "entity_id": act_eid,
-                            "mode": mode,
-                            "start_x": round(t0["x"], 2),
-                            "start_y": round(t0["y"], 2),
-                            "disp_8t": round(d8, 2),
-                            "disp_12t": round(d12, 2),
-                            "near_obstacle": near_obstacle_or_wall(t0["x"], t0["y"]),
-                        })
-        break  # actions_seen is broadcast to all clients; one client is enough
+        for tick, act_eid, ab_id, _ax, _ay in c.actions_seen:
+            key = (tick, act_eid, ab_id)
+            if key in seen_actions:
+                continue
+            seen_actions.add(key)
+            if act_eid not in rows_by_ent:
+                continue
+            cname, had_cc, died_in_window = _hero_and_window_flags(clients, act_eid, tick)
+            skill_name = DASH_SKILLS.get((cname, ab_id))
+            if not skill_name:
+                continue
+            traj = rows_by_ent[act_eid]
+            t0 = next((r for r in traj if r["tick"] >= tick), None)
+            t8 = next((r for r in traj if r["tick"] >= tick + 8), None)
+            t12 = next((r for r in traj if r["tick"] >= tick + 12), None)
+            if t0 and t8:
+                d8 = math.hypot(t8["x"] - t0["x"], t8["y"] - t0["y"])
+                d12 = math.hypot(t12["x"] - t0["x"], t12["y"] - t0["y"]) if t12 else d8
+                dash_telemetry.append({
+                    "tick": tick,
+                    "entity_id": act_eid,
+                    "arena": arena,
+                    "mode": mode,
+                    "hero": cname,
+                    "skill": skill_name,
+                    "start_x": round(t0["x"], 2),
+                    "start_y": round(t0["y"], 2),
+                    "disp_8t": round(d8, 2),
+                    "disp_12t": round(d12, 2),
+                    "near_obstacle": geometry.near_obstacle_or_wall(t0["x"], t0["y"]),
+                    "had_cc": had_cc,
+                    "died_in_window": died_in_window,
+                })
 
     if dead_pos_hp_ticks:
         failures.append("dead_with_positive_hp")
@@ -232,11 +256,25 @@ def verify_invariants(match_dir: Path, clients: List[LociProtoClient],
     return sorted(set(failures)), evidence, dash_telemetry
 
 
-def run_match(repo_dir: Path, work_dir: Path, seed: int, mode: str,
-              profile: str, duration_sec: float = 20.0) -> dict:
+def run_match(
+    repo_dir: Path,
+    work_dir: Path,
+    seed: int,
+    mode: str,
+    profile: str,
+    duration_sec: float = 20.0,
+    arena: str = "mata_mata_grande",
+    stage_root: Optional[Path] = None,
+    geometry: Optional[ArenaGeometry] = None,
+) -> dict:
     work_dir.mkdir(parents=True, exist_ok=True)
     binary = repo_dir / "bin/loci2d"
-    scripts_dir = repo_dir / "server/scripts"
+    if geometry is None:
+        geometry = ArenaGeometry.load(repo_dir, arena)
+    if stage_root is None:
+        stage_root = work_dir / "_stage"
+        prepare_arena_stage(repo_dir, stage_root, arena)
+
     server_log = work_dir / "server.log"
     server_csv = work_dir / "server.csv"
     replay_file = work_dir / "match.loci"
@@ -252,8 +290,8 @@ def run_match(repo_dir: Path, work_dir: Path, seed: int, mode: str,
     )
     cmd = [
         str(binary),
-        "--scripts-dir", str(scripts_dir),
-        "--map", "default_arena",
+        "--scripts-dir", str(stage_root),
+        "--map", arena,
         "--seed", str(seed),
         "--record", str(replay_file),
         "--record-csv", str(server_csv),
@@ -286,7 +324,6 @@ def run_match(repo_dir: Path, work_dir: Path, seed: int, mode: str,
                 clients.append(c)
                 stack.callback(c.close)
 
-            # Wait up to 5s for all 6 clients to spawn
             join_deadline = time.monotonic() + 5.0
             while time.monotonic() < join_deadline:
                 now = time.monotonic()
@@ -296,8 +333,7 @@ def run_match(repo_dir: Path, work_dir: Path, seed: int, mode: str,
                     break
                 time.sleep(0.02)
 
-            # Cycle heroes via ability_id=999 until each bot matches target_comp
-            for step in range(len(HERO_CYCLE)):
+            for _step in range(len(HERO_CYCLE)):
                 now = time.monotonic()
                 all_matched = True
                 for idx, c in enumerate(clients):
@@ -311,11 +347,11 @@ def run_match(repo_dir: Path, work_dir: Path, seed: int, mode: str,
                     break
                 time.sleep(0.08)
 
-            # Run combat/chaos loop
             start_t = time.monotonic()
             end_t = start_t + duration_sec
             blackout_done = False
             next_action_t = [start_t + rng.uniform(0.05, 0.25) for _ in range(6)]
+            grinder_list = geometry.grinder_targets
 
             while time.monotonic() < end_t:
                 now = time.monotonic()
@@ -332,15 +368,16 @@ def run_match(repo_dir: Path, work_dir: Path, seed: int, mode: str,
                     if ent is None:
                         continue
 
-                    if mode == "wall_obstacle_grinder":
-                        target_obs = OBSTACLES[(idx + int(elapsed / 3)) % len(OBSTACLES)]
-                        dx = target_obs["x"] - ent.x
-                        dy = target_obs["y"] - ent.y
+                    if mode == "wall_obstacle_grinder" and grinder_list:
+                        # Pair bots (0+1, 2+3, 4+5) to press together against the same obstacle/bridge edge
+                        pair_idx = idx // 2
+                        target_obs = grinder_list[(pair_idx + int(elapsed / 4.0)) % len(grinder_list)]
+                        dx = float(target_obs["x"]) - ent.x
+                        dy = float(target_obs["y"]) - ent.y
                     elif mode == "race_death_hammer":
                         dx = -ent.x + rng.uniform(-8, 8)
                         dy = -ent.y + rng.uniform(-8, 8)
                     else:
-                        # Aim/move toward nearest enemy or center
                         my_team = ent.props.get("team", "1")
                         enemies = [
                             e for e in c.entities.values()
@@ -379,7 +416,6 @@ def run_match(repo_dir: Path, work_dir: Path, seed: int, mode: str,
 
                 time.sleep(1.0 / 30.0)
 
-        # Server stopped gracefully on ExitStack exit; verify replay
         if replay_file.is_file():
             rep = subprocess.run(
                 [str(binary), "--replay", str(replay_file), "--verify", "--log-level", "warn"],
@@ -393,13 +429,16 @@ def run_match(repo_dir: Path, work_dir: Path, seed: int, mode: str,
     except Exception as exc:
         infra_error = str(exc)
 
-    failures, evidence, dash_telemetry = verify_invariants(work_dir, clients, replay_ok, mode)
+    failures, evidence, dash_telemetry = verify_invariants(
+        work_dir, clients, replay_ok, mode, geometry, arena
+    )
     if replay_desync_tick is not None:
         evidence["desync_tick"] = replay_desync_tick
     proxy_totals = {f"bot_{i+1}": dict(p.stats) for i, p in enumerate(proxies)}
 
     return {
         "seed": seed,
+        "arena": arena,
         "mode": mode,
         "profile": profile,
         "comp": target_comp,
@@ -418,10 +457,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True)
+    ap.add_argument("--arena", default="mata_mata_grande")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--mode", default="brawl_3v3")
     ap.add_argument("--profile", default="clean")
     ap.add_argument("--duration", type=float, default=15.0)
     args = ap.parse_args()
-    res = run_match(args.repo, args.work, args.seed, args.mode, args.profile, args.duration)
+    res = run_match(args.repo.resolve(), args.work.resolve(), args.seed, args.mode, args.profile, args.duration, arena=args.arena)
     print(json.dumps({k: v for k, v in res.items() if k != "proxy_totals"}, indent=2))
