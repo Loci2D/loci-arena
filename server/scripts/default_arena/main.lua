@@ -662,6 +662,7 @@ function on_player_join(entity_id)
     Loci.Commands.set_property(entity_id, "kills", "0")
     Loci.Commands.set_property(entity_id, "deaths", "0")
     Loci.Commands.set_property(entity_id, "is_dead", "false")
+    DashSystem.restore_alive_collision(entity_id)
     MapEvents.on_player_join(entity_id)
 
     -- Instancia o personagem (agora definido como Arya para teste)

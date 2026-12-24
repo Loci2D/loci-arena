@@ -45,6 +45,35 @@ local function set_filter(entity_id, mask)
     end
 end
 
+local function is_entity_dead(entity_id)
+    local rs = package.loaded["respawn_system"]
+    if rs and rs.is_dead and rs.is_dead(entity_id) then
+        return true
+    end
+    if Loci and Loci.get_entity_property then
+        local dead_prop = Loci.get_entity_property(entity_id, "is_dead")
+        if dead_prop == "true" or dead_prop == true then
+            return true
+        end
+    end
+    return false
+end
+
+function DashSystem.set_dead_collision(entity_id)
+    if Loci and Loci.Commands and Loci.Commands.set_sensor then
+        Loci.Commands.set_sensor(entity_id, true)
+    end
+    set_filter(entity_id, 0)
+end
+
+function DashSystem.restore_alive_collision(entity_id)
+    if Loci and Loci.Commands and Loci.Commands.set_sensor then
+        Loci.Commands.set_sensor(entity_id, false)
+    end
+    local normal = masks()
+    set_filter(entity_id, normal)
+end
+
 -- Só o salto sísmico agenda um impacto. O callback retém este mesmo registro
 -- até a aterrissagem, mesmo se outro dash começar antes disso.
 local landings = {}
@@ -65,8 +94,12 @@ end
 
 function DashSystem.stop_on_wall(entity_id)
     Loci.Commands.set_property(entity_id, "dashing_until", "0")
-    local normal = masks()
-    set_filter(entity_id, normal)
+    if is_entity_dead(entity_id) then
+        DashSystem.set_dead_collision(entity_id)
+    else
+        local normal = masks()
+        set_filter(entity_id, normal)
+    end
     if Loci.Commands.set_velocity then
         Loci.Commands.set_velocity(entity_id, { x = 0, y = 0 })
     end
@@ -75,8 +108,12 @@ end
 function DashSystem.end_dash(entity_id)
     landings[entity_id] = nil
     Loci.Commands.set_property(entity_id, "dashing_until", "0")
-    local normal = masks()
-    set_filter(entity_id, normal)
+    if is_entity_dead(entity_id) then
+        DashSystem.set_dead_collision(entity_id)
+    else
+        local normal = masks()
+        set_filter(entity_id, normal)
+    end
 end
 
 function DashSystem.cancel_dash(entity_id)
@@ -91,6 +128,11 @@ end
 -- bloqueado não inicia a janela de travessia de jogadores, mas preserva
 -- eventual landing agendado (ex.: earthquake_slam) para impactar onde parou.
 function DashSystem.begin_dash(entity_id, current_tick, duration_ticks, vx, vy, landing)
+    if is_entity_dead(entity_id) then
+        DashSystem.interrupt_landing(entity_id)
+        DashSystem.set_dead_collision(entity_id)
+        return false
+    end
     DashSystem.interrupt_landing(entity_id)
     landings[entity_id] = landing
     Loci.Commands.set_property(entity_id, "casting_until", "0")
