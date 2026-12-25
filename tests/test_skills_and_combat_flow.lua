@@ -2645,4 +2645,50 @@ run_test("stunned_until zeroes residual walk velocity and clears player_intents 
     assert(p1.vx == 0 and p1.vy == 0, "velocity must be zeroed once dash ends while still stunned")
 end)
 
+run_test("dead player corpse becomes non-solid and cannot be pushed into wall or abyss by living players", function()
+    local env = make_server_env(true, true)
+    local CF = env.CharacterFactory
+    local RS = env.RespawnSystem
+    local map = require("core.arena_map")
+
+    local p1 = env.join_player(1, 28.0, 0.0) -- arya, Time 1 (junto à borda em x >= 30)
+    local p2 = env.join_player(2, 16.0, 0.0) -- arya, Time 2
+    assert(p1.is_sensor == false and p1.collision_mask == 15, "joined player must start solid with default_mask")
+    assert(p2.is_sensor == false and p2.collision_mask == 15)
+
+    -- Muro/abismo a partir de x >= 30
+    map.cell_at = function(cx)
+        return (cx + map.MIN_X) >= 30 and map.SOLID or map.FREE
+    end
+
+    env.step_ticks(1, 5)
+
+    -- Abate p1 em x = 28.0 (próximo ao abismo em x >= 30)
+    p1.props.hp = "0"
+    RS.mark_dead(1)
+    assert(p1.is_sensor == true and p1.collision_mask == 0, "dead corpse must disable physical collision")
+    local dead_x, dead_y = p1.x, p1.y
+
+    -- p2 caminha diretamente sobre o cadáver de p1
+    assert(on_move_intent(2, 1, 0) == true)
+    env.step_ticks(6, 12)
+    assert_near(p1.x, dead_x, 1e-6, "walking living player must not push dead corpse X")
+    assert_near(p1.y, dead_y, 1e-6, "walking living player must not push dead corpse Y")
+    assert(p1.x < 30.0, "dead corpse must remain inside walkable area")
+
+    -- p2 encerra um whirlwind_dash em cima da posição do cadáver
+    p2.x, p2.y = 20.0, 0.0
+    p2.props.mana = "100"
+    assert(CF.execute_skill(2, "whirlwind_dash", 1, 0) == true)
+    env.step_ticks(13, 22)
+    assert_near(p1.x, dead_x, 1e-6, "dash ending on dead corpse must not push corpse X")
+    assert_near(p1.y, dead_y, 1e-6, "dash ending on dead corpse must not push corpse Y")
+    assert(p1.x < 30.0, "dead corpse must still remain inside walkable area")
+
+    -- Após 300 ticks, p1 revive e volta a ter colisão sólida normal
+    env.step_ticks(23, 306)
+    assert(RS.is_dead(1) == false, "player 1 should have revived")
+    assert(p1.is_sensor == false and p1.collision_mask == 15, "revived player must restore solid collision")
+end)
+
 print(string.format("\n>>> Phase 3: All %d Skills & Combat Flow tests passed! <<<", passed))

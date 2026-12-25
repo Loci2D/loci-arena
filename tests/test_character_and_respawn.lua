@@ -10,6 +10,10 @@ local function make_env()
     local props = {}
     local velocities = {}
     local velocity_calls = {}
+    local sensors = {}
+    local sensor_calls = {}
+    local collision_filters = {}
+    local filter_calls = {}
     local logs = {}
 
     local function ensure_entity(id)
@@ -40,6 +44,14 @@ local function make_env()
                 velocities[id] = { x = vec.x, y = vec.y }
                 table.insert(velocity_calls, { id = id, x = vec.x, y = vec.y })
             end,
+            set_sensor = function(id, is_sensor)
+                sensors[id] = is_sensor == true
+                table.insert(sensor_calls, { id = id, is_sensor = is_sensor == true })
+            end,
+            set_collision_filter = function(id, layer, mask)
+                collision_filters[id] = { layer = layer, mask = mask }
+                table.insert(filter_calls, { id = id, layer = layer, mask = mask })
+            end,
         },
     }
 
@@ -47,6 +59,7 @@ local function make_env()
     package.loaded["core.combat_system"] = nil
     package.loaded["respawn_system"] = nil
     package.loaded["systems.character_factory"] = nil
+    package.loaded["systems.dash_system"] = nil
     for k in pairs(package.loaded) do
         if k:match("^data%.skills%.") or k:match("^data%.characters%.") then
             package.loaded[k] = nil
@@ -54,6 +67,7 @@ local function make_env()
     end
 
     local CombatSystem = require("core.combat_system")
+    local DashSystem = require("systems.dash_system")
     local RespawnSystem = require("respawn_system")
     local CharacterFactory = require("systems.character_factory")
 
@@ -61,8 +75,13 @@ local function make_env()
         props = props,
         velocities = velocities,
         velocity_calls = velocity_calls,
+        sensors = sensors,
+        sensor_calls = sensor_calls,
+        collision_filters = collision_filters,
+        filter_calls = filter_calls,
         logs = logs,
         CombatSystem = CombatSystem,
+        DashSystem = DashSystem,
         RespawnSystem = RespawnSystem,
         CharacterFactory = CharacterFactory,
     }
@@ -513,6 +532,55 @@ run_test("create_character applies set_collider_radius and publishes size_scale,
     assert(env.props[11].collider_radius == "2")
     assert(env.props[11].body_radius == "3.25")
     assert(#collider_calls == 3 and collider_calls[3].id == 11 and collider_calls[3].radius == 2.0)
+end)
+
+run_test("RespawnSystem disables physical collision for dead players and blocks late dash filter restores", function()
+    local env = make_env()
+    local RS = env.RespawnSystem
+    local DS = env.DashSystem
+
+    env.props[1] = { max_hp = "5000", hp = "1000", is_dead = "false" }
+    RS.process_tick(10)
+
+    -- 1. Morte durante um dash ativo: cancel_dash não pode sobrescrever o filtro de morto
+    assert(DS.begin_dash(1, 10, 6, 4.0, 0.0) == true)
+    assert(env.collision_filters[1].layer == 2 and env.collision_filters[1].mask == 13)
+
+    RS.mark_dead(1)
+    assert(env.props[1].dashing_until == "0")
+    assert(env.velocities[1].x == 0 and env.velocities[1].y == 0)
+    assert(env.sensors[1] == true, "mark_dead must set entity as sensor")
+    assert(env.collision_filters[1].layer == 2 and env.collision_filters[1].mask == 0,
+        "mark_dead must clear collision mask after cancel_dash")
+
+    -- 2. Chamadas tardias de end_dash / stop_on_wall / begin_dash em entidade morta não reativam colisão
+    DS.end_dash(1)
+    assert(env.sensors[1] == true)
+    assert(env.collision_filters[1].mask == 0, "end_dash on dead entity must not restore default_mask")
+
+    DS.stop_on_wall(1)
+    assert(env.sensors[1] == true)
+    assert(env.collision_filters[1].mask == 0, "stop_on_wall on dead entity must not restore default_mask")
+
+    assert(DS.begin_dash(1, 12, 6, 4.0, 0.0) == false, "begin_dash on dead entity must return false")
+    assert(env.sensors[1] == true)
+    assert(env.collision_filters[1].mask == 0, "begin_dash on dead entity must keep collision mask 0")
+
+    -- 3. mark_alive restaura sensor=false e default_mask=15
+    RS.mark_alive(1)
+    assert(env.sensors[1] == false, "mark_alive must restore sensor=false")
+    assert(env.collision_filters[1].layer == 2 and env.collision_filters[1].mask == 15,
+        "mark_alive must restore default collision mask 15")
+
+    -- 4. revive_player automático após 300 ticks também restaura colisão normal
+    RS.process_tick(20)
+    RS.mark_dead(1)
+    assert(env.sensors[1] == true and env.collision_filters[1].mask == 0)
+    RS.process_tick(320)
+    assert(RS.is_dead(1) == false)
+    assert(env.sensors[1] == false, "revive_player must restore sensor=false")
+    assert(env.collision_filters[1].layer == 2 and env.collision_filters[1].mask == 15,
+        "revive_player must restore default collision mask 15")
 end)
 
 print(string.format("\n>>> Phase 2: All %d CharacterFactory & RespawnSystem unit tests passed! <<<", passed))
