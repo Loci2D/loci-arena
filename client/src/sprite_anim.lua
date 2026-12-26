@@ -570,9 +570,11 @@ function SpriteAnim.load_character(char_name)
             sequences = {},
             state_durations = {},
             cancelable_skills = {},
+            allowed_directions = nil,
             asset_scale = 1.0,
             fps = DEFAULT_FPS
-        }
+        },
+        allowed_directions_set = nil
     }
 
     if path_type == "folder" then
@@ -622,6 +624,20 @@ function SpriteAnim.load_character(char_name)
                     if custom_map.fps then
                         sprite_set.anim_map.fps = custom_map.fps
                     end
+                    if type(custom_map.allowed_directions) == "table" and #custom_map.allowed_directions > 0 then
+                        local allowed_list = {}
+                        local allowed_set = {}
+                        for _, d in ipairs(custom_map.allowed_directions) do
+                            if DIR_TO_INDEX[d] and not allowed_set[d] then
+                                table.insert(allowed_list, d)
+                                allowed_set[d] = true
+                            end
+                        end
+                        if #allowed_list > 0 then
+                            sprite_set.anim_map.allowed_directions = allowed_list
+                            sprite_set.allowed_directions_set = allowed_set
+                        end
+                    end
                     break
                 end
             end
@@ -643,10 +659,43 @@ function SpriteAnim.load_character(char_name)
         end
 
         if parsed_states and next(parsed_states) ~= nil then
+            -- Se o personagem restringir direções (ex: protótipo 2-way south-east/south-west),
+            -- descarta as demais direções para garantir que não sejam carregadas nem usadas como fallback.
+            local allowed_set = sprite_set.allowed_directions_set
+            if allowed_set then
+                for _, state_data in pairs(parsed_states) do
+                    if state_data.rotations then
+                        for dir in pairs(state_data.rotations) do
+                            if not allowed_set[dir] then
+                                state_data.rotations[dir] = nil
+                            end
+                        end
+                    end
+                    if state_data.animations then
+                        local has_any = false
+                        for _, dir_dict in pairs(state_data.animations) do
+                            for dir in pairs(dir_dict) do
+                                if not allowed_set[dir] then
+                                    dir_dict[dir] = nil
+                                elseif #dir_dict[dir] > 0 then
+                                    has_any = true
+                                end
+                            end
+                        end
+                        state_data.has_frames = has_any
+                    end
+                end
+            end
+
             sprite_set.states = parsed_states
             sprite_set.has_animations = true
             sprite_set.has_rotations = true
-            print(string.format("[Client] Loaded animated 8-direction sprite set for '%s' from %s/", safe_name, resolved_path))
+            if allowed_set then
+                print(string.format("[Client] Loaded restricted sprite set (%s) for '%s' from %s/",
+                    table.concat(sprite_set.anim_map.allowed_directions, ", "), safe_name, resolved_path))
+            else
+                print(string.format("[Client] Loaded animated 8-direction sprite set for '%s' from %s/", safe_name, resolved_path))
+            end
         end
     elseif path_type == "single" then
         sprite_set.single_image_path = resolved_path
@@ -673,6 +722,46 @@ function SpriteAnim.load_character(char_name)
     local valid = sprite_set.has_animations or (sprite_set.single_image_path ~= nil)
     loaded_characters[key] = valid and sprite_set or false
     return valid and sprite_set or nil
+end
+
+local RIGHT_DIR_PREFERENCE = { "south-east", "east", "north-east" }
+local LEFT_DIR_PREFERENCE = { "south-west", "west", "north-west" }
+
+local function map_allowed_direction(sprite_set, dir, facing)
+    local allowed_set = sprite_set and sprite_set.allowed_directions_set
+    if not allowed_set then
+        return dir or "south"
+    end
+
+    local d = dir or "south"
+    if allowed_set[d] then
+        return d
+    end
+
+    local prefs = nil
+    if d == "east" or d == "north-east" or d == "south-east" then
+        prefs = RIGHT_DIR_PREFERENCE
+    elseif d == "west" or d == "north-west" or d == "south-west" then
+        prefs = LEFT_DIR_PREFERENCE
+    else
+        -- Direções puramente verticais (north/south): mantém o último lado horizontal
+        prefs = (facing == -1) and LEFT_DIR_PREFERENCE or RIGHT_DIR_PREFERENCE
+    end
+
+    for _, cand in ipairs(prefs) do
+        if allowed_set[cand] then
+            return cand
+        end
+    end
+
+    local fallbacks = DIRECTION_FALLBACKS[d] or {}
+    for _, cand in ipairs(fallbacks) do
+        if allowed_set[cand] then
+            return cand
+        end
+    end
+
+    return sprite_set.anim_map.allowed_directions[1] or d
 end
 
 local function find_state_entry(sprite_set, state_name)
@@ -741,7 +830,7 @@ end
 -- 5. Rotação estática de "idle" / "Rotacao"
 -- 6. Sprite padrão / imagem única do personagem
 -- 7. nil (cairá para placeholder em main.lua)
-local function resolve_frame_image(sprite_set, state_name, direction, frame_idx)
+local function resolve_frame_image(sprite_set, state_name, direction, frame_idx, facing)
     if not sprite_set then return nil, 0, 0, false, 0, 0 end
 
     -- Fallback se for personagem de imagem única
@@ -755,7 +844,7 @@ local function resolve_frame_image(sprite_set, state_name, direction, frame_idx)
         return nil, 0, 0, false, 0, 0
     end
 
-    local dir = direction or "south"
+    local dir = map_allowed_direction(sprite_set, direction, facing)
     local f_idx = frame_idx or 1
 
     -- Tentar encontrar o estado solicitado
@@ -1043,11 +1132,13 @@ function SpriteAnim.set_dead(entity_id, is_dead, char_name)
 end
 
 -- Retorna a quantidade total de frames para um determinado estado e direção
-local function get_state_frame_count(sprite_set, state_name, direction)
+local function get_state_frame_count(sprite_set, state_name, direction, facing)
     if not sprite_set or not sprite_set.has_animations then return 1 end
 
     local state = find_state_entry(sprite_set, state_name)
     if not state or not state.animations then return 9 end
+
+    direction = map_allowed_direction(sprite_set, direction, facing)
 
     local sequences = sprite_set.anim_map and sprite_set.anim_map.sequences
     local seq = sequences and sequences[state.name]
@@ -1107,7 +1198,7 @@ function SpriteAnim.update(dt, entity_id, data)
 
     if state.is_dead then
         local death_state_name = (sprite_set and sprite_set.anim_map.states.death) or "morte"
-        local total_frames = get_state_frame_count(sprite_set, death_state_name, state.direction)
+        local total_frames = get_state_frame_count(sprite_set, death_state_name, state.direction, state.facing)
 
         if not state.death_finished then
             state.timer = state.timer + dt
@@ -1139,7 +1230,7 @@ function SpriteAnim.update(dt, entity_id, data)
             state.frame_index = 1
             state.timer = 0
         else
-            local total_frames = get_state_frame_count(sprite_set, state.current_action, state.direction)
+            local total_frames = get_state_frame_count(sprite_set, state.current_action, state.direction, state.facing)
             local cur_frame_dur = frame_duration
             local state_durations = sprite_set and sprite_set.anim_map and sprite_set.anim_map.state_durations
             local custom_dur = state_durations and (state_durations[state.current_action] or state_durations[state.current_state])
@@ -1180,7 +1271,7 @@ function SpriteAnim.update(dt, entity_id, data)
             state.timer = 0
         end
 
-        local total_frames = get_state_frame_count(sprite_set, mapped_target, state.direction)
+        local total_frames = get_state_frame_count(sprite_set, mapped_target, state.direction, state.facing)
         state.timer = state.timer + dt
         while state.timer >= frame_duration do
             state.timer = state.timer - frame_duration
@@ -1264,7 +1355,8 @@ function SpriteAnim.get_frame(arg1, arg2, arg3, arg4)
         active_frame = active_frame or 1
     end
 
-    local img, w, h, has_8way, foot_y, visual_h = resolve_frame_image(sprite_set, active_state, active_dir, active_frame)
+    local facing = (type(arg1) == "table" and arg1.facing) or (ent_state and ent_state.facing) or 1
+    local img, w, h, has_8way, foot_y, visual_h = resolve_frame_image(sprite_set, active_state, active_dir, active_frame, facing)
     if not img then
         return nil, SPRITE_BASE_SIZE / 2, SPRITE_BASE_SIZE, false, SPRITE_BASE_SIZE
     end

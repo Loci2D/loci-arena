@@ -37,6 +37,9 @@ return {
     state_durations = {
         aliado_morre = 3.0,
     },
+    -- Prova de conceito 2 direções (estilo Vampire Survivors):
+    -- mantém apenas south-east (direita) e south-west (esquerda).
+    allowed_directions = { "south-east", "south-west" },
     asset_scale = 1.0,
     fps = 11,
 }
