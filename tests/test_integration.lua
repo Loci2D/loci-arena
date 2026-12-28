@@ -20,8 +20,8 @@ end
 
 socket.udp = function()
     return {
-        settimeout = function() end,
-        setpeername = function() end,
+        settimeout = function() return 1 end,
+        setpeername = function() return 1 end,
         send = function(_, data)
             table.insert(sent_udp_packets, data)
             return #data
@@ -141,25 +141,58 @@ local entity_mod = require("loci.entity")
 
 -- Initialize client hooks (uses stubbed socket.udp, no real network I/O)
 love.load()
+loci.netcode.auto_export_csv_on_quit = false
 
--- Populate real SDK entity state
+local function confirm_test_session(entity_id)
+    local cand = loci._candidate
+    if not cand or not cand.codec then return end
+    loci._dispatch_raw_packet(cand.codec.encode("loci2d.ServerPacket", {
+        sequence_id = cand.pending,
+        room_id = 1,
+        session_epoch = 1,
+        response = {
+            sequence_id = cand.pending,
+            status = "joined",
+            session_token = "test-token",
+            room_id = 1,
+            session_epoch = 1,
+            entity_id = entity_id or 42,
+        }
+    }), cand.udp)
+end
+
+-- Populate real SDK session & entity state (SDK v0.7.0 exige handshake confirmado)
 loci._mock_time = 100.0
+confirm_test_session(42)
+loci._handle_world_state({
+    tick = 100,
+    timestamp = 3333,
+    match_state = 0,
+    entities = {
+        {
+            id = 42,
+            name = "Player_1001",
+            position = { x_bits = 0, y_bits = 0 },
+            velocity = { x_bits = 0, y_bits = 0 },
+            properties = {
+                { key = "move_speed", value = "3.0" },
+                { key = "character_name", value = "arya" },
+                { key = "stunned_until", value = "0" },
+                { key = "paralyzed_until", value = "0" },
+                { key = "dashing_until", value = "0" },
+            },
+        },
+    },
+})
 loci._last_state_received_time = 100.0
 loci._last_packet_received_time = 100.0
 loci._last_state_tick = 100
 loci.server_tick_rate = 30.0
-loci.my_entity_id = 42
-
-local my_ent = entity_mod.new_entity(42, "Player_1001") -- SDK stores EntityState.name in ent.blueprint
-my_ent.properties = {
-    entity_type = "player",
-    move_speed = 3.0,
-    character_name = "arya",
-    stunned_until = 0,
-    paralyzed_until = 0,
-    dashing_until = 0
-}
-loci.entities = { [42] = my_ent }
+local my_ent = loci.entities[42]
+assert(my_ent, "initial snapshot must materialize entity 42")
+my_ent.properties.stunned_until = 0
+my_ent.properties.paralyzed_until = 0
+my_ent.properties.dashing_until = 0
 loci._entities_list_cache = nil
 
 print("[Test 1] Testing Connection UX Callbacks (on_connection_lost & on_reconnected)...")
@@ -197,10 +230,12 @@ keys_down = { d = true }
 loci._mock_time = 100.10
 _G.love.timer._time = 100.10
 loci._last_state_received_time = 100.10
+if loci._active then loci._active.committed = 100.10; loci._active.watchdog = 104.10 end
 love.update(0.016)
 loci._mock_time = 100.35
 _G.love.timer._time = 100.35
 loci._last_state_received_time = 100.35
+if loci._active then loci._active.committed = 100.35; loci._active.watchdog = 104.35 end
 love.update(0.25)
 assert(my_ent.x == 498.0, string.format("my_ent.x should clamp to 498.0, got: %f", my_ent.x))
 assert(my_ent.vx == 0, "outward vx must zero on wall contact")
@@ -212,10 +247,12 @@ keys_down = { a = true, w = true }
 loci._mock_time = 100.40
 _G.love.timer._time = 100.40
 loci._last_state_received_time = 100.40
+if loci._active then loci._active.committed = 100.40; loci._active.watchdog = 104.40 end
 love.update(0.016)
 loci._mock_time = 100.65
 _G.love.timer._time = 100.65
 loci._last_state_received_time = 100.65
+if loci._active then loci._active.committed = 100.65; loci._active.watchdog = 104.65 end
 love.update(0.25)
 assert(my_ent.x == -498.0, string.format("my_ent.x should clamp to -498.0, got: %f", my_ent.x))
 assert(my_ent.y == -498.0, string.format("my_ent.y should clamp to -498.0, got: %f", my_ent.y))
@@ -611,6 +648,7 @@ loci.disconnect = function(reason)
 end
 love.quit()
 loci.export_network_stats_csv = orig_export
+loci.netcode.auto_export_csv_on_quit = false
 assert(quit_called == true, "love.quit() must invoke loci.quit()")
 assert(csv_exported == true, "loci.quit() must trigger export_network_stats_csv when auto_export_csv_on_quit=true")
 assert(disconnect_called == true, "love.quit() must invoke loci.disconnect()")
@@ -785,6 +823,34 @@ AudioSystem.play_bgm("arena")
 assert(count_playing_bgm() == 1, "BGM must be playing before love.quit()")
 love.quit()
 assert(count_playing_bgm() == 0 and AudioSystem.get_current_bgm() == nil, "love.quit() must stop the BGM")
+-- SDK v0.7.0 encerra a sessão em love.quit(); restaura conexão mock para os testes seguintes.
+do
+    local saved_ent = my_ent
+    loci.connect("127.0.0.1", 8080, "Player_1001", "client/loci2d/lib/")
+    confirm_test_session(42)
+    loci._handle_world_state({
+        tick = 100,
+        timestamp = 3333,
+        match_state = 0,
+        entities = {
+            {
+                id = 42,
+                name = "Player_1001",
+                position = { x_bits = 0, y_bits = 0 },
+                velocity = { x_bits = 0, y_bits = 0 },
+            },
+        },
+    })
+    loci.entities[42] = saved_ent
+    loci._entities_list_cache = nil
+    loci._last_state_tick = 100
+    loci._last_state_received_time = 200.0
+    loci._mock_time = 200.0
+    if loci._active then
+        loci._active.committed = 200.0
+        loci._active.watchdog = 204.0
+    end
+end
 
 -- Arquivo de BGM ausente: não quebra, não gera placeholder/beep
 install_audio_mock()
@@ -1091,10 +1157,12 @@ keys_down = { d = true }
 loci._mock_time = 110.0
 _G.love.timer._time = 110.0
 loci._last_state_received_time = 110.0
+if loci._active then loci._active.committed = 110.0; loci._active.watchdog = 114.0 end
 love.update(0.016)
 loci._mock_time = 110.116
 _G.love.timer._time = 110.116
 loci._last_state_received_time = 110.116
+if loci._active then loci._active.committed = 110.116; loci._active.watchdog = 114.116 end
 love.update(0.100) -- 2.0 * 0.5 * 30 Hz * 0.1s = 3.0 units
 assert(math.abs(my_ent.x - 3.0) < 0.05, string.format("Slowed local prediction expected ~3.0, got %.4f", my_ent.x))
 keys_down = {}
@@ -1374,12 +1442,15 @@ print("  -> Passed: Scaled action aiming via loci.send_action_scaled verified.")
 print("[Test 17] Testing Auto-Aim on PC Keyboard (J/K/L), Ground AoE Distance, Allies & Mobile Quick-Tap...")
 local orig_send_action_t17 = loci.send_action
 local orig_send_scaled_t17 = loci.send_action_scaled
+local orig_send_move_t17 = loci.send_move
 local orig_get_my_t17 = loci.get_my_entity
 local orig_get_entities_t17 = loci.get_entities
 local orig_isDown_t17 = love.keyboard.isDown
 
 local t17_actions = {}
 local t17_scaled = {}
+loci.send_move(0, 0)
+loci.send_move = function() end
 loci.send_action = function(slot, dx, dy)
     table.insert(t17_actions, { slot = slot, dx = dx, dy = dy })
 end
@@ -1510,6 +1581,7 @@ assert(math.abs(t17_actions[5].dx - 0) < 1e-4 and math.abs(t17_actions[5].dy - (
 
 loci.send_action = orig_send_action_t17
 loci.send_action_scaled = orig_send_scaled_t17
+loci.send_move = orig_send_move_t17
 loci.get_my_entity = orig_get_my_t17
 loci.get_entities = orig_get_entities_t17
 love.keyboard.isDown = orig_isDown_t17

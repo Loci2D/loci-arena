@@ -682,9 +682,9 @@ local function create_client_harness(map_name)
     local keys_down = {}
     local mock_time = 100.0
     local dummy_sock = {
-        settimeout = function() end,
-        setsockname = function() end,
-        setpeername = function() end,
+        settimeout = function() return 1 end,
+        setsockname = function() return 1 end,
+        setpeername = function() return 1 end,
         send = function(_, data) table.insert(sent_packets, data); return #data end,
         receive = function()
             if #recv_queue > 0 then
@@ -793,6 +793,27 @@ local function create_client_harness(map_name)
     loci._player_name = "LocalHero"
     loci._mock_time = mock_time
 
+    -- SDK v0.7.0 exige confirmação joined antes de aceitar WorldState.
+    local function confirm_join(entity_id)
+        local cand = loci._candidate
+        if not cand or not cand.codec then return end
+        local resp = cand.codec.encode("loci2d.ServerPacket", {
+            sequence_id = cand.pending,
+            room_id = 1,
+            session_epoch = 1,
+            response = {
+                sequence_id = cand.pending,
+                status = "joined",
+                session_token = "test-token",
+                room_id = 1,
+                session_epoch = 1,
+                entity_id = entity_id or 1,
+            }
+        })
+        loci._dispatch_raw_packet(resp, cand.udp)
+    end
+    confirm_join(1)
+
     local function get_pb()
         if ok_schema and schema_mod and schema_mod.get_pb then
             return schema_mod.get_pb()
@@ -841,6 +862,8 @@ local function create_client_harness(map_name)
         assert(pb, "pb must be loaded")
         local bytes = pb.encode("loci2d.ServerPacket", {
             sequence_id = tick,
+            room_id = 1,
+            session_epoch = 1,
             world_state = build_world_state(tick, ts_ms, ents)
         })
         assert(bytes, "failed to encode loci2d.ServerPacket")
@@ -1290,8 +1313,15 @@ do
     })
     c2.keys_down["d"] = true
     local me2 = c2.loci.get_my_entity()
-    for _ = 1, 35 do
+    for step_idx = 1, 35 do
         c2.advance_time(1 / 60)
+        -- SDK v0.7.0 suspende em STATE_STALLED após 500 ms sem snapshot; simula tick intermediário.
+        if step_idx == 20 then
+            c2.push_snapshot(2, 433, {
+                { id = 1, name = "LocalHero", x = me2.x, y = me2.y, vx = me2.vx or 0, vy = me2.vy or 0, props = { move_speed = "2.2" } },
+                { id = 2, name = "EnemyHero", x = 10.0, y = 0.0, vx = 0, vy = 0, props = { move_speed = "2.2" } }
+            })
+        end
         love.update(1 / 60)
         local dist = math.sqrt((me2.x - 10.0)^2 + (me2.y - 0.0)^2)
         assert(dist >= 6.49, string.format("Client slide prediction penetrated: dist=%.4f", dist))

@@ -154,4 +154,22 @@ end
     assert(loci.sent_moves[1].dx == 1 and loci.sent_moves[1].dy == 0)
 end
 
+-- 6. SDK v0.7.0 get_input_revision() change triggers immediate resync
+do
+    local sent_moves = {}
+    local rev = {}
+    local fake_loci = {
+        netcode = { intent_keepalive_interval = 0.1 },
+        get_input_revision = function() return rev end,
+        send_move = function(dx, dy) table.insert(sent_moves, { dx = dx, dy = dy }) end,
+    }
+    local ms = MovementSync.new()
+    local ent = { properties = { is_dead = "false" } }
+    assert(ms:step(ent, 1, 0, 10, 1.0, fake_loci) == true, "initial step sends move")
+    assert(ms:step(ent, 1, 0, 11, 1.02, fake_loci) == false, "unchanged revision skips duplicate send")
+    rev = {} -- opaque new revision (e.g. silent recovery inside one update)
+    assert(ms:step(ent, 1, 0, 12, 1.04, fake_loci) == true, "new input revision forces resync")
+    assert(#sent_moves == 2, "expected 2 moves sent, got " .. tostring(#sent_moves))
+end
+
 print("All loci-arena MovementSync unit tests passed!")
