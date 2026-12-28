@@ -57,7 +57,14 @@ ARCH_TYPE="$(uname -m)"
 
 case "$OS_TYPE" in
     linux*)
-        PATTERN="loci2d-linux-x86_64"
+        case "$ARCH_TYPE" in
+            aarch64|arm64)
+                PATTERN="loci2d-linux-arm64"
+                ;;
+            *)
+                PATTERN="loci2d-linux-x86_64"
+                ;;
+        esac
         ;;
     darwin*)
         PATTERN="loci2d-macos-arm64"

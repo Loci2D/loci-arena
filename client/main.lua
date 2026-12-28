@@ -52,7 +52,8 @@ virtual_joystick.set_push(push)
 -- Connection config
 local SERVER_IP = os.getenv("LOCI_SERVER_IP") or "127.0.0.1"
 local SERVER_PORT = tonumber(os.getenv("LOCI_SERVER_PORT")) or 8080
-local CONNECT_TIMEOUT_SEC = 6.0
+local ACCESS_TOKEN = os.getenv("LOCI_ACCESS_TOKEN")
+local CONNECT_TIMEOUT_SEC = 10.0
 
 -- UI & State variables
 local client_state = "in_game" -- "connect_screen" | "connecting" | "in_game"
@@ -772,6 +773,34 @@ local function update_viewport_layout(win_w, win_h)
     ConnectScreen.set_viewport(GAME_WIDTH, GAME_HEIGHT, safe_insets)
 end
 
+local function call_sdk_connect(ip, port, player_name, resume_token)
+    local lib_paths = { "loci2d/lib/", "client/loci2d/lib/" }
+    local use_invite = ACCESS_TOKEN and ACCESS_TOKEN ~= ""
+    for _, lib_path in ipairs(lib_paths) do
+        local ok
+        if resume_token and resume_token ~= "" and loci.resume then
+            if use_invite and loci.connect_with then
+                ok = loci.connect_with({
+                    host = ip, port = port, player_name = player_name,
+                    session_token = resume_token, access_token = ACCESS_TOKEN,
+                    lib_path = lib_path,
+                })
+            else
+                ok = loci.resume(ip, port, player_name, resume_token, lib_path)
+            end
+        elseif use_invite and loci.connect_with then
+            ok = loci.connect_with({
+                host = ip, port = port, player_name = player_name,
+                access_token = ACCESS_TOKEN, lib_path = lib_path,
+            })
+        else
+            ok = loci.connect(ip, port, player_name, lib_path)
+        end
+        if ok then return true end
+    end
+    return false
+end
+
 local function start_network_connection(ip, port, player_name, resume_token, use_ui_flow)
     current_server_ip = ip
     current_server_port = tonumber(port) or 8080
@@ -782,18 +811,7 @@ local function start_network_connection(ip, port, player_name, resume_token, use
 
     print(string.format("[Client] Connecting to %s:%d as '%s'...", current_server_ip, current_server_port, current_player_name))
 
-    local ok_connect
-    if resume_token and resume_token ~= "" and loci.resume then
-        ok_connect = loci.resume(current_server_ip, current_server_port, current_player_name, resume_token, "loci2d/lib/")
-        if not ok_connect then
-            ok_connect = loci.resume(current_server_ip, current_server_port, current_player_name, resume_token, "client/loci2d/lib/")
-        end
-    else
-        ok_connect = loci.connect(current_server_ip, current_server_port, current_player_name, "loci2d/lib/")
-        if not ok_connect then
-            ok_connect = loci.connect(current_server_ip, current_server_port, current_player_name, "client/loci2d/lib/")
-        end
-    end
+    local ok_connect = call_sdk_connect(current_server_ip, current_server_port, current_player_name, resume_token)
 
     if not ok_connect then
         connection_status = "Connection error"
@@ -819,6 +837,11 @@ local function start_network_connection(ip, port, player_name, resume_token, use
 end
 
 local function return_to_connect_screen(status_msg, is_error)
+    if loci.netcode and loci.netcode.auto_export_csv_on_quit
+        and loci.network_stats and (loci.network_stats.csv_count or 0) > 0
+        and loci.export_network_stats_csv then
+        loci.export_network_stats_csv()
+    end
     if loci.disconnect then
         loci.disconnect("Returned to connect screen")
     end
@@ -962,9 +985,8 @@ function love.load(arg)
 
     if loci.netcode then
         loci.netcode.default_move_speed = 2.0
-        if os.getenv("LOCI_AUTO_EXPORT_CSV") == "1" then
-            loci.netcode.auto_export_csv_on_quit = true
-        end
+        loci.netcode.adaptive_interpolation = (os.getenv("LOCI_ADAPTIVE_INTERP") ~= "0")
+        loci.netcode.auto_export_csv_on_quit = (os.getenv("LOCI_AUTO_EXPORT_CSV") ~= "0")
     end
 
     -- Inicializar placeholders padronizados de 32x32px
@@ -1229,10 +1251,29 @@ function love.load(arg)
         rejection_timer = 2.5
     end
 
-    loci.on_connection_lost = function(reason)
-        print("[Client] Conexão instável ou perdida: " .. tostring(reason))
+    loci.on_connection_failed = function(code, reason, ctx)
+        local detail = tostring(reason or code or "connection failed")
+        print(string.format("[Client] Falha na conexão (%s): %s", tostring(code or "unknown"), detail))
+        movement_sync:on_connection_lost()
+        if code == "join_rejected" or code == "incompatible_server" or code == "server_disconnect" then
+            SessionStore.clear_session_token()
+            last_saved_session_token = nil
+        end
+        if ctx and ctx.session_retained then
+            return
+        end
+        return_to_connect_screen("Falha: " .. detail, true)
+    end
+
+    loci.on_connection_lost = function(reason, ctx)
+        local retrying = (ctx == nil) or (ctx.retrying ~= false)
+        print("[Client] Conexão instável ou perdida: " .. tostring(reason) .. " (retrying=" .. tostring(retrying) .. ")")
         is_connection_lost = true
-        connection_status = "Reconnecting (" .. tostring(reason or "timeout") .. ")..."
+        if retrying then
+            connection_status = "Reconnecting (" .. tostring(reason or "timeout") .. ")..."
+        else
+            connection_status = "Disconnected (" .. tostring(reason or "timeout") .. ")"
+        end
         movement_sync:on_connection_lost()
     end
 
@@ -1853,7 +1894,7 @@ function love.focus(focused)
             loci.send_move(0, 0)
         end
     elseif client_state == "in_game" and is_connection_lost and loci.resume then
-        loci.resume(current_server_ip, current_server_port, current_player_name)
+        call_sdk_connect(current_server_ip, current_server_port, current_player_name, last_saved_session_token)
     end
 end
 
@@ -3014,7 +3055,7 @@ end
 
 function draw_debug(sw, sh)
     local box_w = 275
-    local box_h = 258
+    local box_h = 276
     local box_x = sw - (box_w + 10) - safe_insets.right
     local box_y = 10 + safe_insets.top
     love.graphics.setColor(0, 0, 0, 0.80)
@@ -3027,18 +3068,21 @@ function draw_debug(sw, sh)
     local me = loci.get_my_entity()
 
     -- Métricas de Telemetria do SDK (Zero-GC, Card #70)
+    local net_stats = (loci.get_network_stats and loci.get_network_stats()) or nil
+    local rtt_available = (not net_stats) or (net_stats.rtt_available ~= false)
     local ping = (loci.get_ping and loci.get_ping()) or 0
     local jitter = (loci.get_jitter and loci.get_jitter()) or 0
     local loss = (loci.get_packet_loss and loci.get_packet_loss()) or 0
     local measured_hz = (loci.get_tick_hz and loci.get_tick_hz()) or 0
     local tick_hz = (measured_hz > 0 and measured_hz) or (loci.get_server_tick_rate and loci.get_server_tick_rate()) or 30
+    local interp_delay = net_stats and tonumber(net_stats.interpolation_delay) or nil
 
     local lx = box_x + 10
     local cur_y = box_y + 10
 
     love.graphics.setColor(0.4, 1.0, 0.5, 1)
     love.graphics.print(string.format("FPS: %d", love.timer.getFPS()), lx, cur_y); cur_y = cur_y + 18
-    love.graphics.print(string.format("Sequence: %d", loci._sequence_id or 0), lx, cur_y); cur_y = cur_y + 18
+    love.graphics.print(string.format("Sequence: %s", tostring(loci._sequence_id or 0)), lx, cur_y); cur_y = cur_y + 18
     love.graphics.print(string.format("Entities: %d", ent_count), lx, cur_y); cur_y = cur_y + 18
     if me then
         love.graphics.print(string.format("Pos: (%.1f, %.1f)", me.x, me.y), lx, cur_y); cur_y = cur_y + 18
@@ -3048,10 +3092,18 @@ function draw_debug(sw, sh)
     -- Seção de Telemetria de Rede (RFC 3550 & ADR 0002)
     cur_y = cur_y + 4
     love.graphics.setColor(0.3, 0.85, 1.0, 1)
-    love.graphics.print(string.format("Ping: %d ms", math.floor(ping + 0.5)), lx, cur_y); cur_y = cur_y + 18
-    love.graphics.print(string.format("Jitter: %.1f ms", jitter), lx, cur_y); cur_y = cur_y + 18
+    if rtt_available then
+        love.graphics.print(string.format("Ping: %d ms", math.floor(ping + 0.5)), lx, cur_y); cur_y = cur_y + 18
+        love.graphics.print(string.format("Jitter: %.1f ms", jitter), lx, cur_y); cur_y = cur_y + 18
+    else
+        love.graphics.print("Ping: --", lx, cur_y); cur_y = cur_y + 18
+        love.graphics.print("Jitter: --", lx, cur_y); cur_y = cur_y + 18
+    end
     love.graphics.print(string.format("Loss: %.1f%%", loss), lx, cur_y); cur_y = cur_y + 18
     love.graphics.print(string.format("Tick Rate: %.1f Hz", tick_hz), lx, cur_y); cur_y = cur_y + 18
+    if interp_delay then
+        love.graphics.print(string.format("Interp: %d ms", math.floor(interp_delay * 1000 + 0.5)), lx, cur_y); cur_y = cur_y + 18
+    end
 
     -- Atalhos de Diagnóstico
     cur_y = cur_y + 4
