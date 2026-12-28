@@ -9,7 +9,7 @@
 Para alinhar o alcance percebido das habilidades ao tamanho visual dos personagens, foram comparadas as constantes físicas do servidor (`PLAYER_COLLIDER_RADIUS = 2.0`), a escala visual do cliente (`VISUAL_SCALE = 8`, `SPRITE_BASE_SIZE = 32`, `SPRITE_SCALE = 2`) e a geometria de detecção das skills:
 
 1. **Proporção física vs. visual**: `2.0u` de raio no servidor equivalem a `16px` de raio (`32px` de diâmetro), enquanto o sprite renderizado com `SPRITE_SCALE = 2` tem `64px` de altura base (`8.0u`) — ou seja, altura visual 2× maior que o diâmetro do colisor circular.
-2. **Relação entre pivôs**: no servidor, `(ent.x, ent.y)` representa o centro do colisor circular no plano do chão (onde o cliente ancora a sombra de time e os pés do sprite), enquanto elementos aéreos (VFX procedurais, indicador de mira e HUD acima da cabeça) usam deslocamento vertical relativo à altura do sprite.
+2. **Relação entre pivôs**: no servidor, `(ent.x, ent.y)` representa o centro do colisor circular no plano do chão (onde o cliente ancora a sombra de time e os pés do sprite), enquanto elementos aéreos (VFX de projéteis e HUD acima da cabeça) usam deslocamento vertical relativo à altura do sprite.
 
 ---
 
@@ -35,10 +35,10 @@ Mantemos o colisor físico travado à engine `loci2d` (`MapBounds::default_arena
 
 1. **Pivô do Chão / Colisor `(x, y)`**:
    - Origem e destino de todas as skills e colisões no servidor (`Loci.get_entity_position`).
+   - Origem do indicador de mira em `client/main.lua` e da onda de `fury_reward`.
    - Âncora da sombra de time (`draw_team_shadow`) e dos pés do sprite (`oy = foot_y`).
 2. **Pivô Visual do Tronco `(x, y - 32px)` (`-4.0u`)**:
-   - Usado como referência vertical para VFX procedurais no ar (`draw_procedural_skill_fx`), indicador de mira em `client/main.lua` e cálculo de offset da HUD acima da cabeça.
-   - *Observação:* caso no futuro se deseje projetar o indicador de mira diretamente no plano do chão `(x, y)`, o ajuste deve ser feito em uma demanda dedicada mantendo alinhamento com `SkillRanges`.
+   - Usado como referência vertical para VFX procedurais no ar (`draw_procedural_skill_fx`) e cálculo de offset da HUD acima da cabeça.
 
 ---
 
@@ -49,8 +49,39 @@ Todas as skills são definidas diretamente em unidades do mundo nos arquivos `se
 | Skill | `range` | `aoe_radius` | Amostragem / Impacto no Servidor | Alcance Efetivo Frontal | Proporção (vs. `8.0u`) |
 | :--- | :---: | :---: | :--- | :---: | :---: |
 | `slash` | `16.0u` (`128px`) | `7.0u` (`56px`) | `0.25*r` (`4.0u`) e `0.5*r` (`8.0u`) | `15.0u` (`120px`) | `1.88×` |
-| `fury_reward` | `24.0u` (`192px`) | `9.0u` (`72px`) | `0.2*r` (`4.8u`) e `0.5*r` (`12.0u`) | `21.0u` (`168px`) | `2.63×` |
+| `fury_reward` | `24.0u` (`192px`) | `9.0u` (`72px`) | Contato do colisor com o setor de semi-ângulo `60°`, inclusive nas pontas | `24.0u` (`192px`) + arco de `120°` | `3.00×` |
 | `whirlwind_dash` | `40.0u` (`320px`) | `10.0u` (`80px`) | Varredura `d = 0..40.0u` (`6` ticks) | `50.0u` (`400px`) | `5.00×` (dash) |
 | `blade_throw` | `56.0u` (`448px`) | `8.0u` (`64px`) | Projétil raio `1.5u` de `d = 2.0..56.0u` | `64.0u` (`512px`) | `7.00×` (projétil) |
 | `fireball` | `64.0u` (`512px`) | `9.0u` (`72px`) | Explosão centrada em `0.7*r` (`44.8u`) | `53.8u` (`430.4px`) | `5.60×` (centro) |
 | `shield` | — | — | Auto-buff (`1000` escudo, `150` ticks) | — | — |
+
+---
+
+## 4. Normalização de Arte (`asset_scale`) e Tamanho Configurável por Personagem
+
+> **Referência:** Card [#129 (`bOe4lKey`)](https://trello.com/c/bOe4lKey) · Issue #114.
+
+Para suportar sprites exportados em canvas diferentes (ex.: Arya `44×40` com ~`30.8px` de altura visível vs. demais heróis `48×48` com ~`43.9–46.0px`) sem alterar hitboxes, e permitir arquétipos de gameplay com tamanhos distintos (ex.: Warrior/Tank `+20%`), a escala é separada em duas camadas:
+
+| Camada | Campo | Onde vive | Default | Papel |
+| :--- | :--- | :--- | :---: | :--- |
+| **Normalização de arte** | `asset_scale` | `client/assets/sprites/<heroi>/anim_map.lua` | `1.0` | Equaliza a altura visível do spritesheet para o padrão da Arya (`1.0`). Não afeta física nem hitboxes. |
+| **Escala visual de gameplay** | `size_scale` | `server/scripts/default_arena/data/characters/*.lua` (`attributes`) | `1.0` | Multiplicador autoritativo de tamanho na arena (ex.: `1.2` no `warrior.lua`). |
+| **Colisor físico (paredes/AoE)** | `collider_radius` | `server/scripts/default_arena/data/characters/*.lua` (`attributes`) | `2.0u` | Aplicado via `Loci.Commands.set_collider_radius` na engine `loci2d` e usado em `ArenaBounds` / `ArenaMap`. |
+| **Bodyblock jogador × jogador** | `body_radius` | `server/scripts/default_arena/data/characters/*.lua` (`attributes`) | `3.25u` | Distância mínima centro-a-centro = `body_radius_a + body_radius_b` (`6.5u` padrão; `7.15u` Arya × Warrior; `7.8u` Warrior × Warrior). |
+
+### Fórmulas no Cliente (`client/src/entity_scale.lua` + `client/main.lua`)
+
+- **Sprite:** `draw_scale = SPRITE_SCALE * asset_scale * size_scale` (para placeholders `32×32`, usa `SPRITE_SCALE * size_scale`).
+- **Sombra de time:** `shadow_radius_x = body_radius * VISUAL_SCALE`, `shadow_radius_y = shadow_radius_x * (4.5 / 13)`.
+- **Barra de HP:** `top_y = py - sprite_h * draw_scale`.
+
+### Ferramenta de Calibração Automática (`scripts/calibrate_asset_scale.py`)
+
+Para recalcular ou validar os valores de `asset_scale` comparando a altura visível média de cada personagem com a Arya (sem precisar refazer sprites):
+
+```bash
+python3 scripts/calibrate_asset_scale.py           # Exibe tabela comparativa
+python3 scripts/calibrate_asset_scale.py --apply   # Grava asset_scale em cada anim_map.lua
+python3 scripts/calibrate_asset_scale.py --check   # Valida em QA/CI (falha se divergir > 0.02)
+```

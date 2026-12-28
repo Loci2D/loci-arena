@@ -45,6 +45,17 @@ function LocalPrediction.get_speed_boost_multiplier(ent, cur_tick)
     return 1.0
 end
 
+-- Buff de velocidade da Fúria (passiva da Arya): +20% enquanto fury_active="true"
+-- dentro da janela autoritativa fury_until (espelha CombatSystem.CONST.FURY_SPEED_MULT).
+local FURY_SPEED_MULT = 1.2
+function LocalPrediction.get_fury_multiplier(ent, cur_tick)
+    local flag = get_entity_prop(ent, "fury_active")
+    if not (flag == true or flag == "true") then return 1.0 end
+    local fury_until = tonumber(get_entity_prop(ent, "fury_until")) or 0
+    if fury_until <= (tonumber(cur_tick) or 0) then return 1.0 end
+    return FURY_SPEED_MULT
+end
+
 local function is_dead(ent)
     local d = get_entity_prop(ent, "is_dead")
     return d == true or d == "true" or d == 1 or d == "1"
@@ -81,6 +92,7 @@ function LocalPrediction.predict_local_movement(ent, dx, dy, dt, env)
         local move_speed = (tonumber(raw_speed) or 2.0)
             * LocalPrediction.get_slow_multiplier(ent, env.cur_tick)
             * LocalPrediction.get_speed_boost_multiplier(ent, env.cur_tick)
+            * LocalPrediction.get_fury_multiplier(ent, env.cur_tick)
         local tick_rate = tonumber(env.tick_rate) or 30.0
         local speed_sec = move_speed * tick_rate
 

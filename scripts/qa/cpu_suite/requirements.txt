@@ -1,0 +1,4 @@
+# Dependência de runtime para game_packets_pb2.py (gerado com Protobuf Python 7.35.1).
+# Caso utilize outra versão de protobuf no ambiente, regenere game_packets_pb2.py via:
+#   protoc --python_out=scripts/qa/cpu_suite -I docs/lib docs/lib/game_packets.proto
+protobuf>=7.35.1

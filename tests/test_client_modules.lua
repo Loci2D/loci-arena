@@ -261,6 +261,13 @@ run_test("VirtualJoystick cooldowns and push coordinate transform", function()
     assert(VJ.is_aiming(2) == false, "locked slot must not enter drag-to-aim")
     VJ.handle_touchrelease("t_lock_drag")
     VJ.pop_release_events()
+
+    -- buff_remaining (timer regressivo da Fúria) é sincronizado por slot e zerado
+    VJ.sync_skill_slot(2, { enabled = true, skill_name = "fury_reward", buff_remaining = 7.3 })
+    local st_buff = VJ.get_skill_state(2)
+    assert(st_buff.buff_remaining == 7.3, "buff_remaining must be preserved in state")
+    VJ.sync_skill_slot(2, { enabled = true, skill_name = "fury_reward", buff_remaining = 0 })
+    assert(VJ.get_skill_state(2).buff_remaining == 0, "buff_remaining must reset to 0")
 end)
 
 -- ----------------------------------------------------------------------------
@@ -279,10 +286,23 @@ run_test("SkillRanges parses the server property, ignores malformed entries and 
 
     -- parse(): vazio/nil/lixo nunca quebra e entradas inválidas são descartadas
     assert(next(SkillRanges.parse("")) == nil and next(SkillRanges.parse(nil)) == nil, "empty -> {}")
-    local bad = SkillRanges.parse("bad,x=1,y=a:b,z=-1:2,w=1:2:3,ok=5:2")
+    local bad = SkillRanges.parse("bad,x=1,y=a:b,z=-1:2,w=1:2:3:4,ok=5:2")
     assert(bad.bad == nil and bad.x == nil and bad.y == nil and bad.z == nil and bad.w == nil, "malformed entries dropped")
     assert(bad.ok and bad.ok.range == 5 and bad.ok.aoe == 2, "valid entry kept next to malformed ones")
 
+    -- parse(): terceiro campo opcional = semi-ângulo do cone em graus (hitbox em leque)
+    local cone = SkillRanges.parse("fury_reward=24:9:60")
+    assert_near(cone.fury_reward.range, 24, 1e-9, "cone range")
+    assert_near(cone.fury_reward.aoe, 9, 1e-9, "cone aoe")
+    assert_near(cone.fury_reward.half_angle_deg, 60, 1e-9, "cone half_angle_deg")
+    assert(SkillRanges.parse("fury_reward=24:9:200").fury_reward == nil, "half-angle >= 180 dropped")
+    assert(SkillRanges.parse("fury_reward=24:9:0").fury_reward == nil, "half-angle 0 dropped")
+
+    for _, bad_entry in ipairs({ "24::60", ":9:60", "24:9:", "24::9:60" }) do
+        assert(not SkillRanges.parse("fury_reward=" .. bad_entry).fury_reward, "empty fields rejected")
+    end
+    SkillRanges.update("slash=16:7,fury_reward=24::60")
+    assert_near(SkillRanges.half_angle("fury_reward"), math.rad(60), 1e-9, "invalid entry uses default cone")
     -- Sem nada publicado: usa os padrões embutidos (todas as skills com alcance)
     SkillRanges.reset()
     for _, name in ipairs({ "slash", "fury_reward", "whirlwind_dash", "blade_throw", "fireball" }) do
@@ -291,6 +311,13 @@ run_test("SkillRanges parses the server property, ignores malformed entries and 
     end
     assert(SkillRanges.range("unknown_skill") == nil, "unknown skill has no default")
     assert(SkillRanges.range("unknown_skill", 12) == 12, "explicit fallback is returned for unknown skill")
+
+    -- half_angle(): só habilidades em leque retornam semi-ângulo (em radianos)
+    assert_near(SkillRanges.half_angle("fury_reward"), math.rad(60), 1e-9, "default cone half-angle for fury_reward")
+    assert(SkillRanges.half_angle("slash") == nil, "non-cone skill has no half-angle")
+    SkillRanges.update("fury_reward=30:8:45")
+    assert_near(SkillRanges.half_angle("fury_reward"), math.rad(45), 1e-9, "published cone half-angle overrides default")
+    SkillRanges.reset()
 
     -- update(): o valor publicado pelo servidor vence o padrão; lixo posterior não apaga o que já valia
     local default_slash = SkillRanges.range("slash")
@@ -614,6 +641,25 @@ run_test("LocalPrediction normal kinematics: diagonal normalization, idle stop a
     assert_near(slowed_ent.x, 2.0 * 30 * 0.1, 1e-4, "expired slow restores full predicted displacement")
 end)
 
+run_test("LocalPrediction applies +20% fury speed multiplier only inside the fury_until window", function()
+    package.loaded["local_prediction"] = nil
+    local LocalPrediction = require("local_prediction")
+
+    local ent = {
+        id = 20, x = 0, y = 0,
+        properties = { move_speed = "2.0", fury_active = "true", fury_until = "100" },
+    }
+    assert_near(LocalPrediction.get_fury_multiplier(ent, 50), 1.2, 1e-6, "active fury must grant +20% speed")
+    assert_near(LocalPrediction.get_fury_multiplier(ent, 100), 1.0, 1e-6, "expired fury_until must not buff")
+    ent.properties.fury_active = "false"
+    assert_near(LocalPrediction.get_fury_multiplier(ent, 50), 1.0, 1e-6, "fury_active=false must not buff")
+
+    -- Predicted displacement includes the fury multiplier (2.0 * 1.2 = 2.4 u/tick)
+    ent.properties.fury_active = "true"
+    LocalPrediction.predict_local_movement(ent, 1, 0, 0.1, { cur_tick = 50, tick_rate = 30, default_speed = 2 })
+    assert_near(ent.vx, 2.4, 1e-5, "predicted vx must include fury +20%")
+end)
+
 run_test("LocalPrediction stops displacement and zeroes velocity when is_dead is active", function()
     package.loaded["local_prediction"] = nil
     local LocalPrediction = require("local_prediction")
@@ -661,6 +707,37 @@ run_test("VfxSystem handles floating damage, screen shake, projectile tracking, 
     VfxSystem.add_floating_damage({ x = 10, y = 20 }, 420, { is_critical = true, is_shield = false })
     assert(#VfxSystem.get_floating_damage() == 1)
     assert(VfxSystem.get_floating_damage()[1].value == 420 and VfxSystem.get_floating_damage()[1].is_critical == true)
+
+    -- Floating mana (+N MP) com arredondamento seguro para Lua 5.4 %d
+    VfxSystem.add_floating_damage({ x = 12, y = 24 }, 19.6, { is_mana = true })
+    assert(#VfxSystem.get_floating_damage() == 2)
+    assert(VfxSystem.get_floating_damage()[2].is_mana == true)
+    do
+        local printed, last_color = {}, nil
+        local orig_gfx = _G.love and _G.love.graphics
+        _G.love = _G.love or {}
+        _G.love.graphics = {
+            getFont = function() return { getWidth = function(_, s) return #s * 8 end } end,
+            setFont = function() end,
+            push = function() end,
+            pop = function() end,
+            translate = function() end,
+            scale = function() end,
+            setColor = function(r, g, b, a) last_color = { r, g, b, a } end,
+            print = function(txt) table.insert(printed, { text = txt, color = last_color }) end,
+        }
+        VfxSystem.draw_floating_damage()
+        _G.love.graphics = orig_gfx
+        local found_mp = false
+        for _, entry in ipairs(printed) do
+            if entry.text == "+20 MP" then
+                found_mp = true
+                assert(math.abs(entry.color[1] - 0.45) < 1e-6 and math.abs(entry.color[3] - 1.0) < 1e-6,
+                    "mana floating text must use blue color")
+            end
+        end
+        assert(found_mp, "draw_floating_damage must render '+20 MP' without Lua 5.4 %d error")
+    end
 
     VfxSystem.trigger_shake(300, 0.2)
     local sx, sy = VfxSystem.get_shake_offset()
@@ -1243,13 +1320,13 @@ end)
 -- ----------------------------------------------------------------------------
 -- AssetCatalog V2 file integrity, caching, and 9-slice tests
 -- ----------------------------------------------------------------------------
-run_test("AssetCatalog verifies all 72 V2 PNG files, nearest filter caching, and 9-slice rendering", function()
+run_test("AssetCatalog verifies all 73 V2 PNG files, nearest filter caching, and 9-slice rendering", function()
     package.loaded["src.asset_catalog"] = nil
     package.loaded["asset_catalog"] = nil
     local AssetCatalog = require("src.asset_catalog")
     AssetCatalog.reset()
 
-    assert(#AssetCatalog.ALL_ASSET_PATHS == 72, "ALL_ASSET_PATHS must list 72 assets, got " .. tostring(#AssetCatalog.ALL_ASSET_PATHS))
+    assert(#AssetCatalog.ALL_ASSET_PATHS == 73, "ALL_ASSET_PATHS must list 73 assets, got " .. tostring(#AssetCatalog.ALL_ASSET_PATHS))
     for _, rel_path in ipairs(AssetCatalog.ALL_ASSET_PATHS) do
         local f = assert(io.open("client/" .. rel_path, "rb"), "missing curated V2 asset: client/" .. rel_path)
         local data = f:read("*a")
@@ -1325,6 +1402,7 @@ run_test("VfxSystem renders V2 sprites for projectiles, casts, AoEs, despawn imp
     _G.love = {
         timer = { getTime = function() return 1.5 end },
         graphics = {
+            newMesh = function() return { setTexture = function() end } end,
             newImage = function(p)
                 return {
                     path = p,
@@ -1576,6 +1654,204 @@ run_test("RuntimePaths.should_show_connect_screen enforces mobile/fused/CLI/env 
     assert(RuntimePaths.should_show_connect_screen({ is_mobile = true, is_fused = true, arg = { "--quick-connect" } }) == false, "--quick-connect overrides mobile/fused")
     assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, env_connect_ui = "0" }) == false, "LOCI_CONNECT_UI=0 overrides fused")
     assert(RuntimePaths.should_show_connect_screen({ is_mobile = false, is_fused = true, arg = { "--connect-ui", "--quick-connect" } }) == true, "--connect-ui beats --quick-connect")
+end)
+
+run_test("SkillRanges aim geometry (aim_shape, strike_offsets, cone_dot, aim_reach, case-insensitivity, update)", function()
+    package.loaded["skill_ranges"] = nil
+    local SkillRanges = require("skill_ranges")
+    SkillRanges.reset()
+
+    assert(SkillRanges.aim_shape("SLASH") == "strike")
+    assert(SkillRanges.aim_shape("Heavy_Strike") == "strike")
+    assert(SkillRanges.aim_shape("fury_reward") == "cone")
+    assert(SkillRanges.aim_shape("whirlwind_dash") == "corridor")
+    assert(SkillRanges.aim_shape("shield_bash") == "corridor")
+    assert(SkillRanges.aim_shape("healing_light") == "cone")
+    assert(SkillRanges.aim_shape("aegis_barrier") == "cone")
+    assert(SkillRanges.aim_shape("fireball") == "point")
+
+    local slash_offsets = SkillRanges.strike_offsets("SLASH")
+    assert(slash_offsets and #slash_offsets == 2 and slash_offsets[1] == 0.25 and slash_offsets[2] == 0.5)
+    assert_near(SkillRanges.cone_dot("HEALING_LIGHT"), 0.2, 1e-9)
+    assert(SkillRanges.cone_dot("fireball") == nil)
+
+    assert_near(SkillRanges.aim_reach("FURY_REWARD"), 24.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("HEALING_LIGHT"), 36.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("aegis_barrier"), 36.0, 1e-6)
+
+    -- Dynamic update normalizes case and updates aim_reach
+    SkillRanges.update("FURY_REWARD=30:10,Healing_Light=40:2")
+    assert_near(SkillRanges.range("fury_reward"), 30.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("fury_reward"), 30.0 * 0.5 + 10.0, 1e-6)
+    assert_near(SkillRanges.aim_reach("healing_light"), 40.0, 1e-6)
+    SkillRanges.reset()
+end)
+
+run_test("kda_ui aligns PLAYER/HERO columns across alive/dead rows and centers local highlight", function()
+    local prev_love = _G.love
+    package.loaded["kda_ui"] = nil
+    local printed = {}
+    local rects = {}
+    local font_stub = {
+        getWidth = function(_, s) return #tostring(s) * 8 end,
+        getHeight = function() return 14 end,
+    }
+    _G.love = {
+        graphics = {
+            newFont = function() return font_stub end,
+            getFont = function() return font_stub end,
+            setFont = function() end,
+            getLineWidth = function() return 1 end,
+            setLineWidth = function() end,
+            setColor = function() end,
+            rectangle = function(mode, rx, ry, rw, rh)
+                table.insert(rects, { mode = mode, x = rx, y = ry, w = rw, h = rh })
+            end,
+            line = function() end,
+            print = function(text, px, py)
+                printed[tostring(text)] = { x = px, y = py }
+            end,
+        },
+    }
+
+    local ok, err = pcall(function()
+        local kda_ui = require("kda_ui")
+        kda_ui.show()
+        local me = {
+            id = 1,
+            blueprint = "HeroAlive",
+            properties = { entity_type = "player", team = "1", character_name = "arya", kills = 3, deaths = 0, is_dead = "false" },
+        }
+        local dead_other = {
+            id = 2,
+            blueprint = "HeroDead",
+            properties = { entity_type = "player", team = "2", character_name = "warrior", kills = 1, deaths = 2, is_dead = "true" },
+        }
+        kda_ui.draw({ me, dead_other }, me, 1280, 720)
+        kda_ui.hide()
+
+        local h_player = printed["PLAYER"]
+        local n_alive = printed["HeroAlive"]
+        local n_dead = printed["HeroDead"]
+        assert(h_player and n_alive and n_dead, "expected PLAYER header and both player names")
+        assert(n_alive.x == h_player.x and n_dead.x == h_player.x,
+            "PLAYER header and alive/dead names must share exact X")
+
+        local h_hero = printed["HERO"]
+        local c_arya = printed["ARYA"]
+        local c_warrior = printed["WARRIOR"]
+        assert(h_hero and c_arya and c_warrior, "expected HERO header and both hero names")
+        assert(c_arya.x == h_hero.x and c_warrior.x == h_hero.x,
+            "HERO header and hero names must share exact X")
+
+        local hl = nil
+        for _, r in ipairs(rects) do
+            if r.mode == "fill" and r.w > 600 and r.h < 40 then
+                hl = r
+                break
+            end
+        end
+        assert(hl ~= nil, "expected local player highlight rectangle")
+        assert(hl.y < n_alive.y and (hl.y + hl.h) > (n_alive.y + 14),
+            "highlight must vertically wrap the local player's row")
+        assert((hl.y + hl.h) < (n_dead.y - 4),
+            "highlight must not overlap the next row")
+    end)
+
+    package.loaded["kda_ui"] = nil
+    _G.love = prev_love
+    assert(ok, err)
+end)
+
+run_test("MovementSync blocks dead input via ent:get('is_dead') and resyncs on respawn", function()
+    local MovementSync = require("src.movement_sync")
+    local sync = MovementSync.new()
+    local sent = {}
+    local loci_api = {
+        send_move = function(dx, dy)
+            table.insert(sent, { dx = dx, dy = dy })
+        end
+    }
+
+    local props = { is_dead = "true" }
+    local ent = {
+        id = 1,
+        get = function(_, k) return props[k] end,
+    }
+
+    assert(MovementSync.is_entity_incapacitated(ent, 10) == true, "ent:get('is_dead') == 'true' must incapacitate")
+    assert(sync:step(ent, 1, 0, 10, 1.0, loci_api) == false, "dead player must not send move intent")
+    assert(#sent == 0, "no move intent should be emitted while dead")
+
+    -- Respawn: is_dead volta para "false" e movimento volta a ser enviado via resync
+    props.is_dead = "false"
+    assert(MovementSync.is_entity_incapacitated(ent, 11) == false, "revived entity must not be incapacitated")
+    assert(sync:step(ent, 1, 0, 11, 1.1, loci_api) == true, "respawn must resync held move intent")
+    assert(#sent == 1 and sent[1].dx == 1 and sent[1].dy == 0)
+end)
+
+run_test("ProceduralAnim.update_walk preserves facing when is_moving is false (dead body)", function()
+    local ProceduralAnim = require("src.procedural_anim")
+    ProceduralAnim.clear_state("dead_test")
+
+    ProceduralAnim.set_facing_vector("dead_test", 1, 0)
+    local st = ProceduralAnim.update_walk(0.016, "dead_test", false, -5, 0)
+    assert(st.direction == "east", "dead entity must keep east facing despite residual negative vx")
+    assert(st.facing == 1, "dead entity facing sign must remain unchanged")
+    ProceduralAnim.clear_state("dead_test")
+end)
+
+run_test("EntityScale computes collider/body radii and render metrics across heroes", function()
+    local EntityScale = require("src.entity_scale")
+
+    -- Defaults para entidade sem propriedades
+    local plain = { id = 1 }
+    assert_near(EntityScale.get_size_scale(plain), 1.0, 1e-9, "default size_scale")
+    assert_near(EntityScale.get_collider_radius(plain), 2.0, 1e-9, "default collider_radius")
+    assert_near(EntityScale.get_body_radius(plain), 3.25, 1e-9, "default body_radius")
+
+    -- Prioridade de collider_radius: get_radius() -> .radius -> property collider_radius -> 2.0
+    local sdk_method = { id = 2, radius = 2.1, get_radius = function() return 2.4 end, properties = { collider_radius = "2.2" } }
+    assert_near(EntityScale.get_collider_radius(sdk_method), 2.4, 1e-9, "get_radius() priority")
+
+    local sdk_field = { id = 3, radius = 2.4, properties = { collider_radius = "2.1" } }
+    assert_near(EntityScale.get_collider_radius(sdk_field), 2.4, 1e-9, "entity.radius priority")
+
+    local prop_only = { id = 4, properties = { collider_radius = "2.4", size_scale = "1.2", body_radius = "3.9" } }
+    assert_near(EntityScale.get_collider_radius(prop_only), 2.4, 1e-9, "property collider_radius fallback")
+    assert_near(EntityScale.get_size_scale(prop_only), 1.2, 1e-9, "size_scale from property")
+    assert_near(EntityScale.get_body_radius(prop_only), 3.9, 1e-9, "body_radius from property")
+
+    -- Distância de bodyblock heterogênea (Arya 3.25 + Warrior 3.9 = 7.15)
+    assert_near(EntityScale.get_bodyblock_dist(plain, prop_only), 7.15, 1e-9, "heterogeneous bodyblock dist")
+    assert_near(EntityScale.get_bodyblock_dist(prop_only, prop_only), 7.80, 1e-9, "warrior-warrior bodyblock dist")
+
+    -- Métricas de renderização: Warrior (+20%) com asset_scale=0.68
+    local warrior_m = EntityScale.compute_render_metrics({
+        sprite_scale = 2,
+        visual_scale = 8,
+        sprite_h = 46,
+        has_sprite = true,
+        asset_scale = 0.68,
+        size_scale = 1.2,
+        body_radius = 3.9,
+    })
+    assert_near(warrior_m.sprite_draw_scale, 2 * 0.68 * 1.2, 1e-9, "warrior sprite_draw_scale")
+    assert_near(warrior_m.gameplay_scale, 2.4, 1e-9, "warrior gameplay_scale")
+    assert_near(warrior_m.shadow_radius_x, 31.2, 1e-9, "warrior shadow_radius_x")
+    assert_near(warrior_m.hp_bar_top_offset, 46 * 2 * 0.68 * 1.2, 1e-6, "warrior hp_bar_top_offset")
+
+    -- Placeholder ignora asset_scale
+    local ph_m = EntityScale.compute_render_metrics({
+        sprite_scale = 2,
+        visual_scale = 8,
+        sprite_h = 32,
+        has_sprite = false,
+        asset_scale = 0.68,
+        size_scale = 1.2,
+        body_radius = 3.9,
+    })
+    assert_near(ph_m.sprite_draw_scale, 2.4, 1e-9, "placeholder ignores asset_scale")
 end)
 
 print(string.format("\n>>> Phase 4: All %d Client Module unit tests passed! <<<", passed))

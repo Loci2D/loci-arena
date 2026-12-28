@@ -51,6 +51,7 @@ LOVE_VERSION="${LOVE_VERSION:-11.5}"
 
 LOVE_MACOS_URL="https://github.com/love2d/love/releases/download/${LOVE_VERSION}/love-${LOVE_VERSION}-macos.zip"
 ICON_PNG="$ROOT_DIR/client/assets/ui/hud/connect_logo_emblem.png"
+MACOS_README="$ROOT_DIR/packaging/macos/README-macOS.txt"
 
 for tool in curl python3; do
     if ! command -v "$tool" >/dev/null 2>&1; then
@@ -99,6 +100,11 @@ fi
 
 if [ ! -f "$ICON_PNG" ]; then
     echo "::error::Icone nao encontrado em $ICON_PNG" >&2
+    exit 1
+fi
+
+if [ ! -f "$MACOS_README" ]; then
+    echo "::error::README macOS nao encontrado em $MACOS_README" >&2
     exit 1
 fi
 
@@ -244,7 +250,9 @@ if [ "$OS_NAME" = "Darwin" ]; then
     codesign --verify --deep --strict "$APP_BUNDLE"
 fi
 
-# 6. Empacotar DMG (Darwin) ou ZIP preservando symlinks (-y)
+# 6. Incluir README e empacotar DMG (Darwin) ou ZIP preservando symlinks (-y)
+cp "$MACOS_README" "$WORK_DIR/stage/README-macOS.txt"
+
 rm -f "$OUT_FILE"
 if [ "$FORMAT" = "dmg" ]; then
     ln -s /Applications "$WORK_DIR/stage/Applications"
@@ -259,7 +267,7 @@ if [ "$FORMAT" = "dmg" ]; then
 else
     (
         cd "$WORK_DIR/stage"
-        zip -9 -y -q -r "$OUT_FILE" "Loci Arena.app"
+        zip -9 -y -q -r "$OUT_FILE" "Loci Arena.app" "README-macOS.txt"
     )
     echo "[OK] ZIP macOS Universal gerado em: $OUT_FILE ($(du -h "$OUT_FILE" | cut -f1))"
 fi

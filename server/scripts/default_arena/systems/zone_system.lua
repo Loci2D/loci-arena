@@ -57,14 +57,16 @@ local function collect_zone_targets(zone)
 
     local ids = {}
     for _, id in ipairs(nearby) do
-        if not TeamUtils.is_entity_dead(id) then
+        if not TeamUtils.is_projectile(id) and not TeamUtils.is_entity_dead(id) then
             local include = false
             if zone.affects == "all" then
                 include = true
-            else
+            elseif zone.team ~= nil then
                 local team = Loci.get_entity_property(id, "team")
-                local same_team = team ~= nil and tostring(team) == zone.team
-                include = (zone.affects == "enemies") and not same_team or (zone.affects ~= "enemies") and same_team
+                if team ~= nil then
+                    local same_team = tostring(team) == tostring(zone.team)
+                    include = (zone.affects == "enemies") and not same_team or (zone.affects ~= "enemies") and same_team
+                end
             end
             if include then
                 table.insert(ids, id)

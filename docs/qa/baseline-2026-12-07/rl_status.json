@@ -1,0 +1,9 @@
+{
+  "update": 38210,
+  "total_steps": 1878097920,
+  "sps": 10531.7,
+  "mean_reward": 0.0073,
+  "winrate_vs_opp": 0.5714,
+  "league_size": 40,
+  "elapsed_sec": 208068.1
+}

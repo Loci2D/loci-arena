@@ -29,6 +29,7 @@ rm -rf \
     "$STAGE_DIR/client/loci2d/.github" \
     "$STAGE_DIR/client/loci2d/docs" \
     "$STAGE_DIR/client/loci2d/examples" \
+    "$STAGE_DIR/client/loci2d/tests" \
     "$STAGE_DIR/client/loci2d/logs" \
     "$STAGE_DIR/client/loci2d/test_sdk.lua" \
     "$STAGE_DIR/client/loci2d/lib/src"

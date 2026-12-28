@@ -58,6 +58,12 @@ check(props[A].map_quake == "r:0:0:0:0", "botão começa pronto e todos recebem 
 check(Q.on_skill_cast(B, "slash", slash, 30, 10, 1, 0, tick) == false, "golpe longe do botão não ativa")
 check(Q.on_skill_cast(A, "healing_light", heal, 0, 0, 0, 0, tick) == false, "cura em cima do botão não ativa")
 
+local fury = require("data.skills.fury_reward")
+check(not Q.on_skill_cast(A, "fury_reward", fury, -60, 0, 1, 0, tick), "Fúria a 60u do botão não ativa")
+check(not Q.on_skill_cast(A, "fury_reward", fury, -8, 0, -1, 0, tick), "botão atrás do cone fica pronto")
+check(Q.on_skill_cast(A, "fury_reward", fury, -27, 0, 1, 0, tick), "botão tangente ao arco ativa")
+Q.reset()
+
 -- golpe na direção do botão ativa
 check(Q.on_skill_cast(A, "slash", slash, -6, 0, 1, 0, tick) == true, "golpe de espada no botão ativa")
 local t0 = tick
@@ -111,7 +117,11 @@ check(Q.get_state().phase == "w" and Q.get_state().activator == B, "pronto de no
 
 -- abate pela fenda conta para quem apertou (B); vítima do outro time
 projs = {}
+-- A pode ter morrido em tremores anteriores: reviver de verdade (limpa is_dead
+-- e a lista do RespawnSystem) antes de simular um jogador quase morto.
+require("respawn_system").mark_alive(A)
 props[A].hp = "100"
+props[A].is_dead = "false"
 run(60 + 1)
 pos[A] = { x = Q.get_state().pending[1].x, y = Q.get_state().pending[1].y }
 local before = tonumber(props[B].kills) or 0

@@ -22,6 +22,31 @@ for _, id in ipairs({ "mata_mata", "mata_mata_grande" }) do
         "dados do mapa " .. id .. " idênticos no cliente e no servidor")
 end
 
+-- Face sul visível entre o guarda-corpo e o pé do arco. Aproximação pela margem
+-- esquerda/direita, no trecho que antes permitia caminhar sobre a alvenaria.
+do
+    local map = dofile("server/scripts/default_arena/core/arena_map.lua")
+    for _, case in ipairs({
+        { id = "mata_mata_grande", edge = 31, y = 32 },
+        { id = "mata_mata", edge = 23, y = 23 },
+    }) do
+        assert(map.use(case.id))
+        for _, side in ipairs({ -1, 1 }) do
+            local x = side * (case.edge + 4)
+            assert(map.circle_free(x, case.y), "a margem deve continuar acessível")
+            for _, dy in ipairs({ -1, 0, 1 }) do
+                local dx, slide = map.project_step(x, case.y, -side * 16, dy)
+                assert(side * (x + dx) >= case.edge + map.PLAYER_RADIUS,
+                    case.id .. ": entrou pela lateral da face sul")
+                assert(math.abs(slide - dy) < 1e-6, "deve deslizar pela lateral")
+            end
+        end
+        local x = case.edge + 4
+        local dx = map.project_step(-x, 2, 2 * x, 0)
+        check(dx == 2 * x, case.id .. ": as duas cabeceiras permitem cruzar o tabuleiro")
+    end
+end
+
 local M = dofile("server/scripts/default_arena/core/arena_map.lua")
 assert(M.use("mata_mata")) -- o padrão do servidor é o mapa grande; aqui testamos o original primeiro
 check(M.MIN_X == -150 and M.MAX_X == 150 and M.MIN_Y == -100 and M.MAX_Y == 100, "limites 300x200u centrados na origem")
@@ -68,6 +93,25 @@ end
 do
     local sx, sy = M.project_step(-20, -45, 40, 0)
     check(M.circle_free(-20 + sx, -45 + sy), "dash de 40u não termina dentro do abismo")
+end
+
+-- Partida bloqueada na ponte (célula livre, mas o colisor de raio 2 encosta no
+-- guarda-corpo/abismo): o passo deve reposicionar na célula livre mais próxima
+-- em vez de sair sem projeção e atravessar muros, abismo e o limite do mapa.
+do
+    local bx, by = -22, -17
+    assert(M.cell_at(math.floor(bx - M.MIN_X), math.floor(by - M.MIN_Y)) == M.FREE,
+        "cenário precisa de célula livre sob o centro")
+    assert(not M.circle_free(bx, by), "cenário precisa de colisor bloqueado na ponte")
+    local origin_x, origin_y = M.recover_position(bx, by)
+    for k = 0, 7 do
+        local a = k * math.pi / 4
+        local sx, sy = M.project_step(bx, by, math.cos(a) * 2, math.sin(a) * 2)
+        local lx, ly = origin_x + sx, origin_y + sy
+        check(M.circle_free(lx, ly), string.format("passo bloqueado (dir %d) termina livre", k))
+        check(math.abs(lx) <= M.MAX_X and math.abs(ly) <= M.MAX_Y,
+            string.format("passo bloqueado (dir %d) não sai do mapa", k))
+    end
 end
 
 -- Ponte liga as duas bases (busca em largura na grade com raio do jogador)
@@ -191,8 +235,8 @@ do
             if G.cell_at(cx, cy) == G.SOLID then solid_g = solid_g + 1 end
         end
     end
-    check(area_g == solid_g and #obs_g == 81,
-        string.format("81 obstáculos do mapa grande cobrem exatamente as %d células sólidas", solid_g))
+    check(area_g == solid_g and #obs_g == 83,
+        string.format("%d obstáculos do mapa grande cobrem exatamente as %d células sólidas", #obs_g, solid_g))
 end
 
 -- ArenaBounds acompanha ArenaMap.use(...) dinamicamente + ArenaMap.reset_crates()
@@ -246,6 +290,88 @@ do
     check(sent_props[42].map_name == "mata_mata_grande",
         "MapEvents.on_player_join reenvia map_name no re-join")
     _G.Loci = saved_loci
+end
+
+-- ArenaBounds suporta raio configurável por entidade (ex.: 2.4u do Warrior vs 2.0u padrão)
+do
+    local AM = require("core.arena_map")
+    local AB2 = require("core.arena_bounds")
+    assert(AM.use("mata_mata")) -- [-150, 150] x [-100, 100]
+
+    local wx, wy = AB2.clamp_xy(-200, 150, 2.4)
+    check(math.abs(wx - (-147.6)) < 1e-6 and math.abs(wy - 97.6) < 1e-6,
+        "ArenaBounds.clamp_xy respeita raio 2.4 (-147.6, 97.6)")
+
+    local pvx, pvy = AB2.project_velocity(-145, 0, -5, 0, 2.4)
+    check(math.abs(pvx - (-2.6)) < 1e-6 and pvy == 0,
+        "ArenaBounds.project_velocity limita deslocamento no raio 2.4")
+
+    local rx, ry, rec = AB2.resolve_walkable(-149, 0, nil, 2.4)
+    check(rec and math.abs(rx - (-147.6)) < 1e-6 and ry == 0,
+        "ArenaBounds.resolve_walkable recupera posição para raio 2.4")
+
+    local saved_loci = _G.Loci
+    _G.Loci = {
+        get_entity_radius = function(id) return id == 77 and 2.4 or 2.0 end,
+        get_velocity = function() return { x = -5, y = 0 } end,
+    }
+    local px, py = AB2.predict_post_step_xy(77, -145, 0)
+    check(math.abs(px - (-147.6)) < 1e-6 and py == 0,
+        "ArenaBounds.predict_post_step_xy consulta Loci.get_entity_radius(77) == 2.4")
+    _G.Loci = saved_loci
+end
+
+-- Paridade exata entre fast path (str_find) e fallback (M.cell_at) + respeito ao override de M.cell_at
+do
+    local AM_fast = dofile("server/scripts/default_arena/core/arena_map.lua")
+    local AM_ref = dofile("server/scripts/default_arena/core/arena_map.lua")
+    local orig_cell_at = AM_ref.cell_at
+    AM_ref.cell_at = function(cx, cy) return orig_cell_at(cx, cy) end -- força caminho de referência
+
+    local probes = {
+        { 0, 0, 2, 0 },
+        { 0, 0, 0, 2 },
+        { -22, -17, 2, -1 },
+        { 22, 17, -2, 1 },
+        { -147.6, 0, -2, 0 },
+        { 147.6, 0, 2, 0 },
+        { -100, -10, 0, -2 },
+        { -35, -18, 0, 2 },
+        { -15, -5, 2, 2 },
+        { 0, -80, 0, 2 },
+        { -207.75, 0, 2, 0 },
+        { -223, 148, -2, 2 },
+    }
+    for _, id in ipairs({ "mata_mata", "mata_mata_grande" }) do
+        assert(AM_fast.use(id) and AM_ref.use(id))
+        for _, broken in ipairs({ false, true }) do
+            AM_fast.set_crate_broken(1, broken)
+            AM_ref.set_crate_broken(1, broken)
+            for _, rad in ipairs({ 2.0, 2.4 }) do
+                for _, p in ipairs(probes) do
+                    local x, y, sx, sy = p[1], p[2], p[3], p[4]
+                    assert(AM_fast.circle_free(x, y, rad) == AM_ref.circle_free(x, y, rad),
+                        string.format("paridade circle_free falhou (%s, r=%.1f, %.2f,%.2f)", id, rad, x, y))
+                    local fx, fy = AM_fast.project_step(x, y, sx, sy, rad)
+                    local rx, ry = AM_ref.project_step(x, y, sx, sy, rad)
+                    assert(math.abs(fx - rx) < 1e-9 and math.abs(fy - ry) < 1e-9,
+                        string.format("paridade project_step falhou (%s, r=%.1f, %.2f,%.2f)", id, rad, x, y))
+                end
+            end
+        end
+    end
+    check(true, "paridade 100% entre fast path e referência em mata_mata e mata_mata_grande")
+
+    -- Override explícito de M.cell_at continua funcionando
+    local custom_calls = 0
+    AM_fast.cell_at = function()
+        custom_calls = custom_calls + 1
+        return AM_fast.SOLID
+    end
+    assert(not AM_fast.circle_free(0, 0, 2.0) and custom_calls > 0)
+    local sx, sy = AM_fast.project_step(0, 0, 2, 0, 2.0)
+    assert(sx == 0 and sy == 0)
+    check(true, "override de M.cell_at desativa fast path e é respeitado")
 end
 
 print("\n>>> Mapa principal: todos os testes passaram <<<")

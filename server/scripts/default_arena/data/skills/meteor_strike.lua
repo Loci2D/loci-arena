@@ -46,22 +46,15 @@ return {
 
         local current_tick = CharacterFactory.get_current_tick()
         local impact_tick = current_tick + (skill_data.impact_delay_ticks or 24)
-        local caster_team = Loci.get_entity_property(entity_id, "team") or "1"
+        local caster_team = Loci.get_entity_property(entity_id, "team")
 
         -- O meteoro cai mesmo se o conjurador morrer ou se mover durante o aviso
         DelayedCasts.schedule(impact_tick, function()
-            local nearby = Loci.get_entities_in_radius({ x = target_x, y = target_y }, skill_data.aoe_radius)
+            local nearby = TeamUtils.get_enemies(entity_id, target_x, target_y, skill_data.aoe_radius, caster_team)
             local hit_count = 0
-            if nearby then
-                for _, target_id in ipairs(nearby) do
-                    if target_id ~= entity_id then
-                        local target_team = Loci.get_entity_property(target_id, "team") or "2"
-                        if target_team ~= caster_team then
-                            CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
-                            hit_count = hit_count + 1
-                        end
-                    end
-                end
+            for _, target_id in ipairs(nearby) do
+                CombatSystem.process_hit(entity_id, target_id, skill_data.damage, skill_data.damage_type)
+                hit_count = hit_count + 1
             end
             Loci.Log.info(string.format(
                 "[Meteor Strike] Impacto de %s em (%.1f, %.1f) (acertou %d alvos)",

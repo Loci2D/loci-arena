@@ -9,11 +9,13 @@ function MovementSync.is_entity_incapacitated(ent, cur_tick)
     if not ent then return true end
     cur_tick = tonumber(cur_tick) or 0
     local props = ent.properties
-    local dead = ent.is_dead == true
-        or ent.is_dead == "true"
-        or ent.is_dead == 1
-        or ent.is_dead == "1"
-        or (props and (props["is_dead"] == true or props["is_dead"] == "true" or props["is_dead"] == 1 or props["is_dead"] == "1"))
+    local raw_dead = (ent.get and ent:get("is_dead"))
+        or ent.is_dead
+        or (props and props["is_dead"])
+    local dead = raw_dead == true
+        or raw_dead == "true"
+        or raw_dead == 1
+        or raw_dead == "1"
     if dead then return true end
 
     local stunned_until = tonumber(ent.stunned_until or (props and props["stunned_until"])) or 0
@@ -52,6 +54,7 @@ function MovementSync.new()
         was_incapacitated = false,
         was_dashing = false,
         last_move_sent_time = 0,
+        last_input_revision = nil,
     }, MovementSync)
 end
 
@@ -82,6 +85,12 @@ function MovementSync:step(my_entity, dx, dy, cur_tick, now, loci_api)
     dx = tonumber(dx) or 0
     dy = tonumber(dy) or 0
     now = tonumber(now) or 0
+
+    local sdk_rev = loci_api and loci_api.get_input_revision and loci_api.get_input_revision()
+    if sdk_rev ~= nil and sdk_rev ~= self.last_input_revision then
+        self.last_input_revision = sdk_rev
+        self.needs_resync = true
+    end
 
     local incapacitated = MovementSync.is_entity_incapacitated(my_entity, cur_tick)
     if incapacitated then

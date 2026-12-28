@@ -3,7 +3,9 @@
 
 local CombatSystem = require("core.combat_system")
 local CharacterFactory = require("systems.character_factory")
+local DashSystem = require("systems.dash_system")
 local ArenaBounds = require("core.arena_bounds")
+local RespawnSystem = require("respawn_system")
 
 local ProjectileSystem = {}
 
@@ -42,15 +44,22 @@ local function get_entity_xy(entity_id)
 end
 
 local function is_entity_dead(entity_id)
-    if not (Loci and Loci.get_entity_property and entity_id) then
+    if not entity_id then
+        return false
+    end
+    -- Mortes do mesmo tick já registradas no RespawnSystem, antes do flush do CommandBuffer
+    if RespawnSystem and RespawnSystem.is_dead and RespawnSystem.is_dead(entity_id) then
+        return true
+    end
+    if not (Loci and Loci.get_entity_property) then
         return false
     end
     local dead_prop = Loci.get_entity_property(entity_id, "is_dead")
     if dead_prop == "true" or dead_prop == true or dead_prop == "1" or dead_prop == 1 then
         return true
     end
-    local hp = tonumber(Loci.get_entity_property(entity_id, "hp"))
-    if hp ~= nil and hp <= 0 then
+    local hp_raw = Loci.get_entity_property(entity_id, "hp")
+    if hp_raw ~= nil and CombatSystem.get_effective_hp(entity_id) <= 0 then
         return true
     end
     return false
@@ -88,6 +97,10 @@ end
 
 -- Handler padrão de impacto (suporta dano direto ou explosão em área AoE + Crowd Control / Stun)
 local function execute_default_aoe_impact(proj, impact_x, impact_y, direct_target_id)
+    if proj.team == nil then
+        return 0
+    end
+
     local aoe_radius = tonumber(proj.aoe_radius) or 0
     local hit_ids = nil
 
@@ -103,23 +116,27 @@ local function execute_default_aoe_impact(proj, impact_x, impact_y, direct_targe
     if hit_ids then
         for _, target_id in ipairs(hit_ids) do
             if target_id ~= proj.caster_id and not ProjectileSystem.is_projectile(target_id) and not is_entity_dead(target_id) then
-                local target_team = (Loci and Loci.get_entity_property and Loci.get_entity_property(target_id, "team")) or "2"
-                if tostring(target_team) ~= tostring(proj.team) then
+                local target_team = Loci and Loci.get_entity_property and Loci.get_entity_property(target_id, "team")
+                if target_team ~= nil and tostring(target_team) ~= tostring(proj.team) then
+                    local hit_result = nil
                     if proj.damage and proj.damage > 0 then
-                        CombatSystem.process_hit(proj.caster_id, target_id, proj.damage, proj.damage_type)
+                        hit_result = CombatSystem.process_hit(proj.caster_id, target_id, proj.damage, proj.damage_type)
                     end
 
-                    if proj.stun_duration_ticks and proj.stun_duration_ticks > 0 then
-                        local stun_until = current_tick + proj.stun_duration_ticks
-                        Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
-                        Loci.Commands.set_velocity(target_id, { x = 0, y = 0 })
-                    end
+                    local target_invuln = CombatSystem.is_invulnerable(target_id, current_tick)
+                    if (not hit_result or hit_result.success) and not target_invuln then
+                        if proj.stun_duration_ticks and proj.stun_duration_ticks > 0 and not is_entity_dead(target_id) then
+                            local stun_until = current_tick + proj.stun_duration_ticks
+                            Loci.Commands.set_property(target_id, "stunned_until", tostring(stun_until))
+                            DashSystem.cancel_dash(target_id)
+                        end
 
-                    if proj.slow_duration_ticks and proj.slow_duration_ticks > 0 and not is_entity_dead(target_id) then
-                        CombatSystem.apply_slow(target_id, proj.slow_multiplier or 0.5, proj.slow_duration_ticks, current_tick)
-                    end
+                        if proj.slow_duration_ticks and proj.slow_duration_ticks > 0 and not is_entity_dead(target_id) then
+                            CombatSystem.apply_slow(target_id, proj.slow_multiplier or 0.5, proj.slow_duration_ticks, current_tick)
+                        end
 
-                    hit_count = hit_count + 1
+                        hit_count = hit_count + 1
+                    end
                 end
             end
         end
@@ -237,10 +254,10 @@ function ProjectileSystem.spawn(params)
     local engine_lifetime = lifetime_ticks + 1
 
     local team = params.team
-    if not team and caster_id and Loci and Loci.get_entity_property then
+    if team == nil and caster_id and Loci and Loci.get_entity_property then
         team = Loci.get_entity_property(caster_id, "team")
     end
-    team = tostring(team or "1")
+    team = (team ~= nil) and tostring(team) or nil
 
     local default_layer, default_mask = get_default_collision_filter()
     local layer = tonumber(params.collision_layer or params.layer) or default_layer
@@ -383,9 +400,9 @@ function ProjectileSystem.on_collision(entity_a, entity_b)
         return true
     end
 
-    -- Ignora aliados (projétil atravessa aliados sem parar e sem causar dano)
+    -- Ignora aliados e entidades/projéteis sem time (projétil atravessa sem parar e sem causar dano)
     local target_team = (Loci and Loci.get_entity_property and Loci.get_entity_property(target_id, "team")) or nil
-    if target_team ~= nil and tostring(target_team) == tostring(proj.team) then
+    if proj.team == nil or target_team == nil or tostring(target_team) == tostring(proj.team) then
         return true
     end
 

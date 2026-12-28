@@ -1,0 +1,61 @@
+{
+  "matches": 4096,
+  "heroes": {
+    "warrior": {
+      "games": 4139,
+      "winrate": 0.3781,
+      "avg_dmg": 5489.9,
+      "avg_heal": 0.0,
+      "avg_shield": 3999.8,
+      "avg_deaths": 0.19
+    },
+    "arya": {
+      "games": 4121,
+      "winrate": 0.3477,
+      "avg_dmg": 7399.7,
+      "avg_heal": 0.0,
+      "avg_shield": 0.0,
+      "avg_deaths": 0.86
+    },
+    "archer": {
+      "games": 4071,
+      "winrate": 0.3034,
+      "avg_dmg": 7112.5,
+      "avg_heal": 0.0,
+      "avg_shield": 0.0,
+      "avg_deaths": 1.29
+    },
+    "mage": {
+      "games": 4037,
+      "winrate": 0.4226,
+      "avg_dmg": 8542.3,
+      "avg_heal": 0.0,
+      "avg_shield": 0.0,
+      "avg_deaths": 1.12
+    },
+    "cleric": {
+      "games": 4113,
+      "winrate": 0.3822,
+      "avg_dmg": 5636.2,
+      "avg_heal": 4974.4,
+      "avg_shield": 1913.8,
+      "avg_deaths": 0.76
+    },
+    "enchanter": {
+      "games": 4095,
+      "winrate": 0.3548,
+      "avg_dmg": 6437.4,
+      "avg_heal": 0.0,
+      "avg_shield": 6011.5,
+      "avg_deaths": 0.79
+    }
+  },
+  "outliers": [
+    "warrior: winrate=37.8%",
+    "arya: winrate=34.8%",
+    "archer: winrate=30.3%",
+    "mage: winrate=42.3%",
+    "cleric: winrate=38.2%",
+    "enchanter: winrate=35.5%"
+  ]
+}

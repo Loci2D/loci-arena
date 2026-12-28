@@ -69,6 +69,8 @@ return {
     { name = "map_solid_65", shape = "aabb", position = { x = 75, y = 86.5 }, dimensions = { width = 2, height = 3 }, is_solid = true, collision_type = "solid" },
     { name = "map_solid_66", shape = "aabb", position = { x = 73.5, y = 87 }, dimensions = { width = 1, height = 2 }, is_solid = true, collision_type = "solid" },
     { name = "map_solid_67", shape = "aabb", position = { x = 76.5, y = 87 }, dimensions = { width = 1, height = 2 }, is_solid = true, collision_type = "solid" },
+    { name = "bridge_south_west", shape = "aabb", position = { x = -27.5, y = 33 }, dimensions = { width = 7, height = 10 }, is_solid = true, collision_type = "solid" },
+    { name = "bridge_south_east", shape = "aabb", position = { x = 27.5, y = 33 }, dimensions = { width = 7, height = 10 }, is_solid = true, collision_type = "solid" },
     { name = "crate_01", shape = "aabb", position = { x = -120, y = -23 }, dimensions = { width = 10, height = 6 }, is_solid = true, collision_type = "solid" },
     { name = "crate_02", shape = "aabb", position = { x = -60, y = -23 }, dimensions = { width = 10, height = 6 }, is_solid = true, collision_type = "solid" },
     { name = "crate_03", shape = "aabb", position = { x = -100, y = -3 }, dimensions = { width = 10, height = 6 }, is_solid = true, collision_type = "solid" },

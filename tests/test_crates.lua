@@ -96,6 +96,19 @@ local b10 = Crates.get_state(10).hp
 Crates.on_skill_cast("meteor_strike", { range = 56, aoe_radius = 18, damage = 1300 }, t10x - 56, t10y, 0.3, 0, 2002)
 check(Crates.get_state(10).hp == b10, "meteoro mirado longe da caixa não a acerta")
 
+local fury = require("data.skills.fury_reward")
+local hp_before = Crates.get_state(1).hp
+Crates.on_skill_cast("fury_reward", fury, c1.x0 - 60, my, 1, 0, 2003)
+Crates.on_skill_cast("fury_reward", fury, c1.x0 - 8, my, -1, 0, 2004)
+check(Crates.get_state(1).hp == hp_before, "caixa longe ou atrás do cone fica intacta")
+Crates.on_skill_cast("fury_reward", fury, c1.x0 - 24, my, 1, 0, 2005)
+check(Crates.get_state(1).hp == hp_before - 1, "arco tangente à face da caixa aplica um golpe")
+
+Crates.on_skill_cast("fury_reward", fury, c1.x1 - 4, c1.y0 - 12, 1, 0, 2006)
+check(Crates.get_state(1).hp == hp_before - 1, "caixa totalmente além da lateral fica a salvo")
+Crates.on_skill_cast("fury_reward", fury, c1.x0 - 4, c1.y0 - 8, 1, 0, 2007)
+check(Crates.get_state(1).hp == hp_before - 2, "lateral atravessa a caixa com canto mais próximo fora do setor")
+
 -- formato da área de cada habilidade (systems/skill_areas.lua), deduzido dos dados reais
 local SkillAreas = require("systems.skill_areas")
 local CharacterFactory = require("systems.character_factory")

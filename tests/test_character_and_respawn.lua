@@ -10,6 +10,10 @@ local function make_env()
     local props = {}
     local velocities = {}
     local velocity_calls = {}
+    local sensors = {}
+    local sensor_calls = {}
+    local collision_filters = {}
+    local filter_calls = {}
     local logs = {}
 
     local function ensure_entity(id)
@@ -40,6 +44,14 @@ local function make_env()
                 velocities[id] = { x = vec.x, y = vec.y }
                 table.insert(velocity_calls, { id = id, x = vec.x, y = vec.y })
             end,
+            set_sensor = function(id, is_sensor)
+                sensors[id] = is_sensor == true
+                table.insert(sensor_calls, { id = id, is_sensor = is_sensor == true })
+            end,
+            set_collision_filter = function(id, layer, mask)
+                collision_filters[id] = { layer = layer, mask = mask }
+                table.insert(filter_calls, { id = id, layer = layer, mask = mask })
+            end,
         },
     }
 
@@ -47,6 +59,7 @@ local function make_env()
     package.loaded["core.combat_system"] = nil
     package.loaded["respawn_system"] = nil
     package.loaded["systems.character_factory"] = nil
+    package.loaded["systems.dash_system"] = nil
     for k in pairs(package.loaded) do
         if k:match("^data%.skills%.") or k:match("^data%.characters%.") then
             package.loaded[k] = nil
@@ -54,6 +67,7 @@ local function make_env()
     end
 
     local CombatSystem = require("core.combat_system")
+    local DashSystem = require("systems.dash_system")
     local RespawnSystem = require("respawn_system")
     local CharacterFactory = require("systems.character_factory")
 
@@ -61,8 +75,13 @@ local function make_env()
         props = props,
         velocities = velocities,
         velocity_calls = velocity_calls,
+        sensors = sensors,
+        sensor_calls = sensor_calls,
+        collision_filters = collision_filters,
+        filter_calls = filter_calls,
         logs = logs,
         CombatSystem = CombatSystem,
+        DashSystem = DashSystem,
         RespawnSystem = RespawnSystem,
         CharacterFactory = CharacterFactory,
     }
@@ -325,10 +344,17 @@ run_test("CharacterFactory.on_entity_die activates Arya passive only for living 
     CF.on_entity_die(1)
 
     assert(env.props[2].paralyzed_until == "290", "living allied Arya must be paralyzed for 90 ticks")
+    assert(env.props[2].invulnerable_until == "290", "living allied Arya must be invulnerable for the 3s grief")
     assert(env.props[2].fury_active == "true", "living allied Arya must activate fury")
+    assert(env.props[2].fury_until == "530", "fury window = grief (90) + 240 ticks post-grief")
     assert(env.props[3].fury_active == "false", "dead Arya must not trigger passive")
     assert(env.props[4].fury_active == "false", "enemy Arya must not trigger passive")
     assert(env.props[5].fury_active == "false", "non-Arya ally must not trigger passive")
+
+    -- Expirar fury_until desativa fury_active automaticamente no update_tick
+    CF.update_tick(531)
+    assert(env.props[2].fury_active == "false", "fury_active must clear when fury_until expires")
+    assert(env.props[2].fury_until == "0")
 end)
 
 run_test("RespawnSystem tracks death, clears status/shields, revives after 300 ticks, and cleans up", function()
@@ -346,6 +372,9 @@ run_test("RespawnSystem tracks death, clears status/shields, revives after 300 t
         shield = "400",
         shield_active = "1",
         shield_end_tick = "999",
+        fury_active = "true",
+        fury_until = "999",
+        invulnerable_until = "999",
     }
     env.velocities[1] = { x = 2.2, y = -1.1 }
     env.props[2] = { max_hp = "4000", hp = "0" }
@@ -364,6 +393,9 @@ run_test("RespawnSystem tracks death, clears status/shields, revives after 300 t
     assert(env.props[1].shield == "0")
     assert(env.props[1].shield_active == "0")
     assert(env.props[1].shield_end_tick == "0")
+    assert(env.props[1].fury_active == "false")
+    assert(env.props[1].fury_until == "0")
+    assert(env.props[1].invulnerable_until == "0")
     assert(env.velocities[1].x == 0 and env.velocities[1].y == 0, "mark_dead must zero entity velocity")
 
     -- Player 2 dies at tick 100 as well; Player 3 dies at tick 150 then disconnects
@@ -393,11 +425,39 @@ run_test("RespawnSystem tracks death, clears status/shields, revives after 300 t
     env.props[1].stunned_until = "500"
     env.props[1].casting_until = "500"
     env.props[1].shield = "100"
+    env.props[1].fury_active = "true"
+    env.props[1].fury_until = "999"
+    env.props[1].invulnerable_until = "999"
     RS.mark_alive(1)
     assert(RS.is_dead(1) == false)
     assert(env.props[1].is_dead == "false")
     assert(env.props[1].stunned_until == "0")
     assert(env.props[1].casting_until == "0")
+    assert(env.props[1].shield == "0")
+    assert(env.props[1].fury_active == "false")
+    assert(env.props[1].fury_until == "0")
+    assert(env.props[1].invulnerable_until == "0")
+
+    -- Automatic revive_player via process_tick must also clear any residual CC/status
+    RS.process_tick(500)
+    RS.mark_dead(1)
+    env.props[1].hp = "0"
+    env.props[1].stunned_until = "999"
+    env.props[1].disarmed_until = "999"
+    env.props[1].paralyzed_until = "999"
+    env.props[1].dashing_until = "999"
+    env.props[1].casting_until = "999"
+    env.props[1].slowed_until = "999"
+    env.props[1].shield = "250"
+    RS.process_tick(800)
+    assert(RS.is_dead(1) == false)
+    assert(env.props[1].is_dead == "false" and env.props[1].hp == "5500")
+    assert(env.props[1].stunned_until == "0")
+    assert(env.props[1].disarmed_until == "0")
+    assert(env.props[1].paralyzed_until == "0")
+    assert(env.props[1].dashing_until == "0")
+    assert(env.props[1].casting_until == "0")
+    assert(env.props[1].slowed_until == "0")
     assert(env.props[1].shield == "0")
 
     -- Fallback max_hp=100 when max_hp property is missing
@@ -439,6 +499,88 @@ run_test("Slow CC expires in CharacterFactory.update_tick, restores moving veloc
     RS.mark_dead(1)
     CF.on_entity_die(1)
     assert(env.props[1].slowed_until == "0" and env.props[1].slow_multiplier == "1")
+end)
+
+run_test("create_character applies set_collider_radius and publishes size_scale, collider_radius, body_radius", function()
+    local env = make_env()
+    local collider_calls = {}
+    _G.Loci.Commands.set_collider_radius = function(id, r)
+        table.insert(collider_calls, { id = id, radius = r })
+    end
+
+    package.loaded["systems.character_factory"] = nil
+    local CF = require("systems.character_factory")
+
+    -- Arya usa defaults (1.0, 2.0, 3.25)
+    assert(CF.create_character(10, "arya") == true)
+    assert(env.props[10].size_scale == "1")
+    assert(env.props[10].collider_radius == "2")
+    assert(env.props[10].body_radius == "3.25")
+    assert(#collider_calls == 1 and collider_calls[1].id == 10 and collider_calls[1].radius == 2.0)
+
+    -- Warrior (Tank) usa +20% (1.2, 2.4, 3.9)
+    assert(CF.create_character(11, "warrior") == true)
+    assert(env.props[11].size_scale == "1.2")
+    assert(env.props[11].collider_radius == "2.4")
+    assert(env.props[11].body_radius == "3.9")
+    assert(#collider_calls == 2 and collider_calls[2].id == 11 and collider_calls[2].radius == 2.4)
+
+    -- Troca Warrior -> Arya na mesma entidade restaura raios e escala padrão
+    CF.on_entity_remove(11)
+    assert(CF.create_character(11, "arya") == true)
+    assert(env.props[11].size_scale == "1")
+    assert(env.props[11].collider_radius == "2")
+    assert(env.props[11].body_radius == "3.25")
+    assert(#collider_calls == 3 and collider_calls[3].id == 11 and collider_calls[3].radius == 2.0)
+end)
+
+run_test("RespawnSystem disables physical collision for dead players and blocks late dash filter restores", function()
+    local env = make_env()
+    local RS = env.RespawnSystem
+    local DS = env.DashSystem
+
+    env.props[1] = { max_hp = "5000", hp = "1000", is_dead = "false" }
+    RS.process_tick(10)
+
+    -- 1. Morte durante um dash ativo: cancel_dash não pode sobrescrever o filtro de morto
+    assert(DS.begin_dash(1, 10, 6, 4.0, 0.0) == true)
+    assert(env.collision_filters[1].layer == 2 and env.collision_filters[1].mask == 13)
+
+    RS.mark_dead(1)
+    assert(env.props[1].dashing_until == "0")
+    assert(env.velocities[1].x == 0 and env.velocities[1].y == 0)
+    assert(env.sensors[1] == true, "mark_dead must set entity as sensor")
+    assert(env.collision_filters[1].layer == 2 and env.collision_filters[1].mask == 0,
+        "mark_dead must clear collision mask after cancel_dash")
+
+    -- 2. Chamadas tardias de end_dash / stop_on_wall / begin_dash em entidade morta não reativam colisão
+    DS.end_dash(1)
+    assert(env.sensors[1] == true)
+    assert(env.collision_filters[1].mask == 0, "end_dash on dead entity must not restore default_mask")
+
+    DS.stop_on_wall(1)
+    assert(env.sensors[1] == true)
+    assert(env.collision_filters[1].mask == 0, "stop_on_wall on dead entity must not restore default_mask")
+
+    assert(DS.begin_dash(1, 12, 6, 4.0, 0.0) == false, "begin_dash on dead entity must return false")
+    assert(env.sensors[1] == true)
+    assert(env.collision_filters[1].mask == 0, "begin_dash on dead entity must keep collision mask 0")
+
+    -- 3. mark_alive restaura sensor=false e default_mask=15
+    RS.mark_alive(1)
+    assert(env.sensors[1] == false, "mark_alive must restore sensor=false")
+    assert(env.collision_filters[1].layer == 2 and env.collision_filters[1].mask == 15,
+        "mark_alive must restore default collision mask 15")
+
+    -- 4. revive_player automático após 300 ticks também restaura colisão normal
+    RS.process_tick(20)
+    RS.mark_dead(1)
+    assert(env.sensors[1] == true and env.collision_filters[1].mask == 0)
+    RS.process_tick(320)
+    assert(RS.is_dead(1) == false)
+    assert(env.sensors[1] == false, "revive_player must restore sensor=false")
+    assert(env.collision_filters[1].layer == 2 and env.collision_filters[1].mask == 15,
+        "revive_player must restore default collision mask 15")
 end)
 
 print(string.format("\n>>> Phase 2: All %d CharacterFactory & RespawnSystem unit tests passed! <<<", passed))
